@@ -13,7 +13,8 @@ export default defineConfig({
   webServer: {
     command: 'pnpm --filter @memoirly/api start',
     url: 'http://localhost:3000/health',
-    env: { NODE_ENV: 'production' },
+    // Test-only: the E2E suite performs many auth calls from one IP.
+    env: { NODE_ENV: 'production', DISABLE_RATE_LIMIT: '1' },
     reuseExistingServer: true,
     timeout: 60_000,
   },

@@ -53,6 +53,22 @@ test('register, write, logout, login, decrypt, change password, login again', as
   await expect(page.getByLabel('Diary entry')).toHaveValue('A private memoir line');
 });
 
+test('recovery-key login decrypts an existing entry', async ({ page }) => {
+  const { username, recoveryKey } = await registerAndLogin(page);
+  const saved = page.waitForResponse(
+    (r) => r.url().includes('/api/entries/') && r.request().method() === 'PUT' && r.ok(),
+  );
+  await page.getByLabel('Diary entry').fill('recovered by key');
+  await saved;
+  await page.getByRole('button', { name: 'Log out' }).click();
+
+  await page.goto('/recovery');
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Recovery key').fill(recoveryKey);
+  await page.getByRole('button', { name: 'Recover access' }).click();
+  await expect(page.getByLabel('Diary entry')).toHaveValue('recovered by key');
+});
+
 test('surfaces a version conflict warning', async ({ page }) => {
   await registerAndLogin(page);
   await page.route('**/api/entries/**', async (route) => {
