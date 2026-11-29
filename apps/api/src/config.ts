@@ -1,4 +1,5 @@
 import { cleanEnv, num, str, url } from 'envalid';
+import { fileURLToPath } from 'node:url';
 import { loadDotEnv } from './lib/load-dotenv.js';
 
 loadDotEnv();
@@ -12,6 +13,7 @@ export interface Config {
   rateLimitEnabled: boolean;
   stateStore: 'memory' | 'postgres' | 'redis';
   redisUrl: string;
+  webDist: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -39,5 +41,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         ? env.STATE_STORE
         : 'postgres',
     redisUrl: env.REDIS_URL ?? 'redis://localhost:6379',
+    webDist: env.WEB_DIST ?? fileURLToPath(new URL('../../web/dist', import.meta.url)),
   };
 }

@@ -7,7 +7,6 @@ import {
   validatorCompiler,
 } from '@fastify/type-provider-zod';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
-import { fileURLToPath } from 'node:url';
 import type { Config } from './config.js';
 import { HttpError } from './errors.js';
 import { initOpaque } from './lib/opaque.js';
@@ -18,8 +17,6 @@ import { logger } from './logger.js';
 import { accountRoutes } from './routes/account.js';
 import { authRoutes } from './routes/auth.js';
 import { entryRoutes } from './routes/entries.js';
-
-const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -91,7 +88,7 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
 
   if (config.isProduction) {
     await app.register(fastifyStatic, {
-      root: WEB_DIST,
+      root: config.webDist,
       wildcard: false,
       setHeaders: (response, filePath) => {
         void response.header(

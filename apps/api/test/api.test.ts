@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { server } from '@serenity-kit/opaque';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { hashSessionId } from '../src/lib/session.js';
 import type { Config } from '../src/config.js';
@@ -16,6 +17,7 @@ const config: Config = {
   rateLimitEnabled: true,
   stateStore: 'memory',
   redisUrl: 'redis://localhost:6379',
+  webDist: '',
 };
 
 describe('API routing', () => {
@@ -78,10 +80,20 @@ describe('session secrets', () => {
 
 describe('production static hosting', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
+  const dist = mkdtempSync(join(tmpdir(), 'memoirly-web-'));
 
   beforeAll(async () => {
-    app = await buildApp({ ...config, isProduction: true });
+    mkdirSync(join(dist, 'assets'), { recursive: true });
+    writeFileSync(join(dist, 'index.html'), '<html><body><div id="root"></div></body></html>');
+    writeFileSync(join(dist, 'sw.js'), '// service worker fixture');
+    writeFileSync(join(dist, 'assets', 'index-test.js'), '// hashed asset fixture');
+    app = await buildApp({ ...config, isProduction: true, webDist: dist });
     await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    rmSync(dist, { recursive: true, force: true });
   });
 
   it('serves the SPA with no-cache on / and deep links', async () => {
@@ -94,8 +106,9 @@ describe('production static hosting', () => {
   });
 
   it('serves hashed assets with immutable caching', async () => {
-    const assets = fileURLToPath(new URL('../../web/dist/assets', import.meta.url));
-    const file = readdirSync(assets).find((name) => name.startsWith('index-') && name.endsWith('.js'));
+    const file = readdirSync(join(dist, 'assets')).find(
+      (name) => name.startsWith('index-') && name.endsWith('.js'),
+    );
     expect(file).toBeDefined();
     const response = await app.inject({ method: 'GET', url: `/assets/${file}` });
     expect(response.statusCode).toBe(200);
