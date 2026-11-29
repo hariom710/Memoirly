@@ -4,9 +4,11 @@ const { setDefaultCryptoProvider } = require('@memoirly/crypto');
 const { createNodeProvider } = require('@memoirly/crypto/node-provider');
 setDefaultCryptoProvider(createNodeProvider());
 
-jest.mock('react-native-argon2', () => ({
-  __esModule: true,
-  default: jest.fn(async () => ({ rawHash: '00'.repeat(32), encodedHash: '' })),
+jest.mock('react-native-libsodium', () => ({
+  crypto_pwhash_SALTBYTES: 16,
+  crypto_pwhash_ALG_ARGON2ID13: 2,
+  crypto_pwhash: jest.fn(() => new Uint8Array(32)),
+  randombytes_buf: (length) => new Uint8Array(length),
 }));
 
 jest.mock('react-native-quick-crypto', () => ({

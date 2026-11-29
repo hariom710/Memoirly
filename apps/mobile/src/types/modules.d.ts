@@ -7,20 +7,19 @@ declare global {
   };
 }
 
-declare module 'react-native-argon2' {
-  interface Argon2Config {
-    iterations?: number;
-    memory?: number;
-    parallelism?: number;
-    hashLength?: number;
-    mode?: string;
-    saltEncoding?: 'hex' | 'utf8';
-  }
-  export default function argon2(
-    password: string,
-    salt: string,
-    config: Argon2Config,
-  ): Promise<{ rawHash: string; encodedHash: string }>;
+declare module 'react-native-libsodium' {
+  export const crypto_pwhash_SALTBYTES: number;
+  export const crypto_pwhash_ALG_ARGON2ID13: number;
+  export function crypto_pwhash(
+    keyLength: number,
+    password: string | Uint8Array,
+    salt: Uint8Array,
+    opsLimit: number,
+    memLimit: number,
+    algorithm: number,
+    outputFormat?: string,
+  ): Uint8Array;
+  export function randombytes_buf(length: number): Uint8Array;
 }
 
 declare module 'react-native-quick-crypto' {

@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { createNodeProvider } from '../src/node-provider.js';
-import { fromHex, toHex, vector } from './vectors.js';
+import { argon2Kat, fromHex, toHex, vector } from './vectors.js';
 
 describe('fixed cross-platform vector (Node reference provider)', () => {
   const provider = createNodeProvider();
+
+  it('matches the real-parameter Argon2id known-answer vector', async () => {
+    const output = await provider.argon2id(
+      argon2Kat.password,
+      fromHex(argon2Kat.salt),
+      argon2Kat.kdf,
+    );
+    expect(toHex(output)).toBe(argon2Kat.expected);
+  });
 
   it('derives the exact KEK and wrapped DEK', async () => {
     const kekRaw = await provider.argon2id(

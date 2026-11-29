@@ -13,6 +13,14 @@ export const vector = {
   ciphertext: '84ba7c59e127195c9c7e7aba702b31c36015a080b2781baaf9a962ee69f0c57bddc18003c3',
 } as const;
 
+/** Argon2id at the real server parameters (64 MB, t=3, p=1, Argon2 v0x13). */
+export const argon2Kat = {
+  password: 'argon2-kat-password',
+  salt: '100f0e0d0c0b0a090807060504030201',
+  kdf: { m: 65536, t: 3, p: 1, hashLength: 32 as const },
+  expected: '316597e4a114d631c7efb7eaa856616cb6eea1f376eadc9ae966ef04cd795368',
+} as const;
+
 export function fromHex(hex: string): Uint8Array {
   return Uint8Array.from(hex.match(/.{2}/g) ?? [], (pair) => Number.parseInt(pair, 16));
 }

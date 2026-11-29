@@ -22,7 +22,8 @@
       "expo-local-authentication",
       "expo-screen-capture",
       "expo-notifications",
-      "expo-sqlite"
+      "expo-sqlite",
+      "react-native-libsodium"
     ],
     "experiments": { "typedRoutes": false }
   }

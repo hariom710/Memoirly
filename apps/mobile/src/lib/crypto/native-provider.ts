@@ -1,9 +1,6 @@
-import argon2 from 'react-native-argon2';
+import { crypto_pwhash, crypto_pwhash_ALG_ARGON2ID13 } from 'react-native-libsodium';
 import QuickCrypto from 'react-native-quick-crypto';
 import type { CryptoProvider } from '@memoirly/crypto';
-
-const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-const unhex = (value: string) => Uint8Array.from(value.match(/.{2}/g) ?? [], (p) => parseInt(p, 16));
 
 /** Native modules only. KDF parameters always come from the server envelope. */
 export function createNativeProvider(): CryptoProvider {
@@ -11,15 +8,18 @@ export function createNativeProvider(): CryptoProvider {
     name: 'native',
     randomBytes: (length) => QuickCrypto.getRandomValues(new Uint8Array(length)),
     argon2id: async (password, salt, settings) => {
-      const result = await argon2(password, hex(salt), {
-        iterations: settings.t,
-        memory: settings.m,
-        parallelism: settings.p,
-        hashLength: settings.hashLength,
-        mode: 'argon2id',
-        saltEncoding: 'hex',
-      });
-      return unhex(result.rawHash);
+      // libsodium fixes parallelism at 1; the server's p is 1. m is KiB -> bytes.
+      if (settings.p !== 1) throw new Error('libsodium supports parallelism=1 only');
+      if (salt.length !== 16) throw new Error('libsodium requires a 16-byte Argon2 salt');
+      const result = crypto_pwhash(
+        settings.hashLength,
+        password,
+        salt,
+        settings.t,
+        settings.m * 1024,
+        crypto_pwhash_ALG_ARGON2ID13, // Argon2 version 0x13
+      );
+      return new Uint8Array(result);
     },
     importAesGcmKey: async (raw) => raw.slice(),
     encrypt: async (key, iv, plaintext, aad) => {

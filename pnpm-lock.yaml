@@ -159,12 +159,12 @@ importers:
       react-native:
         specifier: ^0.88.1
         version: 0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1)(@types/react@19.3.3)(react@19.3.1)
-      react-native-argon2:
-        specifier: ^4.0.0
-        version: 4.0.0
       react-native-calendars:
         specifier: ^1.1314.0
         version: 1.1314.0(react-native@0.88.1)(react@19.3.1)
+      react-native-libsodium:
+        specifier: ^1.7.0
+        version: 1.7.0(react-native@0.88.1)(react@19.3.1)
       react-native-quick-crypto:
         specifier: ^1.1.10
         version: 1.1.10(expo@58.1.0)(react-native-nitro-modules@0.37.2)(react-native-quick-base64@3.0.2)(react-native@0.88.1)(react@19.3.1)
@@ -321,6 +321,9 @@ importers:
         specifier: ^4.13.0
         version: 4.13.0
     devDependencies:
+      libsodium-wrappers-sumo:
+        specifier: ^0.8.4
+        version: 0.8.4
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.7)(jsdom@31.0.1)(vite@7.3.8)
@@ -3643,6 +3646,11 @@ packages:
   /@lukeed/ms@2.0.2:
     resolution: {integrity: sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA==}
     engines: {node: '>=8'}
+    dev: false
+
+  /@noble/hashes@1.8.0:
+    resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
+    engines: {node: ^14.21.3 || >=16}
     dev: false
 
   /@nodelib/fs.scandir@2.1.5:
@@ -9170,6 +9178,24 @@ packages:
       type-check: 0.4.0
     dev: true
 
+  /libsodium-sumo@0.8.4:
+    resolution: {integrity: sha512-TMtHShQfVVsaxDygyapvUC3o7YsPgXa/hRWeIgzyFz6w5k/1hirGptCxp1U7XwW3rCskaTTYKgV10v86UiGgNw==}
+
+  /libsodium-wrappers-sumo@0.8.4:
+    resolution: {integrity: sha512-ql7hcgulKZ3ekfa2DGAogcCKsWU0diA/0nArz1CFzh93WQdb46/Kj18ka/Hifq6uA3Ush34Pc6vU/6HXeRwUkg==}
+    dependencies:
+      libsodium-sumo: 0.8.4
+
+  /libsodium-wrappers@0.8.4:
+    resolution: {integrity: sha512-mu8aAWucZjTB5O/BtGXtW4e1agy7uHxNYG7zPthmmD1jU43LCDmSWZLN4JhflbdPXj3yDO4lxM1O9hLDgIOXDw==}
+    dependencies:
+      libsodium: 0.8.4
+    dev: false
+
+  /libsodium@0.8.4:
+    resolution: {integrity: sha512-lMcYaRi0zcs7tarATsQUYC7rstliIXZuoq0c6zXSgNtSNtdvBgkSegjWhpMJAXzKX3SUSwIp7+zEsob+j3LuRw==}
+    dev: false
+
   /light-my-request@6.8.1:
     resolution: {integrity: sha512-20biUK0HAIPG9BZOK3/4s8uVAkAoi1+qW55lciHZCR0puTWipBgyMPEUjqXDWLjsZeqfO6DGsuwW5eyfsTGtyg==}
     dependencies:
@@ -10686,10 +10712,6 @@ packages:
   /react-is@19.3.1:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
-  /react-native-argon2@4.0.0:
-    resolution: {integrity: sha512-K6qIg9nBCHtu9/t5BdaGtmqKvmYjUy4aDrG2CeI4WNEMeQPlj91uDb9KP6AnFiFX3W7Unqo4f3uEgKcDUpZxcg==}
-    dev: false
-
   /react-native-calendars@1.1314.0(react-native@0.88.1)(react@19.3.1):
     resolution: {integrity: sha512-4DLAVto8Qo9L3ggL2vsY9Gk8FFpJWtne8F/3wN8yUb7Xha9/SKS4B+vs7xlhWjKeqZUHws/Vi/q/6IZ8s60kcQ==}
     engines: {node: '>=18'}
@@ -10772,6 +10794,21 @@ packages:
     dependencies:
       react: 19.3.1
       react-native: 0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1)(@types/react@19.3.3)(react@19.3.1)
+
+  /react-native-libsodium@1.7.0(react-native@0.88.1)(react@19.3.1):
+    resolution: {integrity: sha512-0I2FcCeyR2HUiUOIvoukteZFMY2WIhPCQ6OOOYy33nQiyGFpwW6I4ky/f18SdSN84n/GLvgC9DOF0fJaKTYYJg==}
+    engines: {node: '>= 20.20.0'}
+    requiresBuild: true
+    peerDependencies:
+      react: '*'
+      react-native: '*'
+    dependencies:
+      '@noble/hashes': 1.8.0
+      libsodium-wrappers: 0.8.4
+      libsodium-wrappers-sumo: 0.8.4
+      react: 19.3.1
+      react-native: 0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1)(@types/react@19.3.3)(react@19.3.1)
+    dev: false
 
   /react-native-nitro-modules@0.37.2(react-native@0.88.1)(react@19.3.1):
     resolution: {integrity: sha512-Odnrq/p6/q0R01qZlkqeXu9VHHMuGEnZZmyxMvehEu6QiACNHhBCmAHgyBDqOSo9Lb3G0TscFAT+HG0uxsR/GA==}
