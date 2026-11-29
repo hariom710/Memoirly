@@ -1,6 +1,11 @@
-import { bufferSource, randomBytes, toBase64Url } from './encoding.js';
-import { decodeBlob, encodeBlob, IV_BYTES } from './format.js';
-import { DEFAULT_KDF, deriveKek, type KdfSettings } from './kdf.js';
+import { fromBase64Url, toBase64Url } from './encoding.js';
+import { openWith, sealWith } from './aes.js';
+import { DEFAULT_KDF, type KdfSettings } from './kdf.js';
+import {
+  getCryptoProvider,
+  type AesGcmKey,
+  type CryptoProvider,
+} from './provider.js';
 import { decodeRecoveryKey, encodeRecoveryKey, generateRecoveryKey } from './recovery.js';
 
 export interface VaultEnvelope {
@@ -10,9 +15,9 @@ export interface VaultEnvelope {
 }
 
 export interface SessionKeys {
-  content: CryptoKey;
-  food: CryptoKey;
-  metadata: CryptoKey;
+  content: AesGcmKey;
+  food: AesGcmKey;
+  metadata: AesGcmKey;
 }
 
 export interface CreatedVault {
@@ -21,113 +26,98 @@ export interface CreatedVault {
   keys: SessionKeys;
 }
 
-async function importRawKey(raw: Uint8Array): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', bufferSource(raw), { name: 'AES-GCM' }, false, [
-    'encrypt',
-    'decrypt',
-  ]);
-}
-
-async function sealRaw(key: CryptoKey, raw: Uint8Array): Promise<string> {
-  const iv = randomBytes(IV_BYTES);
-  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: bufferSource(iv) }, key, bufferSource(raw));
-  return encodeBlob(iv, new Uint8Array(ciphertext));
-}
-
-async function openRaw(key: CryptoKey, blob: string): Promise<Uint8Array> {
-  const { iv, ciphertext } = decodeBlob(blob);
-  const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bufferSource(iv) }, key, bufferSource(ciphertext));
-  return new Uint8Array(plaintext);
-}
-
-/** Split one high-entropy DEK into purpose-bound, non-extractable AES-256-GCM keys. */
-async function deriveSubkeys(dekRaw: Uint8Array): Promise<SessionKeys> {
-  const baseKey = await crypto.subtle.importKey('raw', bufferSource(dekRaw), 'HKDF', false, [
-    'deriveKey',
-  ]);
-  const derive = (info: string) =>
-    crypto.subtle.deriveKey(
-      {
-        name: 'HKDF',
-        hash: 'SHA-256',
-        salt: bufferSource(new Uint8Array(0)),
-        info: bufferSource(new TextEncoder().encode(info)),
-      },
-      baseKey,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt'],
+async function deriveSubkeys(provider: CryptoProvider, dekRaw: Uint8Array): Promise<SessionKeys> {
+  const derive = async (label: string) => {
+    const raw = await provider.hkdfSha256(
+      dekRaw,
+      new Uint8Array(0),
+      new TextEncoder().encode(`memoirly/${label}/v1`),
+      32,
     );
+    return provider.importAesGcmKey(raw, false);
+  };
   const [content, food, metadata] = await Promise.all([
-    derive('memoirly/content/v1'),
-    derive('memoirly/food/v1'),
-    derive('memoirly/metadata/v1'),
+    derive('content'),
+    derive('food'),
+    derive('metadata'),
   ]);
-  if (!content || !food || !metadata) throw new Error('Subkey derivation failed');
   return { content, food, metadata };
 }
 
-export async function createVault(password: string): Promise<CreatedVault> {
-  const salt = toBase64Url(randomBytes(16));
-  const kek = await deriveKek(password, salt, DEFAULT_KDF);
-  const dekRaw = randomBytes(32);
-  const recoveryRaw = generateRecoveryKey();
-  const recoveryKek = await importRawKey(recoveryRaw);
+function kdfSettings(envelope: VaultEnvelope): KdfSettings {
+  const { m, t, p, hashLength } = envelope.kdf;
+  return { m, t, p, hashLength };
+}
+
+async function deriveKek(provider: CryptoProvider, password: string, envelope: VaultEnvelope) {
+  const salt = envelope.kdf.salt;
+  const settings = kdfSettings(envelope);
+  const raw = await provider.argon2id(password, fromBase64Url(salt), settings);
+  return provider.importAesGcmKey(raw, false);
+}
+
+export async function createVaultWith(provider: CryptoProvider, password: string): Promise<CreatedVault> {
+  const salt = toBase64Url(provider.randomBytes(16));
+  const envelopeBase = { kdf: { ...DEFAULT_KDF, salt } } as VaultEnvelope;
+  const kek = await provider.argon2id(password, fromBase64Url(salt), DEFAULT_KDF).then((raw) =>
+    provider.importAesGcmKey(raw, false),
+  );
+  const dekRaw = provider.randomBytes(32);
+  const recoveryRaw = generateRecoveryKey(provider);
+  const recoveryKek = await provider.importAesGcmKey(recoveryRaw, false);
 
   const [wrappedDek, wrappedDekRecovery, keys] = await Promise.all([
-    sealRaw(kek, dekRaw),
-    sealRaw(recoveryKek, dekRaw),
-    deriveSubkeys(dekRaw),
+    sealWith(provider, kek, dekRaw),
+    sealWith(provider, recoveryKek, dekRaw),
+    deriveSubkeys(provider, dekRaw),
   ]);
 
   return {
-    envelope: {
-      kdf: { ...DEFAULT_KDF, salt },
-      wrappedDek,
-      wrappedDekRecovery,
-    },
+    envelope: { ...envelopeBase, wrappedDek, wrappedDekRecovery },
     recoveryKey: encodeRecoveryKey(recoveryRaw),
     keys,
   };
 }
 
-export async function unlockVault(
+export async function unlockVaultWith(
+  provider: CryptoProvider,
   password: string,
   envelope: VaultEnvelope,
 ): Promise<SessionKeys> {
-  const { salt, ...settings } = envelope.kdf;
-  const kek = await deriveKek(password, salt, settings);
-  return deriveSubkeys(await openRaw(kek, envelope.wrappedDek));
+  const kek = await deriveKek(provider, password, envelope);
+  return deriveSubkeys(provider, await openWith(provider, kek, envelope.wrappedDek));
 }
 
-export async function unlockWithRecovery(
+export async function unlockWithRecoveryWith(
+  provider: CryptoProvider,
   recoveryKey: string,
   envelope: VaultEnvelope,
 ): Promise<SessionKeys> {
-  const kek = await importRawKey(decodeRecoveryKey(recoveryKey));
-  return deriveSubkeys(await openRaw(kek, envelope.wrappedDekRecovery));
+  const kek = await provider.importAesGcmKey(decodeRecoveryKey(recoveryKey), false);
+  return deriveSubkeys(provider, await openWith(provider, kek, envelope.wrappedDekRecovery));
 }
 
-/** Password change re-wraps the DEK with a fresh salt; encrypted entries never change. */
-export async function rewrapVault(
+export async function rewrapVaultWith(
+  provider: CryptoProvider,
   currentPassword: string,
   newPassword: string,
   envelope: VaultEnvelope,
 ): Promise<{ envelope: VaultEnvelope; keys: SessionKeys }> {
-  const { salt, ...settings } = envelope.kdf;
-  const currentKek = await deriveKek(currentPassword, salt, settings);
-  const dekRaw = await openRaw(currentKek, envelope.wrappedDek);
+  const currentKek = await deriveKek(provider, currentPassword, envelope);
+  const dekRaw = await openWith(provider, currentKek, envelope.wrappedDek);
+  const settings = kdfSettings(envelope);
+  const salt = toBase64Url(provider.randomBytes(16));
+  const newKek = await provider
+    .argon2id(newPassword, fromBase64Url(salt), settings)
+    .then((raw) => provider.importAesGcmKey(raw, false));
 
-  const newSalt = toBase64Url(randomBytes(16));
-  const newKek = await deriveKek(newPassword, newSalt, settings);
   const [wrappedDek, keys] = await Promise.all([
-    sealRaw(newKek, dekRaw),
-    deriveSubkeys(dekRaw),
+    sealWith(provider, newKek, dekRaw),
+    deriveSubkeys(provider, dekRaw),
   ]);
-
   return {
     envelope: {
-      kdf: { ...settings, salt: newSalt },
+      kdf: { ...settings, salt },
       wrappedDek,
       wrappedDekRecovery: envelope.wrappedDekRecovery,
     },
@@ -135,20 +125,44 @@ export async function rewrapVault(
   };
 }
 
-export async function rewrapRecoveryKey(
+export async function rewrapRecoveryKeyWith(
+  provider: CryptoProvider,
   password: string,
   envelope: VaultEnvelope,
 ): Promise<{ envelope: VaultEnvelope; recoveryKey: string }> {
-  const { salt, ...settings } = envelope.kdf;
-  const kek = await deriveKek(password, salt, settings);
-  const dekRaw = await openRaw(kek, envelope.wrappedDek);
-  const recoveryRaw = generateRecoveryKey();
-  const recoveryKek = await importRawKey(recoveryRaw);
+  const kek = await deriveKek(provider, password, envelope);
+  const dekRaw = await openWith(provider, kek, envelope.wrappedDek);
+  const recoveryRaw = generateRecoveryKey(provider);
+  const recoveryKek = await provider.importAesGcmKey(recoveryRaw, false);
   return {
     envelope: {
       ...envelope,
-      wrappedDekRecovery: await sealRaw(recoveryKek, dekRaw),
+      wrappedDekRecovery: await sealWith(provider, recoveryKek, dekRaw),
     },
     recoveryKey: encodeRecoveryKey(recoveryRaw),
   };
 }
+
+export const createVault = (password: string): Promise<CreatedVault> =>
+  createVaultWith(getCryptoProvider(), password);
+
+export const unlockVault = (password: string, envelope: VaultEnvelope): Promise<SessionKeys> =>
+  unlockVaultWith(getCryptoProvider(), password, envelope);
+
+export const unlockWithRecovery = (recoveryKey: string, envelope: VaultEnvelope): Promise<SessionKeys> =>
+  unlockWithRecoveryWith(getCryptoProvider(), recoveryKey, envelope);
+
+export const rewrapVault = (
+  currentPassword: string,
+  newPassword: string,
+  envelope: VaultEnvelope,
+): Promise<{ envelope: VaultEnvelope; keys: SessionKeys }> =>
+  rewrapVaultWith(getCryptoProvider(), currentPassword, newPassword, envelope);
+
+export const rewrapRecoveryKey = (
+  password: string,
+  envelope: VaultEnvelope,
+): Promise<{ envelope: VaultEnvelope; recoveryKey: string }> =>
+  rewrapRecoveryKeyWith(getCryptoProvider(), password, envelope);
+
+export { deriveSubkeys };

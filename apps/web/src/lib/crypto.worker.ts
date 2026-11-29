@@ -4,9 +4,13 @@ import {
   encryptString,
   rewrapRecoveryKey,
   rewrapVault,
+  setDefaultCryptoProvider,
   unlockVault,
   unlockWithRecovery,
 } from '@memoirly/crypto';
+import { createWebProvider } from './crypto/web-provider.js';
+
+setDefaultCryptoProvider(createWebProvider());
 
 const handlers = {
   createVault,

@@ -1,4 +1,8 @@
 import { ready, server } from '@serenity-kit/opaque';
+import { setDefaultCryptoProvider } from '@memoirly/crypto';
+import { createNodeProvider } from '@memoirly/crypto/node-provider';
+
+setDefaultCryptoProvider(createNodeProvider());
 
 await ready;
 

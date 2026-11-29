@@ -1,4 +1,5 @@
 import type {
+  AesGcmKey,
   CreatedVault,
   SessionKeys,
   VaultEnvelope,
@@ -50,7 +51,7 @@ export const rewrapVault = (current: string, next: string, envelope: VaultEnvelo
   call<{ envelope: VaultEnvelope; keys: SessionKeys }>('rewrapVault', current, next, envelope);
 export const rewrapRecoveryKey = (password: string, envelope: VaultEnvelope) =>
   call<{ envelope: VaultEnvelope; recoveryKey: string }>('rewrapRecoveryKey', password, envelope);
-export const encryptString = (key: CryptoKey, value: string) =>
+export const encryptString = (key: AesGcmKey, value: string) =>
   call<string>('encryptString', key, value);
-export const decryptString = (key: CryptoKey, blob: string) =>
+export const decryptString = (key: AesGcmKey, blob: string) =>
   call<string>('decryptString', key, blob);

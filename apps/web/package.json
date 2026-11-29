@@ -12,15 +12,16 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@memoirly/crypto": "workspace:*",
-    "@memoirly/shared": "workspace:*",
     "@fontsource/inter": "^5.3.0",
     "@hookform/resolvers": "^7.0.9",
+    "@memoirly/crypto": "workspace:*",
+    "@memoirly/shared": "workspace:*",
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-slot": "^1.2.4",
     "@serenity-kit/opaque": "^1.1.0",
     "@tanstack/react-query": "^5.108.4",
     "date-fns": "^4.4.0",
+    "hash-wasm": "^4.13.0",
     "idb": "^8.0.4",
     "lucide-react": "^1.83.0",
     "react": "^19.3.1",

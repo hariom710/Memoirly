@@ -1,10 +1,10 @@
-import { randomBytes } from './encoding.js';
+import type { CryptoProvider } from './provider.js';
 
 /** Crockford base32: unambiguous, case-insensitive, easy to dictate over the phone. */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-export function generateRecoveryKey(): Uint8Array {
-  return randomBytes(32);
+export function generateRecoveryKey(provider: CryptoProvider): Uint8Array {
+  return provider.randomBytes(32);
 }
 
 export function encodeRecoveryKey(bytes: Uint8Array): string {
