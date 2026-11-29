@@ -34,13 +34,24 @@ pnpm dev                                # web :5173, API :3000
 docker compose up --build               # Postgres + the Memoirly container on :3000
 ```
 
-The image builds the web app and API, installs production dependencies only, runs as a non-root user and exposes one port. `PORT` is read from the environment; `/health` is the container health check.
+`db` uses a named volume (`memoirly_pgdata`), so entries survive container restarts. `app` runs migrations before starting the server. The image builds the web app and API, installs production dependencies only, runs as a non-root user and exposes one port. `PORT` is read from the environment; `/health` is the container health check.
 
-## Production
+## Production / any PostgreSQL
 
-1. Provision PostgreSQL (Neon or any Postgres) and set `DATABASE_URL`.
-2. Run `pnpm db:migrate` once before starting the server (as a deploy step or job).
-3. Deploy the image with `DATABASE_URL`, a stable `OPAQUE_SERVER_SETUP`, `SESSION_SECRET` (32+ random bytes) and `PORT`.
+`DATABASE_URL` is the only database setting. For Neon, copy the pooled connection string from the Neon dashboard and convert `postgres://` to `postgresql://` if your driver requires it (postgres.js accepts both). For a self-hosted Postgres, use `postgres://user:password@host:5432/memoirly`.
+
+Migrations are a **separate command that must run before the server starts**:
+
+```bash
+pnpm db:migrate      # uses DATABASE_URL from .env
+pnpm --filter @memoirly/api start
+```
+
+In a container or CI, run `node --import tsx apps/api/src/db/migrate.ts` as a deploy step/job, then start the image. Deployment checklist:
+
+1. Provision PostgreSQL and set `DATABASE_URL`.
+2. Run the migration command once against that database.
+3. Deploy with a stable `OPAQUE_SERVER_SETUP`, `SESSION_SECRET` (32+ random bytes), `PORT` and `NODE_ENV=production`.
 4. Terminate TLS at the host/load balancer; the app emits HSTS when `NODE_ENV=production`.
 
 ## Environment variables
@@ -63,6 +74,6 @@ Use `pg_dump "$DATABASE_URL" -Fc -f memoirly.backup`. Backups contain **cipherte
 
 ```bash
 pnpm typecheck
-pnpm test          # crypto + API + web unit tests
-pnpm --filter @memoirly/web e2e   # Playwright, against the running app
+pnpm test          # crypto + API + web unit tests (needs a Postgres; override with TEST_DATABASE_URL)
+pnpm --filter @memoirly/web e2e   # Playwright, against the single-origin production build
 ```

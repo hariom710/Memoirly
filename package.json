@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "db:generate": "pnpm --filter @memoirly/api db:generate",
-    "db:migrate": "pnpm --filter @memoirly/api db:migrate"
+    "db:migrate": "pnpm --filter @memoirly/api db:migrate",
+    "deploy": "pnpm db:migrate && pnpm --filter @memoirly/api start"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

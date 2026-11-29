@@ -8,6 +8,25 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: memoirly
+          POSTGRES_PASSWORD: memoirly
+          POSTGRES_DB: memoirly
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U memoirly -d memoirly"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://memoirly:memoirly@localhost:5432/memoirly
+      TEST_DATABASE_URL: postgres://memoirly:memoirly@localhost:5432/memoirly
+      OPAQUE_SERVER_SETUP: vnw7VJ9kShFkk3YypBR6WlYTa-MneThBh-j-iq1GxXUK-T2NNBqIOvQ_wgD3z4aacphADs9lef7C6jdgP5AKD6EbBgziuSBWFxIlECJiJoimaRvMMlwEQZb2vhTGPFsMaLe8lkZpPhAo2wJQ7RCkR5OMQUo9_TR5d3cPng4xKyc
+      SESSION_SECRET: ci-session-secret-at-least-32-characters-long
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,6 +38,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm db:migrate
       - run: pnpm test
       - run: pnpm build
       - run: pnpm audit --audit-level=high

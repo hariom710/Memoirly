@@ -2,13 +2,32 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: memoirly
+      POSTGRES_PASSWORD: memoirly
       POSTGRES_DB: memoirly
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - memoirly_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memoirly -d memoirly"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://memoirly:memoirly@db:5432/memoirly
+      NODE_ENV: production
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    command: sh -c "node --import tsx apps/api/src/db/migrate.ts && node --import tsx apps/api/src/server.ts"
 
 volumes:
-  pgdata:
+  memoirly_pgdata:
