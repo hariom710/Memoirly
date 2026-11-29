@@ -1,0 +1,75 @@
+# Deploy to Railway (single container + Neon Postgres)
+
+Run these yourself — I have no Railway/Neon account. Keep `OPAQUE_SERVER_SETUP` stable forever; changing it invalidates every account.
+
+## 1. Create the project and database
+
+1. Sign up at https://railway.com and create a new project.
+2. **New → Database → Add PostgreSQL**. Railway provisions a Postgres service.
+3. Open that Postgres service → **Variables** → copy `DATABASE_URL`.
+4. Create a Neon database at https://neon.tech, copy its pooled `postgres://…` connection string, and use **that** as `DATABASE_URL` if you prefer Neon (the user chose Neon). Railway's own Postgres works identically.
+
+## 2. Generate the stable OPAQUE setup locally
+
+```powershell
+cd D:\projets\encripted-daily-dairy
+pnpm --filter @memoirly/api gen:setup
+```
+
+Copy the printed value. Store it in a password manager — it must never change.
+
+## 3. Deploy the app service
+
+1. **New → GitHub Repo** → select this repository. Railway detects the root `Dockerfile`.
+2. In the new service's **Variables**, add:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | the Neon/Railway Postgres URL |
+| `OPAQUE_SERVER_SETUP` | the value from step 2 |
+| `SESSION_SECRET` | 32+ random characters (HMAC key for session hashes) |
+| `NODE_ENV` | `production` |
+| `PORT` | `3000` |
+| `STATE_STORE` | `postgres` |
+
+3. **Settings → Health Check Path**: `/health`. The Dockerfile also has a `HEALTHCHECK` on `/health`.
+4. **Settings → Domains → Generate Domain**. Railway terminates TLS and gives you an `https://` URL. The app emits HSTS because `NODE_ENV=production`. Do not enable cleartext HTTP anywhere.
+
+## 4. Run migrations as a separate deploy step
+
+Migrations must run **before** the new container serves traffic. With the Railway CLI:
+
+```powershell
+npm install -g @railway/cli
+railway login
+railway link                      # choose the project + app service
+railway run -- pnpm db:migrate    # runs with the service's DATABASE_URL
+railway up                        # deploy the image
+```
+
+For CI, do the same two commands with a `RAILWAY_TOKEN` secret:
+
+```powershell
+railway run -- pnpm db:migrate
+railway up --ci
+```
+
+## 5. Point the mobile app at it
+
+Edit `apps/mobile/eas.json`, replacing `https://api.example.com` in `preview` and `production` with your Railway HTTPS domain. Then:
+
+```powershell
+cd apps/mobile
+eas build --profile production --platform android
+```
+
+The mobile app throws at startup if `EXPO_PUBLIC_ENV` is not `development` and the URL is not HTTPS, so a cleartext production build cannot ship.
+
+## 6. Verify
+
+```powershell
+curl https://<your-domain>/health          # {"ok":true}
+curl -I https://<your-domain>/              # strict CSP + HSTS headers
+```
+
+Then use the app: register, write an entry, log out, log in, decrypt. Run the on-device Diagnostics screen and paste the output back for review.
