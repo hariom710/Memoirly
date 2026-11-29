@@ -1,30 +1,35 @@
 # Ready-to-deploy gate
 
 Nothing here is a deploy approval. **Do not deploy until every release gate below is PASS.**
+Verdict is kept **NOT READY** until you personally mark the manual and device items PASS.
 
-## A. Verified in automated tests (this machine / CI)
+## A. Verified by real runs on this machine (latest: commits `4007947`…`cbc74b2`)
 
 | Item | Status | Evidence |
 |---|---|---|
-| Typecheck, lint, production build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
+| Typecheck, lint, production build (incl. PWA service worker) | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
 | Crypto unit + vectors (Argon2id, HKDF, AES-GCM, wrong password, tamper, rewrap) | PASS | Vitest 14/14 |
 | API integration (bearer sessions, refresh rotation/reuse, lockout, StateStore memory/Postgres/Redis, web cookie flow) | PASS | Vitest 24/24 |
-| Web unit + PWA vector | PASS | Vitest 4/4 |
+| Web unit + PWA vector, dirty-draft rule, outbox state machine, backup validation/preview | PASS | Vitest 20/20 |
 | Mobile logic (auth, lock/unlock, outbox ciphertext-only, conflict, vectors, diagnostics, URL policy) | PASS | Jest 13/13 |
-| Web E2E on production-style single origin: register → recovery key → write → logout → login → decrypt → change password → login → recovery-key login → conflict → offline sync | PASS | Playwright 6/6 |
-| Local environment (DB reachable, migrations, env vars, OPAQUE setup, `/health`, web) | PASS | `pnpm check:local` |
-| Backup/restore drill on **local** Postgres | PASS | `RESTORED_LOGIN=PASS DECRYPT=PASS` |
-| Docker smoke test | PASS | GitHub Actions run (not local — Docker is absent here) |
+| Web E2E on production-style single origin: register → recovery key → write → logout → login → decrypt → change password → login → recovery-key login → conflict → offline sync → encrypted export/import | PASS | Playwright 16/16 |
+| **Real offline-conflict path**: two browser contexts, B offline + A online + reconnect, refetch must not wipe B's draft, both versions shown, Keep mine / Use server / Keep both, outbox empty, conflict survives reload, encrypted pending rows retry after re-login | PASS | `apps/web/e2e/offline-conflict.spec.ts` (6 tests) + real two-context probe on `:3000` (6/6) |
+| **Encrypted backup**: export ciphertext + wrapped keys, import into a fresh account, tampered / wrong-format / oversized rejected, readable export stays behind an explicit warning | PASS | `apps/web/e2e/backup-import.spec.ts` (4 tests) + backup unit tests |
+| Local environment (DB reachable, 3/3 migrations, env vars, OPAQUE setup present, `/health`, web) | PASS | `pnpm check:local` 12/12 |
+| Backup/restore drill on **local** Postgres (fresh dump → restore DB → login + decrypt) | PASS | `RESTORED_LOGIN=PASS DECRYPT=PASS`; re-running `prepare` with an existing username now fails clearly |
+| Docker smoke test | PASS (previous commit only) | GitHub Actions at push `997903c`; **not local — Docker is absent**, and the new commits are not pushed |
 | Expo web target serves HTTP 200 | PASS | `expo start --web`, HTTP 200 |
 
-## B. Verified by you manually (waiting for your confirmation)
+The new commits `4007947` (conflict fix), `1c4048b` (regression tests), `9bc1993` (encrypted import/export), `cbc74b2` (small fixes) are **local only** — CI has **not** run against them.
+
+## B. Waiting for your manual check (do not mark PASS for you)
 
 | Item | Status | Where |
 |---|---|---|
-| Manual web checklist (register, save key, write diary+food, calendar mark, autosave, logout/login, wrong password, change password, recovery login, auto-lock, export/privacy check) | **AWAITING** | [WEB_MANUAL_CHECKLIST.md](WEB_MANUAL_CHECKLIST.md) |
-| Web import-back of backup | **N/A — not implemented in web UI** | same checklist, item 12 |
-| Phone browser / PWA install via `adb reverse` | **AWAITING** | [PHONE_BROWSER_TEST.md](PHONE_BROWSER_TEST.md) |
-| Cross-client register/write/decrypt/change-password/conflict | **WEB ONLY SO FAR** | [CROSS_CLIENT_CHECKLIST.md](CROSS_CLIENT_CHECKLIST.md) |
+| Manual web checklist items 1–14 on **both** `:5173` and `:3000` | **AWAITING** | [WEB_MANUAL_CHECKLIST.md](WEB_MANUAL_CHECKLIST.md). Machine-probed 14/14 on both URLs earlier, but that was **before** the export/import change — please click through again, especially items 11 and 12. |
+| Item 12 — import an encrypted backup into a fresh account in the UI | **AWAITING** (automated PASS) | Automated round trip PASS; your own eyes on the preview/confirm flow still needed. |
+| Phone browser / PWA install via `adb reverse` | **AWAITING** | [PHONE_BROWSER_TEST.md](PHONE_BROWSER_TEST.md) — no `adb`, no connected phone. |
+| Cross-client checklist 1–6 | **WEB PASS, PHONE AWAITING** | [CROSS_CLIENT_CHECKLIST.md](CROSS_CLIENT_CHECKLIST.md). Items 1–5 PASS on both origins earlier; item 6 PASS on `:3000` **after** the fix (it FAILED before it). No phone output pasted. |
 
 ## C. Not verified on a device
 
@@ -39,16 +44,17 @@ Nothing here is a deploy approval. **Do not deploy until every release gate belo
 | Auto-lock on background / hidden app-switcher preview | **NOT TESTED** |
 | Maestro flows on a connected device | **NOT TESTED** |
 
-Reason: native phone testing needs a locally built development client (~8–14 GB of Android SDK/JDK/Gradle disk) which you explicitly declined for now. No phone output has been pasted.
+Reason: native phone testing needs a locally built development client (~8–14 GB of Android SDK/JDK/Gradle disk), which you explicitly declined. No on-device output has been pasted, so no phone functionality is claimed.
 
 ## Release gates — all must be PASS before deploying
 
-1. Backup/restore drill on the **actual production-class Postgres** (local drill PASS; Neon not done).
-2. Recovery-key login on both clients (web automated PASS; phone NOT TESTED).
-3. Password change on one client, login on the other (web automated PASS; phone NOT TESTED).
-4. Cross-client decrypt both directions (WEB ONLY SO FAR).
-5. Argon2id benchmark median ≤3 s on a low-end Android (NOT TESTED).
-6. Manual web + privacy checks on both URLs (AWAITING).
-7. On-device Diagnostics output pasted and all KATs PASS (NOT TESTED).
+1. Backup/restore drill on the **actual production-class Postgres** — NOT DONE (local PASS; Neon not done).
+2. Recovery-key login on both clients — web automated PASS; phone NOT TESTED.
+3. Password change on one client, login on the other — web automated PASS; phone NOT TESTED.
+4. Cross-client decrypt both directions — web automated PASS; phone NOT TESTED.
+5. Argon2id benchmark median ≤3 s on a low-end Android — NOT TESTED.
+6. Manual web + privacy checks on both URLs — AWAITING.
+7. On-device Diagnostics output pasted and all KATs PASS — NOT TESTED.
+8. Push the new local commits and confirm **CI / check**, **Mobile / check** and **Docker smoke test** are green on GitHub — OPEN (not pushed; do not claim CI passed until you see it).
 
-**Current verdict: NOT READY TO DEPLOY.** Items in section B and C are open.
+**Current verdict: NOT READY TO DEPLOY.** Sections B and C and gates 1 and 8 remain open.
