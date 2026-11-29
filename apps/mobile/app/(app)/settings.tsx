@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { Pressable } from 'react-native';
 import { useState } from 'react';
 import { Button, ScrollView, Text, TextInput, View } from 'react-native';
 import { api } from '../../src/lib/api.js';
@@ -56,6 +57,9 @@ export default function SettingsScreen() {
       </View>
       {message && <Text className="mt-4 text-ink">{message}</Text>}
       <Text className="mt-6 text-sm text-slate-500">Signed in as {username}</Text>
+      <Pressable onLongPress={() => router.push('/diagnostics')}>
+        <Text className="mt-8 text-center text-xs text-slate-400">Memoirly v1.0.0</Text>
+      </Pressable>
     </ScrollView>
   );
 }

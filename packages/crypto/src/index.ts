@@ -1,4 +1,5 @@
 export { FORMAT_VERSION } from './format.js';
+export { vector, argon2Kat, fromHex, toHex } from './fixtures.js';
 export { DEFAULT_KDF, type KdfSettings } from './kdf.js';
 export { toBase64Url, fromBase64Url, randomBytes, bufferSource } from './encoding.js';
 export {

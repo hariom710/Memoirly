@@ -67,6 +67,16 @@ jest.mock('expo-sqlite', () => {
   };
 });
 
+jest.mock('expo-device', () => ({
+  modelName: 'Test Device',
+  osName: 'Android',
+  osVersion: '14',
+}));
+
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: async () => {},
+}));
+
 jest.mock('expo-file-system', () => ({
   Paths: { cache: 'cache/' },
   File: class File {
