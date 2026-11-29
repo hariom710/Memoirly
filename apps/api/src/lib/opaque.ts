@@ -53,13 +53,14 @@ export function checkSetupFingerprint(
   setup: string,
   hasExistingAccounts: boolean,
   file: string = process.env.OPAQUE_FINGERPRINT_FILE ?? join(homedir(), 'memoirly-data', 'opaque-setup.sha256'),
+  warn: (message: string) => void = (message) =>
+    logger.error({ event: 'opaque_setup_changed' }, message),
 ): void {
   const current = createHash('sha256').update(setup).digest('hex');
   try {
     const previous = readFileSync(file, 'utf8').trim();
     if (hasExistingAccounts && previous && previous !== current) {
-      logger.error(
-        { event: 'opaque_setup_changed' },
+      warn(
         'OPAQUE_SERVER_SETUP changed since last startup. Existing accounts may be unable to log in — restore the previous setup.',
       );
     }

@@ -62,22 +62,17 @@ async function nativeLogin(app: App, username: string): Promise<TokenPair> {
 }
 
 describe('OPAQUE setup fingerprint', () => {
-  it('warns when the setup changes and accounts exist, without printing the value', async () => {
+  it('warns when the setup changes and accounts exist, without printing the value', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'memoirly-fp-')), 'fingerprint');
-    const logFile = process.env.LOG_FILE!;
-    let offset = readFileSync(logFile, 'utf8').length;
-    checkSetupFingerprint('probe-setup-one', true, file);
-    await new Promise<void>((resolve) => logger.flush(() => resolve()));
-    const first = readFileSync(logFile, 'utf8').slice(offset);
-    expect(first).not.toContain('OPAQUE_SERVER_SETUP changed');
-
-    offset = readFileSync(logFile, 'utf8').length;
-    checkSetupFingerprint('probe-setup-two', true, file);
-    await new Promise<void>((resolve) => logger.flush(() => resolve()));
-    const logged = readFileSync(logFile, 'utf8').slice(offset);
-    expect(logged).toContain('OPAQUE_SERVER_SETUP changed');
-    expect(logged).not.toContain('probe-setup-one');
-    expect(logged).not.toContain('probe-setup-two');
+    const warnings: string[] = [];
+    const warn = (message: string) => warnings.push(message);
+    checkSetupFingerprint('probe-setup-one', true, file, warn);
+    expect(warnings).toHaveLength(0);
+    checkSetupFingerprint('probe-setup-two', true, file, warn);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('OPAQUE_SERVER_SETUP changed');
+    expect(warnings[0]).not.toContain('probe-setup-one');
+    expect(warnings[0]).not.toContain('probe-setup-two');
     expect(readFileSync(file, 'utf8').trim()).toHaveLength(64);
   });
 });
