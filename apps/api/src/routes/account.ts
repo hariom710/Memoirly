@@ -19,7 +19,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
   r.get(
-    '/account/vault',
+    '/api/account/vault',
     { schema: { response: { 200: vaultSchema } }, preHandler: requireUser },
     async (request) => {
       const [user] = await db.select().from(users).where(eq(users.id, request.userId!)).limit(1);
@@ -36,7 +36,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.put(
-    '/account/password',
+    '/api/account/password',
     {
       schema: { body: changePasswordSchema },
       preHandler: requireUser,
@@ -56,7 +56,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.post(
-    '/account/auth-record/start',
+    '/api/account/auth-record/start',
     {
       schema: {
         body: z.object({
@@ -84,7 +84,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.put(
-    '/account/auth-record',
+    '/api/account/auth-record',
     {
       schema: { body: authRecordSchema },
       preHandler: requireUser,
@@ -105,7 +105,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.put(
-    '/account/recovery',
+    '/api/account/recovery',
     {
       schema: { body: z.object({ wrappedDekRecovery: b64urlSchema.min(1) }) },
       preHandler: requireUser,
@@ -121,7 +121,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.get(
-    '/account/export',
+    '/api/account/export',
     { schema: { response: { 200: exportSchema } }, preHandler: requireUser },
     async (request) => {
       const [user] = await db.select().from(users).where(eq(users.id, request.userId!)).limit(1);

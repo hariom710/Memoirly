@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @memoirly/api --filter @memoirly/web dev",
-    "build": "pnpm --filter @memoirly/web build",
+    "build": "pnpm --filter @memoirly/api build && pnpm --filter @memoirly/web build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "lint": "eslint .",

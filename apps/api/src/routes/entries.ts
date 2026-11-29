@@ -30,7 +30,7 @@ export async function entryRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
   r.get(
-    '/entries',
+    '/api/entries',
     {
       schema: {
         querystring: z.object({ from: dateSchema.optional(), to: dateSchema.optional() }),
@@ -54,7 +54,7 @@ export async function entryRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.get(
-    '/entries/:date',
+    '/api/entries/:date',
     {
       schema: {
         params: z.object({ date: dateSchema }),
@@ -74,7 +74,7 @@ export async function entryRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.put(
-    '/entries/:date',
+    '/api/entries/:date',
     {
       schema: {
         params: z.object({ date: dateSchema }),
@@ -134,7 +134,7 @@ export async function entryRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.delete(
-    '/entries/:date',
+    '/api/entries/:date',
     {
       schema: { params: z.object({ date: dateSchema }), response: { 204: z.null() } },
       preHandler: requireUser,

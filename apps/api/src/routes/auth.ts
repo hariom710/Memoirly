@@ -37,13 +37,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
   r.get(
-    '/csrf',
+    '/api/csrf',
     { schema: { response: { 200: z.object({ token: z.string() }) } } },
     async (_request, reply) => ({ token: reply.generateCsrf() }),
   );
 
   r.post(
-    '/auth/register/start',
+    '/api/auth/register/start',
     {
       schema: {
         body: registerStartSchema,
@@ -67,7 +67,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.post(
-    '/auth/register/finish',
+    '/api/auth/register/finish',
     {
       schema: { body: registerFinishSchema, response: { 200: okSchema } },
       onRequest: app.csrfProtection,
@@ -96,7 +96,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.post(
-    '/auth/login/start',
+    '/api/auth/login/start',
     {
       schema: {
         body: loginStartSchema,
@@ -124,7 +124,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.post(
-    '/auth/login/finish',
+    '/api/auth/login/finish',
     {
       schema: { body: loginFinishSchema, response: { 200: okSchema } },
       onRequest: app.csrfProtection,
@@ -156,7 +156,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.post(
-    '/auth/logout',
+    '/api/auth/logout',
     {
       schema: { response: { 200: okSchema } },
       onRequest: app.csrfProtection,

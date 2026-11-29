@@ -1,13 +1,14 @@
 import cookie from '@fastify/cookie';
-import cors from '@fastify/cors';
 import csrfProtection from '@fastify/csrf-protection';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
 import {
   serializerCompiler,
   validatorCompiler,
 } from '@fastify/type-provider-zod';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import { fileURLToPath } from 'node:url';
 import type { Config } from './config.js';
 import { HttpError } from './errors.js';
 import { initOpaque } from './lib/opaque.js';
@@ -16,18 +17,20 @@ import { accountRoutes } from './routes/account.js';
 import { authRoutes } from './routes/auth.js';
 import { entryRoutes } from './routes/entries.js';
 
+const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
+
 export async function buildApp(config: Config): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
   await app.register(cookie);
-  await app.register(cors, { origin: config.corsOrigin, credentials: true });
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
+        workerSrc: ["'self'"],
         styleSrc: ["'self'"],
         frameAncestors: ["'none'"],
       },
@@ -52,8 +55,35 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await app.register(authRoutes);
   await app.register(entryRoutes);
   await app.register(accountRoutes);
-
   app.get('/health', async () => ({ ok: true }));
+
+  if (config.isProduction) {
+    await app.register(fastifyStatic, {
+      root: WEB_DIST,
+      wildcard: false,
+      setHeaders: (response, filePath) => {
+        void response.header(
+          'Cache-Control',
+          /[\\/]assets[\\/]/.test(filePath)
+            ? 'public, max-age=31536000, immutable'
+            : 'no-cache',
+        );
+      },
+    });
+  }
+
+  app.setNotFoundHandler((request, reply) => {
+    if (
+      config.isProduction &&
+      request.method === 'GET' &&
+      !request.url.startsWith('/api/') &&
+      request.url !== '/health'
+    ) {
+      void reply.header('Cache-Control', 'no-cache');
+      return reply.sendFile('index.html');
+    }
+    return reply.code(404).send({ error: 'Not found' });
+  });
 
   app.setErrorHandler((rawError, request, reply) => {
     const error = rawError as FastifyError & { statusCode?: number };

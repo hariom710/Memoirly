@@ -4,7 +4,6 @@ export interface Config {
   databaseUrl: string;
   opaqueServerSetup: string;
   sessionSecret: string;
-  corsOrigin: string;
   port: number;
   isProduction: boolean;
 }
@@ -14,7 +13,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     DATABASE_URL: url(),
     OPAQUE_SERVER_SETUP: str(),
     SESSION_SECRET: str(),
-    CORS_ORIGIN: str({ default: 'http://localhost:5173' }),
     PORT: num({ default: 3000 }),
     NODE_ENV: str({ choices: ['development', 'production', 'test'], default: 'development' }),
   });
@@ -27,7 +25,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: parsed.DATABASE_URL,
     opaqueServerSetup: parsed.OPAQUE_SERVER_SETUP,
     sessionSecret: parsed.SESSION_SECRET,
-    corsOrigin: parsed.CORS_ORIGIN,
     port: parsed.PORT,
     isProduction: parsed.NODE_ENV === 'production',
   };

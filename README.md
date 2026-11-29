@@ -1,73 +1,68 @@
-# 🔐 CipherLog (Secure Diary)
+# Memoirly
 
-> **A Zero-Knowledge Personal Journaling Platform.**
-> *Your thoughts are yours alone. Encrypted client-side before they ever leave your device.*
+**Your memories. Your privacy.**
 
-![Build Status](https://img.shields.io/badge/build-passing-brightgreen)
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-blue)
-![Deployed](https://img.shields.io/badge/Deployed-Railway-0B0D0E?logo=railway)
+Your memories deserve a private place. Capture your thoughts, preserve your memories and keep your personal world yours. Memoirly is a privacy-first journaling app: all encryption happens in your browser, and the server only ever stores ciphertext.
 
----
+## How it works
 
-## 📖 About The Project
+- **One deployable unit.** In production a single Node container serves both the React SPA and the Fastify API on one origin, so cookies stay `SameSite=Strict; Secure` and no CORS is needed.
+- **In development**, Vite (`:5173`) serves the SPA and proxies `/api` to the API (`:3000`). The browser still sees one origin.
+- **Crypto stays client-side.** Argon2id derives a KEK, which wraps a random DEK. A recovery key also wraps the DEK. AES-256-GCM subkeys are derived with HKDF for content, food and metadata. The password never reaches the server (OPAQUE).
+- **The server sees metadata** — which dates have entries, ciphertext sizes and timestamps. Encrypting dates would break calendar queries, so this is an accepted trade-off.
 
-**CipherLog** is a web-based diary application built with privacy as the absolute priority. Unlike standard note-taking apps that store your data as plain text, CipherLog employs a **Zero-Knowledge Architecture**.
+## Stack
 
-Every entry you write is encrypted using **AES-256** encryption. The encryption key is derived dynamically from your password and a unique salt (`PBKDF2HMAC`). This means the server (and the database administrator) **never sees your raw text** and **never stores your encryption key**.
+TypeScript end to end: React + Vite, TanStack Query, Zustand, React Hook Form + Zod, Tailwind + Radix, react-day-picker, Web Crypto in a Web Worker, Fastify + Drizzle + PostgreSQL, OPAQUE auth, Vitest + Playwright.
 
-### ✨ Key Features
+## Local development
 
-* **🛡️ Military-Grade Encryption:** Data is stored as unreadable ciphertext (AES-256/Fernet).
-* **🚫 Zero-Knowledge:** Even if the database is leaked, the data remains unreadable without the user's password.
-* **📧 Verified Identities:** SMTP Email Verification flow prevents spam accounts.
-* **📅 Interactive UI:** A modern glassmorphism interface with a dynamic calendar that tracks writing habits.
-* **⚡ Production Ready:** Optimized for split-stack deployment (Railway Compute + Neon PostgreSQL).
-
----
-
-## 🛠️ Tech Stack
-
-### Backend
-* **Python (Flask):** Core application framework.
-* **Gunicorn:** Production WSGI server.
-* **Cryptography:** Library for AES encryption and key derivation.
-* **SQLAlchemy:** ORM for secure database interactions.
-
-### Database
-* **PostgreSQL (Neon Tech):** Serverless, scalable cloud database.
-
-### Frontend
-* **Bootstrap 5:** Responsive, mobile-friendly UI.
-* **Vanilla JS:** Async data fetching (AJAX) and calendar logic.
-
-### DevOps
-* **Railway:** Cloud hosting platform.
-* **uv:** Ultra-fast Python package and environment manager.
-
----
-
-## 🚀 Getting Started Locally
-
-Follow these steps to run the app on your own machine.
-
-### Prerequisites
-* Python 3.8+
-* `uv` installed (or use standard `pip`)
-
-### 1. Clone the Repo
 ```bash
-git clone https://github.com/jnvw/encripted-daily-dairy.git
-cd encripted-daily-dairy
+pnpm install
+cp .env.example .env
+pnpm --filter @memoirly/api gen:setup   # paste output into OPAQUE_SERVER_SETUP
+docker compose up -d db                 # persistent Postgres on :5432
+pnpm db:migrate
+pnpm dev                                # web :5173, API :3000
 ```
-uv venv
-# Activate it:
-# Windows
-.venv\Scripts\activate
-# Mac/Linux
-source .venv/bin/activate
 
-# install dependency 
-```uv pip install -r requirements.txt```
-# run app
-```python app.run```
+`OPAQUE_SERVER_SETUP` must stay stable: changing it invalidates every existing account.
+
+## Docker (single container)
+
+```bash
+docker compose up --build               # Postgres + the Memoirly container on :3000
+```
+
+The image builds the web app and API, installs production dependencies only, runs as a non-root user and exposes one port. `PORT` is read from the environment; `/health` is the container health check.
+
+## Production
+
+1. Provision PostgreSQL (Neon or any Postgres) and set `DATABASE_URL`.
+2. Run `pnpm db:migrate` once before starting the server (as a deploy step or job).
+3. Deploy the image with `DATABASE_URL`, a stable `OPAQUE_SERVER_SETUP`, `SESSION_SECRET` (32+ random bytes) and `PORT`.
+4. Terminate TLS at the host/load balancer; the app emits HSTS when `NODE_ENV=production`.
+
+## Environment variables
+
+| Variable | Required | Notes |
+|---|---|---|
+| `DATABASE_URL` | yes | The only database setting. `postgres://user:pass@host:5432/memoirly`. |
+| `OPAQUE_SERVER_SETUP` | yes | Generate once with `pnpm --filter @memoirly/api gen:setup`; never rotate it casually. |
+| `SESSION_SECRET` | yes | 32+ random characters. |
+| `PORT` | no | Defaults to `3000`. |
+| `NODE_ENV` | no | `development` or `production`. |
+
+## Backups
+
+Use `pg_dump "$DATABASE_URL" -Fc -f memoirly.backup`. Backups contain **ciphertext only** — no key material and no passwords — but they do reveal which dates have entries and their sizes. Keep the recovery key separately; a database backup alone cannot decrypt anything.
+
+> **Disposable local cluster:** a throwaway Postgres was used on port `5433` during development (`%TEMP%/opencode/memoirly-pgdata`). It is not durable. `docker compose` uses a persistent named volume on `5432` instead — use that for anything you want to keep.
+
+## Tests
+
+```bash
+pnpm typecheck
+pnpm test          # crypto + API + web unit tests
+pnpm --filter @memoirly/web e2e   # Playwright, against the running app
+```
