@@ -8,8 +8,10 @@ import {
 } from '@fastify/type-provider-zod';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { Config } from './config.js';
+import { db } from './db/index.js';
+import { users } from './db/schema.js';
 import { HttpError } from './errors.js';
-import { initOpaque } from './lib/opaque.js';
+import { initOpaque, checkSetupFingerprint } from './lib/opaque.js';
 import { PostgresStateStore } from './lib/state-store-postgres.js';
 import { RedisStateStore } from './lib/state-store-redis.js';
 import { MemoryStateStore, type StateStore } from './lib/state-store.js';
@@ -91,6 +93,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   });
 
   await initOpaque(config.opaqueServerSetup);
+  const [existingAccount] = await db.select({ id: users.id }).from(users).limit(1);
+  checkSetupFingerprint(config.opaqueServerSetup, !!existingAccount);
   await app.register(authRoutes);
   await app.register(entryRoutes);
   await app.register(accountRoutes);

@@ -1,5 +1,9 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import * as opaque from '@serenity-kit/opaque';
+import { logger } from '../logger.js';
 
 export const opaqueReady = opaque.ready;
 
@@ -38,6 +42,36 @@ export function getRegistrationRecord(record: string | undefined): string {
 
 export function normalizeUsername(username: string): string {
   return username.toLowerCase();
+}
+
+/**
+ * OPAQUE's startLogin succeeds even with a different server setup, so it cannot
+ * detect a regenerated secret by itself. Compare a one-way fingerprint from the
+ * last startup instead. Only the hash is stored — never the setup value.
+ */
+export function checkSetupFingerprint(
+  setup: string,
+  hasExistingAccounts: boolean,
+  file: string = process.env.OPAQUE_FINGERPRINT_FILE ?? join(homedir(), 'memoirly-data', 'opaque-setup.sha256'),
+): void {
+  const current = createHash('sha256').update(setup).digest('hex');
+  try {
+    const previous = readFileSync(file, 'utf8').trim();
+    if (hasExistingAccounts && previous && previous !== current) {
+      logger.error(
+        { event: 'opaque_setup_changed' },
+        'OPAQUE_SERVER_SETUP changed since last startup. Existing accounts may be unable to log in — restore the previous setup.',
+      );
+    }
+  } catch {
+    // First start, or no permission to read: nothing to compare yet.
+  }
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, current, { mode: 0o600 });
+  } catch {
+    // Best effort only; a missing fingerprint file must not block startup.
+  }
 }
 
 export const opaqueServer = opaque.server;

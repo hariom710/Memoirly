@@ -1,10 +1,14 @@
 import * as opaque from '@serenity-kit/opaque';
 import { rewrapVault } from '@memoirly/crypto';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig, type Config } from '../src/config.js';
 import { logger } from '../src/logger.js';
+import { checkSetupFingerprint } from '../src/lib/opaque.js';
 import type { TokenPair } from '../src/lib/tokens.js';
 import { loginUser, makeClient, registerUser } from './helpers.js';
 
@@ -56,6 +60,27 @@ async function nativeLogin(app: App, username: string): Promise<TokenPair> {
   expect(finish.statusCode).toBe(200);
   return finish.json<TokenPair>();
 }
+
+describe('OPAQUE setup fingerprint', () => {
+  it('warns when the setup changes and accounts exist, without printing the value', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'memoirly-fp-')), 'fingerprint');
+    const logFile = process.env.LOG_FILE!;
+    let offset = readFileSync(logFile, 'utf8').length;
+    checkSetupFingerprint('probe-setup-one', true, file);
+    await new Promise<void>((resolve) => logger.flush(() => resolve()));
+    const first = readFileSync(logFile, 'utf8').slice(offset);
+    expect(first).not.toContain('OPAQUE_SERVER_SETUP changed');
+
+    offset = readFileSync(logFile, 'utf8').length;
+    checkSetupFingerprint('probe-setup-two', true, file);
+    await new Promise<void>((resolve) => logger.flush(() => resolve()));
+    const logged = readFileSync(logFile, 'utf8').slice(offset);
+    expect(logged).toContain('OPAQUE_SERVER_SETUP changed');
+    expect(logged).not.toContain('probe-setup-one');
+    expect(logged).not.toContain('probe-setup-two');
+    expect(readFileSync(file, 'utf8').trim()).toHaveLength(64);
+  });
+});
 
 describe('production configuration guards', () => {
   it('refuses DISABLE_RATE_LIMIT in production and keeps limits on by default', () => {
@@ -195,30 +220,24 @@ describe('web security on the real API', () => {
   });
 
   it('logs no passwords, tokens, wrapped keys or ciphertext during a full run', async () => {
-    const chunks: string[] = [];
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(((chunk: string | Uint8Array) => {
-      chunks.push(String(chunk));
-      return true;
-    }) as never);
-    try {
-      logger.info({
-        password: 'SCAN_PASSWORD_XYZ',
-        token: 'SCAN_TOKEN_XYZ',
-        accessToken: 'SCAN_ACCESS_XYZ',
-        wrappedDek: 'SCAN_DEK_XYZ',
-        body: { contentCt: 'SCAN_CT_XYZ' },
-      }, 'log scan');
-      const client = makeClient(app);
-      const { username } = await registerUser(client, password);
-      await loginUser(client, username, password);
-      const contentCt = 'U0NBTl9DVF94';
-      await client.request('PUT', `/api/entries/${date}`, { contentCt, foodCt: null, formatVersion: 1 });
-      await new Promise<void>((resolve) => logger.flush(() => resolve()));
-    } finally {
-      write.mockRestore();
-    }
-    const logs = chunks.join('');
-    for (const secret of ['SCAN_PASSWORD_XYZ', 'SCAN_TOKEN_XYZ', 'SCAN_ACCESS_XYZ', 'SCAN_DEK_XYZ', 'U0NBTl9DVF94']) {
+    const logFile = process.env.LOG_FILE!;
+    const offset = readFileSync(logFile, 'utf8').length;
+    logger.info({
+      password: 'SCAN_PASSWORD_XYZ',
+      token: 'SCAN_TOKEN_XYZ',
+      accessToken: 'SCAN_ACCESS_XYZ',
+      wrappedDek: 'SCAN_DEK_XYZ',
+      body: { contentCt: 'SCAN_CT_XYZ' },
+    }, 'log scan');
+    const client = makeClient(app);
+    const { username } = await registerUser(client, password);
+    await loginUser(client, username, password);
+    const contentCt = 'U0NBTl9DVF94';
+    await client.request('PUT', `/api/entries/${date}`, { contentCt, foodCt: null, formatVersion: 1 });
+    await new Promise<void>((resolve) => logger.flush(() => resolve()));
+    const logs = readFileSync(logFile, 'utf8').slice(offset);
+    expect(logs).toContain('log scan'); // prove the capture actually contains this run's logs
+    for (const secret of ['SCAN_PASSWORD_XYZ', 'SCAN_TOKEN_XYZ', 'SCAN_ACCESS_XYZ', 'SCAN_DEK_XYZ', 'SCAN_CT_XYZ', 'U0NBTl9DVF94']) {
       expect(logs).not.toContain(secret);
     }
   });

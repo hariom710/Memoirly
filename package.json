@@ -17,6 +17,7 @@
     "db:start": "powershell -ExecutionPolicy Bypass -File scripts/db.ps1 -Action start",
     "db:stop": "powershell -ExecutionPolicy Bypass -File scripts/db.ps1 -Action stop",
     "db:status": "powershell -ExecutionPolicy Bypass -File scripts/db.ps1 -Action status",
+    "db:backup": "powershell -ExecutionPolicy Bypass -File scripts/backup-local.ps1",
     "db:reset-test": "powershell -ExecutionPolicy Bypass -File scripts/db-reset-test.ps1",
     "db:generate": "pnpm --filter @memoirly/api db:generate",
     "db:migrate": "pnpm --filter @memoirly/api db:migrate",
