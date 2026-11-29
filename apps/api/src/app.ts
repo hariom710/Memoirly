@@ -11,7 +11,7 @@ import type { Config } from './config.js';
 import { db } from './db/index.js';
 import { users } from './db/schema.js';
 import { HttpError } from './errors.js';
-import { initOpaque, verifySetupFingerprint, assertSetupChangeAllowed } from './lib/opaque.js';
+import { initOpaque, verifySetupFingerprint, assertSetupChangeAllowed, recordSetupFingerprint } from './lib/opaque.js';
 import { PostgresStateStore } from './lib/state-store-postgres.js';
 import { RedisStateStore } from './lib/state-store-redis.js';
 import { MemoryStateStore, type StateStore } from './lib/state-store.js';
@@ -94,14 +94,16 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
 
   await initOpaque(config.opaqueServerSetup);
   const [existingAccount] = await db.select({ id: users.id }).from(users).limit(1);
+  const fingerprintKey = process.env.OPAQUE_FINGERPRINT_KEY ?? 'opaque_server_setup';
+  const allowSetupChange = process.env.ALLOW_OPAQUE_SETUP_CHANGE === '1';
   const fingerprint = await verifySetupFingerprint(config.opaqueServerSetup, {
+    key: fingerprintKey,
     hasExistingAccounts: !!existingAccount,
   });
-  assertSetupChangeAllowed(
-    fingerprint,
-    config.isProduction,
-    process.env.ALLOW_OPAQUE_SETUP_CHANGE === '1',
-  );
+  assertSetupChangeAllowed(fingerprint, config.isProduction, allowSetupChange);
+  if (fingerprint.changed && allowSetupChange) {
+    await recordSetupFingerprint(config.opaqueServerSetup, fingerprintKey);
+  }
   await app.register(authRoutes);
   await app.register(entryRoutes);
   await app.register(accountRoutes);

@@ -11,7 +11,7 @@ import { buildApp } from '../src/app.js';
 import { clientIp } from '../src/lib/client-ip.js';
 import { loadConfig, type Config } from '../src/config.js';
 import { logger, createLogger } from '../src/logger.js';
-import { checkSetupFingerprint, verifySetupFingerprint, assertSetupChangeAllowed } from '../src/lib/opaque.js';
+import { checkSetupFingerprint, verifySetupFingerprint, assertSetupChangeAllowed, recordSetupFingerprint } from '../src/lib/opaque.js';
 import type { TokenPair } from '../src/lib/tokens.js';
 import { loginUser, makeClient, registerUser } from './helpers.js';
 
@@ -79,6 +79,14 @@ describe('database-backed OPAQUE fingerprint', () => {
     expect(changed.changed).toBe(true);
     expect(warnings[0]).toContain('OPAQUE_SERVER_SETUP changed');
     expect(warnings[0]).not.toContain('SETUP_A');
+  });
+
+  it('records an accepted change so the next start is clean', async () => {
+    const key = `fp-record-${randomUUID()}`;
+    await verifySetupFingerprint('SETUP_A', { key });
+    expect((await verifySetupFingerprint('SETUP_B', { key })).changed).toBe(true);
+    await recordSetupFingerprint('SETUP_B', key);
+    expect((await verifySetupFingerprint('SETUP_B', { key })).changed).toBe(false);
   });
 
   it('refuses a change in production unless the override is set', () => {

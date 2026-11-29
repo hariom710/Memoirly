@@ -111,6 +111,24 @@ export async function verifySetupFingerprint(
   return { changed, source: 'file' };
 }
 
+/** Accept a changed setup deliberately: record the new hash so the next start is clean. */
+export async function recordSetupFingerprint(setup: string, key = 'opaque_server_setup'): Promise<void> {
+  const current = createHash('sha256').update(setup).digest('hex');
+  try {
+    await db
+      .insert(authServerFingerprints)
+      .values({ key, fingerprint: current, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: authServerFingerprints.key,
+        set: { fingerprint: current, updatedAt: new Date() },
+      });
+  } catch {
+    const file = process.env.OPAQUE_FINGERPRINT_FILE ?? join(homedir(), 'memoirly-data', 'opaque-setup.sha256');
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, current, { mode: 0o600 });
+  }
+}
+
 export function assertSetupChangeAllowed(
   state: FingerprintState,
   isProduction: boolean,

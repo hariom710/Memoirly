@@ -69,7 +69,7 @@ The mobile app throws at startup if `EXPO_PUBLIC_ENV` is not `development` and t
 
 Behind **one** reverse proxy (Railway's TLS terminator), set `TRUST_PROXY_HOPS=1` so per-IP throttling and rate limits use the real client IP. With `0` (the default) forwarded headers are ignored and every request appears to come from the proxy. A comma-separated list of trusted proxy addresses is also accepted; the startup log prints the active value. Do not enable this if the API is directly reachable, or clients can spoof `X-Forwarded-For`.
 
-`OPAQUE_SERVER_SETUP` must stay stable: its fingerprint is stored in Postgres, and production refuses to start if it changes (all existing accounts would become unable to log in). Only if you accept that consequence set `ALLOW_OPAQUE_SETUP_CHANGE=1` for one restart. The local file at `C:\Users\Hp\memoirly-data\opaque-setup.sha256` is only a fallback when the database is unreachable.
+`OPAQUE_SERVER_SETUP` must stay stable: its fingerprint is stored in Postgres, and production refuses to start if it changes (all existing accounts would become unable to log in). Only if you accept that consequence set `ALLOW_OPAQUE_SETUP_CHANGE=1` for one restart — that restart records the new fingerprint, so later starts are clean. The local file at `C:\Users\Hp\memoirly-data\opaque-setup.sha256` is only a fallback when the database is unreachable. Do not enable proxy trust if the API is directly reachable, or clients can spoof `X-Forwarded-For`.
 
 ## 6. Verify
 

@@ -47,6 +47,6 @@ Then point a staging instance at `RESTORE_URL`, run `pnpm db:migrate` (idempoten
 
 ## Lost or regenerated OPAQUE_SERVER_SETUP
 
-At startup the API stores a SHA-256 fingerprint of `OPAQUE_SERVER_SETUP` in Postgres (only the hash — never the setup value). If the fingerprint changes while accounts exist, the API logs a loud error and production refuses to start unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberately set; every existing account would be unable to log in after such a change. The fallback file `C:\Users\Hp\memoirly-data\opaque-setup.sha256` (override with `OPAQUE_FINGERPRINT_FILE`) is only used when the database is unreachable.
+At startup the API stores a SHA-256 fingerprint of `OPAQUE_SERVER_SETUP` in Postgres (only the hash — never the setup value). If the fingerprint changes while accounts exist, the API logs a loud error and production refuses to start unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberately set for one restart (that records the new hash so later starts are clean); every existing account would be unable to log in after such a change. The fallback file `C:\Users\Hp\memoirly-data\opaque-setup.sha256` (override with `OPAQUE_FINGERPRINT_FILE`) is only used when the database is unreachable.
 
 Schedule backups (Neon has point-in-time recovery; still export a `pg_dump` periodically) and test a restore after every migration change. Never store the dump in the app repo.

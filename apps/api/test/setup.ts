@@ -17,6 +17,8 @@ process.env.NODE_ENV = 'test';
 // Tests create many app instances; memory state keeps each one isolated.
 process.env.STATE_STORE ??= 'memory';
 process.env.OPAQUE_FINGERPRINT_FILE ??= join(tmpdir(), `memoirly-test-opaque-${randomUUID()}`);
+// Keep test apps away from the production fingerprint row.
+process.env.OPAQUE_FINGERPRINT_KEY ??= `test-${randomUUID()}`;
 // Tests build production-mode apps with varying setups; allow that explicitly.
 process.env.ALLOW_OPAQUE_SETUP_CHANGE ??= '1';
 process.env.LOG_FILE ??= join(tmpdir(), `memoirly-test-${randomUUID()}.log`);
