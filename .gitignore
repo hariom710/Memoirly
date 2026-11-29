@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+coverage/
+.playwright/
+*.log
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+*.tsbuildinfo
+.DS_Store
+.idea/
+.vscode/

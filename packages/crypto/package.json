@@ -1,0 +1,22 @@
+{
+  "name": "@memoirly/crypto",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./encoding": "./src/encoding.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@memoirly/shared": "workspace:*",
+    "hash-wasm": "^4.13.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

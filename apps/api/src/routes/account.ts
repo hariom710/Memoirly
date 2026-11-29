@@ -1,0 +1,152 @@
+import type { ZodTypeProvider } from '@fastify/type-provider-zod';
+import type { FastifyInstance } from 'fastify';
+import { asc, eq } from 'drizzle-orm';
+import {
+  authRecordSchema,
+  b64urlSchema,
+  changePasswordSchema,
+  exportSchema,
+  vaultSchema,
+} from '@memoirly/shared';
+import { fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
+import { z } from 'zod/v4';
+import { db } from '../db/index.js';
+import { entries, users } from '../db/schema.js';
+import { requireUser } from '../plugins/require-user.js';
+import { getServerSetup, normalizeUsername, opaqueServer } from '../lib/opaque.js';
+
+export async function accountRoutes(app: FastifyInstance): Promise<void> {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    '/account/vault',
+    { schema: { response: { 200: vaultSchema } }, preHandler: requireUser },
+    async (request) => {
+      const [user] = await db.select().from(users).where(eq(users.id, request.userId!)).limit(1);
+      if (!user) throw new Error('User missing');
+      return {
+        username: user.username,
+        envelope: {
+          kdf: user.kdfParams,
+          wrappedDek: toBase64Url(user.wrappedDek),
+          wrappedDekRecovery: toBase64Url(user.wrappedDekRecovery),
+        },
+      };
+    },
+  );
+
+  r.put(
+    '/account/password',
+    {
+      schema: { body: changePasswordSchema },
+      preHandler: requireUser,
+      onRequest: app.csrfProtection,
+    },
+    async (request) => {
+      await db
+        .update(users)
+        .set({
+          wrappedDek: fromBase64Url(request.body.wrappedDek),
+          wrappedDekRecovery: fromBase64Url(request.body.envelope.wrappedDekRecovery),
+          kdfParams: request.body.envelope.kdf,
+        })
+        .where(eq(users.id, request.userId!));
+      return { ok: true as const };
+    },
+  );
+
+  r.post(
+    '/account/auth-record/start',
+    {
+      schema: {
+        body: z.object({
+          registrationRequest: z.string().min(1),
+          kind: z.enum(['password', 'recovery']),
+        }),
+        response: { 200: z.object({ registrationResponse: z.string() }) },
+      },
+      preHandler: requireUser,
+      onRequest: app.csrfProtection,
+    },
+    async (request) => {
+      const [user] = await db.select().from(users).where(eq(users.id, request.userId!)).limit(1);
+      if (!user) throw new Error('User missing');
+      const identifier = request.body.kind === 'recovery'
+        ? `${normalizeUsername(user.username)}:recovery`
+        : normalizeUsername(user.username);
+      const { registrationResponse } = opaqueServer.createRegistrationResponse({
+        serverSetup: getServerSetup(),
+        userIdentifier: identifier,
+        registrationRequest: request.body.registrationRequest,
+      });
+      return { registrationResponse };
+    },
+  );
+
+  r.put(
+    '/account/auth-record',
+    {
+      schema: { body: authRecordSchema },
+      preHandler: requireUser,
+      onRequest: app.csrfProtection,
+    },
+    async (request) => {
+      const value = fromBase64Url(request.body.registrationRecord);
+      await db
+        .update(users)
+        .set(
+          request.body.kind === 'password'
+            ? { opaqueRecord: value }
+            : { recoveryRecord: value },
+        )
+        .where(eq(users.id, request.userId!));
+      return { ok: true as const };
+    },
+  );
+
+  r.put(
+    '/account/recovery',
+    {
+      schema: { body: z.object({ wrappedDekRecovery: b64urlSchema.min(1) }) },
+      preHandler: requireUser,
+      onRequest: app.csrfProtection,
+    },
+    async (request) => {
+      await db
+        .update(users)
+        .set({ wrappedDekRecovery: fromBase64Url(request.body.wrappedDekRecovery) })
+        .where(eq(users.id, request.userId!));
+      return { ok: true as const };
+    },
+  );
+
+  r.get(
+    '/account/export',
+    { schema: { response: { 200: exportSchema } }, preHandler: requireUser },
+    async (request) => {
+      const [user] = await db.select().from(users).where(eq(users.id, request.userId!)).limit(1);
+      if (!user) throw new Error('User missing');
+      const rows = await db
+        .select()
+        .from(entries)
+        .where(eq(entries.userId, request.userId!))
+        .orderBy(asc(entries.entryDate));
+      return {
+        username: user.username,
+        envelope: {
+          kdf: user.kdfParams,
+          wrappedDek: toBase64Url(user.wrappedDek),
+          wrappedDekRecovery: toBase64Url(user.wrappedDekRecovery),
+        },
+        entries: rows.map((entry) => ({
+          date: entry.entryDate,
+          contentCt: toBase64Url(entry.contentCt),
+          foodCt: entry.foodCt ? toBase64Url(entry.foodCt) : null,
+          formatVersion: entry.formatVersion,
+          version: entry.version,
+          updatedAt: entry.updatedAt.toISOString(),
+        })),
+      };
+    },
+  );
+}

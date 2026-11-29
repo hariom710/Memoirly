@@ -1,0 +1,64 @@
+import { useEffect } from 'react';
+import { Lock, LogOut, Settings } from 'lucide-react';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { post } from '../lib/api.js';
+import { useSession } from '../lib/session.js';
+import { Wordmark } from './Brand.js';
+
+const IDLE_MS = 15 * 60 * 1000;
+
+function useAutoLock() {
+  const lock = useSession((state) => state.lock);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(lock, IDLE_MS);
+    };
+    const events = ['pointerdown', 'keydown', 'focus'] as const;
+    events.forEach((event) => window.addEventListener(event, reset));
+    window.addEventListener('beforeunload', lock);
+    reset();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((event) => window.removeEventListener(event, reset));
+      window.removeEventListener('beforeunload', lock);
+    };
+  }, [lock]);
+}
+
+export function Layout() {
+  const username = useSession((state) => state.username);
+  const lock = useSession((state) => state.lock);
+  const navigate = useNavigate();
+  useAutoLock();
+
+  const logout = async () => {
+    await post('/auth/logout', {});
+    lock();
+    navigate('/login');
+  };
+
+  return (
+    <div className="min-h-screen p-4 md:p-8">
+      <header className="mx-auto mb-8 flex max-w-6xl items-center justify-between">
+        <div>
+          <Wordmark compact />
+          <p className="mt-1 text-xs text-muted">Your memories. Your privacy. · {username}</p>
+        </div>
+        <nav className="flex items-center gap-1 rounded-2xl border border-black/5 bg-white p-1">
+          <Link to="/settings" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Settings">
+            <Settings size={19} />
+          </Link>
+          <button onClick={lock} className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Lock vault" title="Lock vault">
+            <Lock size={19} />
+          </button>
+          <button onClick={logout} className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Log out" title="Log out">
+            <LogOut size={19} />
+          </button>
+        </nav>
+      </header>
+      <Outlet />
+    </div>
+  );
+}

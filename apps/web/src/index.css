@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-700.css";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-canvas: #fbfaf7;
+  --color-ink: #26252a;
+  --color-muted: #74717b;
+  --color-brand: #7a6ba8;
+  --color-brand-dark: #655793;
+  --color-lavender: #efeaf8;
+}
+
+body {
+  @apply bg-canvas text-ink antialiased;
+}

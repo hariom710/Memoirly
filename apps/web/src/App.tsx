@@ -1,0 +1,22 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { ProtectedRoute } from './components/ProtectedRoute.js';
+import Diary from './pages/Diary.js';
+import Login from './pages/Login.js';
+import Recovery from './pages/Recovery.js';
+import Register from './pages/Register.js';
+import Settings from './pages/Settings.js';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/recovery" element={<Recovery />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<Diary />} />
+        <Route path="/settings" element={<Settings />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
