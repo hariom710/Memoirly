@@ -1,0 +1,27 @@
+# Secrets: the smoke-test workflow creates a throwaway .env before building.
+# It must never be copied into the build context or the final image.
+.env
+.env.*
+
+# Dependencies and generated output: rebuilt inside the image by pnpm install/build.
+node_modules
+**/node_modules
+dist
+**/dist
+build
+**/build
+coverage
+**/coverage
+test-results
+playwright-report
+
+# VCS / IDE / OS noise.
+.git
+.github
+.idea
+.vscode
+.DS_Store
+*.log
+*.db
+*.sqlite3
+*.tsbuildinfo
