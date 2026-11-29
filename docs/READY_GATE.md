@@ -3,26 +3,28 @@
 Nothing here is a deploy approval. **Do not deploy until every release gate below is PASS.**
 Verdict is kept **NOT READY** until you personally mark the manual and device items PASS.
 
-## A. Verified by real runs on this machine (latest: commits `4007947`…`3584a41` and the gate update after them)
+## A. Verified by real runs on this machine (latest: commits `4007947`…`6112633`, final push pending)
 
 | Item | Status | Evidence |
 |---|---|---|
 | Typecheck, lint, production build (incl. PWA service worker) | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
 | Crypto unit + vectors (Argon2id, HKDF, AES-GCM, wrong password, tamper, rewrap) | PASS | Vitest 14/14 |
-| API integration + security guards (bearer sessions, refresh rotation/reuse, lockout, StateStore memory/Postgres/Redis, web cookie flow, config guards, CSRF, headers, input caps, log redaction, password-change revocation, OPAQUE fingerprint) | PASS | Vitest 39/39 |
+| API integration + security: bearer sessions, refresh rotation/reuse, StateStore memory/Postgres/Redis, web cookies, config guards, CSRF, headers, input caps, log redaction, password-change revocation, per-client throttle, 50-request atomic limiter, explicit proxy trust, DB-backed OPAQUE fingerprint | PASS | Vitest 50/50; details in [SECURITY_CHECKLIST.md](SECURITY_CHECKLIST.md) |
 | Web unit + PWA vector, dirty-draft rule, outbox state machine, backup validation/preview | PASS | Vitest 20/20 |
 | Mobile logic (auth, lock/unlock, outbox ciphertext-only, conflict, vectors, diagnostics, URL policy) | PASS | Jest 13/13 |
 | Web E2E on production-style single origin: register → recovery key → write → logout → login → decrypt → change password → login → recovery-key login → conflict → offline sync → encrypted export/import | PASS | Playwright 16/16 |
 | **Real offline-conflict path**: two browser contexts, B offline + A online + reconnect, refetch must not wipe B's draft, both versions shown, Keep mine / Use server / Keep both, outbox empty, conflict survives reload, encrypted pending rows retry after re-login | PASS | `apps/web/e2e/offline-conflict.spec.ts` (6 tests) + real two-context probe on `:3000` (6/6) |
 | **Encrypted backup**: export ciphertext + wrapped keys, import into a fresh account, tampered / wrong-format / oversized rejected, readable export stays behind an explicit warning | PASS | `apps/web/e2e/backup-import.spec.ts` (4 tests) + backup unit tests |
-| Local environment (DB reachable, 3/3 migrations, env vars, OPAQUE setup present, `/health`, web) | PASS | `pnpm check:local` 12/12 |
+| Local environment (DB reachable, 5/5 migrations, env vars, OPAQUE setup present, `/health`, web) | PASS | `pnpm check:local` 12/12 |
 | Backup/restore drill on **local** Postgres (fresh dump → restore DB → login + decrypt) | PASS | `RESTORED_LOGIN=PASS DECRYPT=PASS`; re-running `prepare` with an existing username now fails clearly |
 | Docker smoke test | PASS (previous commit only) | GitHub Actions at push `997903c`; **not local — Docker is absent**. The newer push has not been confirmed by you yet |
 | Expo web target serves HTTP 200 | PASS | `expo start --web`, HTTP 200 (re-run after the mobile decision doc) |
 | Local backup script (`pnpm db:backup`) | PASS | timestamped `pg_dump` written to `C:\Users\Hp\memoirly-data\backups`, older dumps moved (not deleted); not scheduled |
 | Mobile decision document | PASS (documentation) | [MOBILE_NEXT_STEPS.md](MOBILE_NEXT_STEPS.md) describes EAS, local Android (~8–14 GB) and skipping — none started |
 
-All commits from this session are **pushed to `origin/main`**. CI / Mobile / Docker smoke results for the new push have **not been pasted by you yet** — do not treat them as green until you confirm them on GitHub.
+Clean-environment proof: `.env` moved aside, fresh database, API suite run three times → 40/40 each (13.92/13.44/13.28 s) at that stage.
+
+CI / Mobile / Docker smoke were confirmed green by you on `abe0cd0`. The newer commits are **not pushed yet**; their GitHub results must be confirmed after the final push.
 
 ## B. Waiting for your manual check (do not mark PASS for you)
 

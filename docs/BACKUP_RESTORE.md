@@ -32,7 +32,7 @@ pnpm db:backup
 # BACKUP=C:\Users\Hp\memoirly-data\backups\memoirly-20261129-180000.dump
 ```
 
-Every run writes a timestamped `pg_dump -Fc` file. The newest 7 stay in `backups\`; older dumps are **moved** to `backups\archive\` rather than deleted, so nothing is lost. Nothing is scheduled by this repo — run it yourself or add your own Windows Task Scheduler entry.
+Every run writes a timestamped `pg_dump -Fc` file. The newest 7 stay in `backups\`; older dumps are **moved** to `backups\archive\` rather than deleted, so nothing is lost. Nothing is scheduled by this repo — run it yourself or add your own Windows Task Scheduler entry. To see what is archived and how much space it uses (listing only, no deletion), run `pnpm db:list-archive` and prune by hand when you choose.
 
 Restore into a fresh local database:
 
@@ -47,6 +47,6 @@ Then point a staging instance at `RESTORE_URL`, run `pnpm db:migrate` (idempoten
 
 ## Lost or regenerated OPAQUE_SERVER_SETUP
 
-At startup the API writes a SHA-256 fingerprint of `OPAQUE_SERVER_SETUP` to `C:\Users\Hp\memoirly-data\opaque-setup.sha256` (override with `OPAQUE_FINGERPRINT_FILE`). If the fingerprint changes while accounts exist, the API logs a loud warning: existing accounts may no longer be able to log in. Only the hash is stored; the setup value is never printed.
+At startup the API stores a SHA-256 fingerprint of `OPAQUE_SERVER_SETUP` in Postgres (only the hash — never the setup value). If the fingerprint changes while accounts exist, the API logs a loud error and production refuses to start unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberately set; every existing account would be unable to log in after such a change. The fallback file `C:\Users\Hp\memoirly-data\opaque-setup.sha256` (override with `OPAQUE_FINGERPRINT_FILE`) is only used when the database is unreachable.
 
 Schedule backups (Neon has point-in-time recovery; still export a `pg_dump` periodically) and test a restore after every migration change. Never store the dump in the app repo.

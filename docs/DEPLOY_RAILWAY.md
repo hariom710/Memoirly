@@ -65,6 +65,12 @@ eas build --profile production --platform android
 
 The mobile app throws at startup if `EXPO_PUBLIC_ENV` is not `development` and the URL is not HTTPS, so a cleartext production build cannot ship.
 
+## 5b. Proxy trust and the OPAQUE setup
+
+Behind **one** reverse proxy (Railway's TLS terminator), set `TRUST_PROXY_HOPS=1` so per-IP throttling and rate limits use the real client IP. With `0` (the default) forwarded headers are ignored and every request appears to come from the proxy. A comma-separated list of trusted proxy addresses is also accepted; the startup log prints the active value. Do not enable this if the API is directly reachable, or clients can spoof `X-Forwarded-For`.
+
+`OPAQUE_SERVER_SETUP` must stay stable: its fingerprint is stored in Postgres, and production refuses to start if it changes (all existing accounts would become unable to log in). Only if you accept that consequence set `ALLOW_OPAQUE_SETUP_CHANGE=1` for one restart. The local file at `C:\Users\Hp\memoirly-data\opaque-setup.sha256` is only a fallback when the database is unreachable.
+
 ## 6. Verify
 
 ```powershell
