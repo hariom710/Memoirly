@@ -1,6 +1,6 @@
 import type { ZodTypeProvider } from '@fastify/type-provider-zod';
 import type { FastifyInstance } from 'fastify';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import {
   authRecordSchema,
   b64urlSchema,
@@ -11,10 +11,12 @@ import {
 import { fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
 import { z } from 'zod/v4';
 import { db } from '../db/index.js';
-import { entries, users } from '../db/schema.js';
+import { entries, sessions, users } from '../db/schema.js';
 import { requireUser } from '../plugins/require-user.js';
 import { csrfUnlessBearer } from '../plugins/csrf.js';
 import { getServerSetup, normalizeUsername, opaqueServer } from '../lib/opaque.js';
+import { hashSessionId } from '../lib/session.js';
+import { familyIdForBearer, revokeOtherBearerFamilies } from '../lib/tokens.js';
 
 export async function accountRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -44,6 +46,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
       onRequest: (request, reply) => csrfUnlessBearer(app, request, reply),
     },
     async (request) => {
+      const userId = request.userId!;
       await db
         .update(users)
         .set({
@@ -51,7 +54,23 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
           wrappedDekRecovery: fromBase64Url(request.body.envelope.wrappedDekRecovery),
           kdfParams: request.body.envelope.kdf,
         })
-        .where(eq(users.id, request.userId!));
+        .where(eq(users.id, userId));
+
+      // A password change must kill stolen sessions; keep the current one so the
+      // web client can finish its OPAQUE auth-record rotation on the same login.
+      const currentSid = request.cookies.sid;
+      if (currentSid) {
+        await db
+          .delete(sessions)
+          .where(and(eq(sessions.userId, userId), ne(sessions.idHash, hashSessionId(currentSid))));
+      } else {
+        await db.delete(sessions).where(eq(sessions.userId, userId));
+      }
+      const authorization = request.headers.authorization;
+      const bearer = typeof authorization === 'string' && authorization.startsWith('Bearer ')
+        ? authorization.slice(7).trim()
+        : undefined;
+      await revokeOtherBearerFamilies(userId, bearer ? await familyIdForBearer(bearer) : undefined);
       return { ok: true as const };
     },
   );

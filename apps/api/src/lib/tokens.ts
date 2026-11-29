@@ -72,6 +72,28 @@ export async function revokeBearer(token: string): Promise<void> {
   if (row) await revokeFamily(row.familyId);
 }
 
+export async function familyIdForBearer(token: string): Promise<string | undefined> {
+  const [row] = await db
+    .select({ familyId: accessTokens.familyId })
+    .from(accessTokens)
+    .where(eq(accessTokens.tokenHash, hashToken(token)))
+    .limit(1);
+  return row?.familyId;
+}
+
+/** Keep the current login working; revoke every other bearer family for this user. */
+export async function revokeOtherBearerFamilies(userId: string, keepFamilyId?: string): Promise<void> {
+  const families = await db
+    .select({ id: tokenFamilies.id })
+    .from(tokenFamilies)
+    .where(eq(tokenFamilies.userId, userId));
+  await Promise.all(
+    families
+      .filter((family) => family.id !== keepFamilyId)
+      .map((family) => revokeFamily(family.id)),
+  );
+}
+
 export async function rotateRefreshToken(refreshToken: string): Promise<TokenPair> {
   const presented = hashToken(refreshToken);
   const [used] = await db

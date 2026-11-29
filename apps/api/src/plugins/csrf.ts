@@ -19,7 +19,7 @@ export async function csrfUnlessNative(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> {
-  if (request.headers['x-client-type'] === 'native') return;
+  if (request.headers['x-client-type'] === 'native' && !request.headers.cookie) return;
   await runCsrf(app, request, reply);
 }
 
@@ -29,6 +29,12 @@ export async function csrfUnlessBearer(
   reply: FastifyReply,
 ): Promise<void> {
   const authorization = request.headers.authorization;
-  if (typeof authorization === 'string' && authorization.startsWith('Bearer ')) return;
+  // A bearer token is only CSRF-free when the request carries no ambient cookie.
+  // With a cookie present, browser-origin CSRF is possible, so verify the token.
+  if (
+    typeof authorization === 'string' &&
+    authorization.startsWith('Bearer ') &&
+    !request.headers.cookie
+  ) return;
   await runCsrf(app, request, reply);
 }

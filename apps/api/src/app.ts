@@ -26,11 +26,21 @@ declare module 'fastify' {
 }
 
 export async function buildApp(config: Config): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false });
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 1024 * 1024,
+    // Behind a TLS terminator (Railway etc.) request.ip is the proxy address.
+    // Trust the proxy chain in production so per-IP limits key on the client IP.
+    trustProxy: config.isProduction,
+  });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
   await app.register(cookie);
+  // Explicit E2E-only mode: serve the built SPA from a test-mode API with the
+  // same security headers as production. Never active when NODE_ENV=production.
+  const e2eMode = process.env.MEMOIRLY_E2E_TEST_MODE === '1';
+  const serveWeb = config.isProduction || e2eMode;
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
@@ -41,7 +51,7 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
         frameAncestors: ["'none'"],
       },
     },
-    hsts: config.isProduction,
+    hsts: config.isProduction || e2eMode,
   });
   await app.register(csrfProtection, {
     cookieKey: 'csrf',
@@ -86,7 +96,9 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await app.register(accountRoutes);
   app.get('/health', async () => ({ ok: true }));
 
-  if (config.isProduction) {
+  // Test-only mode for E2E: serve the built SPA without pretending to be a
+  // production deployment (rate limits stay governed by NODE_ENV != production).
+  if (serveWeb) {
     await app.register(fastifyStatic, {
       root: config.webDist,
       wildcard: false,
@@ -103,10 +115,10 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
 
   app.setNotFoundHandler((request, reply) => {
     if (
-      config.isProduction &&
       request.method === 'GET' &&
       !request.url.startsWith('/api/') &&
-      request.url !== '/health'
+      request.url !== '/health' &&
+      serveWeb
     ) {
       void reply.header('Cache-Control', 'no-cache');
       return reply.sendFile('index.html');

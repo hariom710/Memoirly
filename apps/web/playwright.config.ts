@@ -11,11 +11,17 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
   },
   webServer: {
+    // Explicit E2E-only mode; refused by the API when NODE_ENV=production.
     command: 'pnpm --filter @memoirly/api start',
     url: 'http://localhost:3000/health',
-    // Test-only: the E2E suite performs many auth calls from one IP.
-    env: { NODE_ENV: 'production', DISABLE_RATE_LIMIT: '1' },
-    reuseExistingServer: true,
+    env: {
+      NODE_ENV: 'test',
+      MEMOIRLY_E2E_TEST_MODE: '1',
+      DISABLE_RATE_LIMIT: '1',
+    },
+    stdout: 'pipe',
+    stderr: 'pipe',
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });

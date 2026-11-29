@@ -1,7 +1,10 @@
 import { z } from 'zod/v4';
 
 /** Dates are opaque YYYY-MM-DD strings on both sides of the wire. No Date objects, no timezone shifts. */
-export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}, 'Invalid calendar date');
 export const b64urlSchema = z.string().regex(/^[A-Za-z0-9_-]*$/);
 export const usernameSchema = z
   .string()
@@ -51,9 +54,12 @@ export const loginFinishSchema = z.object({
   finishLoginRequest: opaqueStringSchema,
 });
 
+export const MAX_CONTENT_CT_CHARS = 1_048_576;
+export const MAX_FOOD_CT_CHARS = 65_536;
+
 export const entryUpsertSchema = z.object({
-  contentCt: b64urlSchema.min(1),
-  foodCt: b64urlSchema.nullable(),
+  contentCt: b64urlSchema.min(1).max(MAX_CONTENT_CT_CHARS),
+  foodCt: b64urlSchema.max(MAX_FOOD_CT_CHARS).nullable(),
   formatVersion: z.number().int().min(1),
 });
 
