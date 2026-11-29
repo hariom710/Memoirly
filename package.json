@@ -7,12 +7,16 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @memoirly/api --filter @memoirly/web dev",
+    "dev": "powershell -ExecutionPolicy Bypass -File scripts/dev-check.ps1 && pnpm --parallel --filter @memoirly/api --filter @memoirly/web dev",
+    "check:local": "pnpm --filter @memoirly/api check:local",
     "build": "pnpm --filter @memoirly/api build && pnpm --filter @memoirly/web build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "db:start": "powershell -ExecutionPolicy Bypass -File scripts/db.ps1 -Action start",
+    "db:stop": "powershell -ExecutionPolicy Bypass -File scripts/db.ps1 -Action stop",
+    "db:status": "powershell -ExecutionPolicy Bypass -File scripts/db.ps1 -Action status",
     "db:generate": "pnpm --filter @memoirly/api db:generate",
     "db:migrate": "pnpm --filter @memoirly/api db:migrate",
     "deploy": "pnpm db:migrate && pnpm --filter @memoirly/api start"

@@ -179,16 +179,22 @@ docker-compose.yml  persistent Postgres + single app container
 ## Quick start
 
 ```powershell
-# Tooling: Node 22, pnpm 8.15, Docker (for the durable local database)
+# Tooling: Node 22, pnpm 8.15, PostgreSQL 17 binaries on PATH-independent install
 pnpm install
 cp .env.example .env
 pnpm --filter @memoirly/api gen:setup   # paste the output into OPAQUE_SERVER_SETUP in .env
-docker compose up -d db                 # PostgreSQL on :5432 with a persistent volume
+pnpm db:start                           # local Postgres from C:\Users\Hp\memoirly-data\pgdata
 pnpm db:migrate
 pnpm dev                                # web :5173 (proxies /api) + API :3000
 ```
 
-Open **http://localhost:5173**.
+`pnpm dev` refuses to start with a clear message if the database is not running. Use `pnpm db:status` and `pnpm db:stop` to manage it. Open **http://localhost:5173**.
+
+**Local database (stable, no Docker required).** Data lives in `C:\Users\Hp\memoirly-data\pgdata` (override with `MEMOIRLY_PGDATA`). It was moved there from the disposable `%TEMP%\opencode\memoirly-pgdata` cluster; the old copy was left untouched. Logs go to `C:\Users\Hp\memoirly-data\pg.log`. The app still uses `127.0.0.1:5433`, so `DATABASE_URL` in `.env` does not need to change.
+
+**Copy your `.env` somewhere safe now**, especially `OPAQUE_SERVER_SETUP` — it is not committed and changing it makes every account unrecoverable. A copy already exists at `C:\Users\Hp\memoirly-data\env-backup`; keep another outside the repo. Never paste its value into logs, issues or chat.
+
+Run `pnpm check:local` for a PASS/FAIL report covering: DB reachable, migrations applied, every variable from `.env.example` set, OPAQUE setup present, `GET /health`, and web reachable. It never prints secret values.
 
 **Environment variables**
 
@@ -203,7 +209,7 @@ Open **http://localhost:5173**.
 | `REDIS_URL` | no | `redis://localhost:6379` | Used only when `STATE_STORE=redis`. |
 | `EXPO_PUBLIC_API_URL` | mobile | `http://localhost:3000` | API origin; **HTTPS required in production**. |
 
-> A throwaway PostgreSQL cluster on port `5433` was used during development (`%TEMP%/opencode/memoirly-pgdata`). It is disposable — use `docker compose` for anything you want to keep.
+> The old `%TEMP%/opencode/memoirly-pgdata` cluster was disposable and has been left in place only as a fallback; the active cluster is now in `C:\Users\Hp\memoirly-data\pgdata`. Docker compose remains available for the container smoke test, but local development does not require Docker.
 
 ---
 

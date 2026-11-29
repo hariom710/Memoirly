@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const ENV_PATH = fileURLToPath(new URL('../../.env', import.meta.url));
+const ENV_PATH = fileURLToPath(new URL('../../../../.env', import.meta.url));
 
 /** Loads the repo-root .env when present. CI supplies variables directly and has no .env. */
 export function loadDotEnv(): void {
