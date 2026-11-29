@@ -49,6 +49,7 @@ export default function Register() {
       const recoveryStart = await post<StartResponse>('/auth/register/start', {
         username,
         registrationRequest: recoveryReg.registrationRequest,
+        kind: 'recovery',
       });
       const recoveryRecord = opaque.client.finishRegistration({
         clientRegistrationState: recoveryReg.clientRegistrationState,

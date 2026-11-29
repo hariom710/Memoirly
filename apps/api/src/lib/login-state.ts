@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 interface PendingLogin {
   state: string;
   userId?: string;
+  username: string;
   expiresAt: number;
 }
 
@@ -10,17 +11,17 @@ interface PendingLogin {
 const pending = new Map<string, PendingLogin>();
 const TTL_MS = 60_000;
 
-export function saveServerLoginState(state: string, userId?: string): string {
+export function saveServerLoginState(state: string, userId?: string, username = ''): string {
   const id = randomUUID();
-  pending.set(id, { state, userId, expiresAt: Date.now() + TTL_MS });
+  pending.set(id, { state, userId, username, expiresAt: Date.now() + TTL_MS });
   return id;
 }
 
 export function takeServerLoginState(
   id: string,
-): { state: string; userId?: string } | undefined {
+): { state: string; userId?: string; username: string } | undefined {
   const entry = pending.get(id);
   pending.delete(id);
   if (!entry || entry.expiresAt < Date.now()) return undefined;
-  return { state: entry.state, userId: entry.userId };
+  return { state: entry.state, userId: entry.userId, username: entry.username };
 }

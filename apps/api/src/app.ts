@@ -46,9 +46,29 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
       path: '/',
     },
   });
-  await app.register(rateLimit, {
-    global: false,
-    keyGenerator: (request) => request.ip,
+  if (config.rateLimitEnabled) {
+    await app.register(rateLimit, {
+      global: false,
+      keyGenerator: (request) => request.ip,
+    });
+  }
+
+  app.setErrorHandler((rawError, request, reply) => {
+    const error = rawError as FastifyError & { statusCode?: number };
+    const clientError =
+      typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500;
+    const validation = error.code === 'FST_ERR_VALIDATION';
+    const statusCode = error instanceof HttpError
+      ? error.statusCode
+      : clientError
+        ? error.statusCode!
+        : validation
+          ? 400
+          : 500;
+    if (statusCode >= 500) logger.error({ err: error, url: request.url }, 'unhandled error');
+    void reply.code(statusCode).send({
+      error: statusCode >= 500 ? 'Internal server error' : error.message,
+    });
   });
 
   await initOpaque(config.opaqueServerSetup);
@@ -83,16 +103,6 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
       return reply.sendFile('index.html');
     }
     return reply.code(404).send({ error: 'Not found' });
-  });
-
-  app.setErrorHandler((rawError, request, reply) => {
-    const error = rawError as FastifyError & { statusCode?: number };
-    const validation = error.code === 'FST_ERR_VALIDATION' || error.statusCode === 400;
-    const statusCode = error instanceof HttpError ? error.statusCode : validation ? 400 : 500;
-    if (statusCode >= 500) logger.error({ err: error, url: request.url }, 'unhandled error');
-    void reply.code(statusCode).send({
-      error: statusCode >= 500 ? 'Internal server error' : error.message,
-    });
   });
 
   return app;

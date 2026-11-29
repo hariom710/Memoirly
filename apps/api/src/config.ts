@@ -6,6 +6,7 @@ export interface Config {
   sessionSecret: string;
   port: number;
   isProduction: boolean;
+  rateLimitEnabled: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -27,5 +28,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sessionSecret: parsed.SESSION_SECRET,
     port: parsed.PORT,
     isProduction: parsed.NODE_ENV === 'production',
+    rateLimitEnabled: env.DISABLE_RATE_LIMIT !== '1',
   };
 }

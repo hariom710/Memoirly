@@ -27,6 +27,7 @@ export const envelopeSchema = z.object({
 export const registerStartSchema = z.object({
   username: usernameSchema,
   registrationRequest: opaqueStringSchema,
+  kind: z.enum(['password', 'recovery']).default('password'),
 });
 
 export const registerFinishSchema = z.object({

@@ -3,6 +3,8 @@ dist/
 build/
 coverage/
 .playwright/
+test-results/
+playwright-report/
 *.log
 .env
 .env.*

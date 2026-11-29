@@ -11,6 +11,7 @@ const config: Config = {
   sessionSecret: 'x'.repeat(32),
   port: 3000,
   isProduction: false,
+  rateLimitEnabled: true,
 };
 
 describe('API routing', () => {

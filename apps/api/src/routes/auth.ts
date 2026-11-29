@@ -21,6 +21,7 @@ import {
   opaqueServer,
 } from '../lib/opaque.js';
 import { saveServerLoginState, takeServerLoginState } from '../lib/login-state.js';
+import { assertNotLocked, clearFailures, recordFailure } from '../lib/lockout.js';
 import {
   clearSessionCookie,
   hashSessionId,
@@ -59,7 +60,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
       const { registrationResponse } = opaqueServer.createRegistrationResponse({
         serverSetup: getServerSetup(),
-        userIdentifier: username,
+        userIdentifier:
+          request.body.kind === 'recovery' ? `${username}:recovery` : username,
         registrationRequest: request.body.registrationRequest,
       });
       return { registrationResponse };
@@ -107,6 +109,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request) => {
       const username = normalizeUsername(request.body.username);
+      assertNotLocked(username);
       const isRecovery = request.body.kind === 'recovery';
       const [user] = await db.select().from(users).where(eq(users.username, username)).limit(1);
       const stored = isRecovery ? user?.recoveryRecord : user?.opaqueRecord;
@@ -119,7 +122,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         serverSetup: getServerSetup(),
         startLoginRequest: request.body.startLoginRequest,
       });
-      return { loginId: saveServerLoginState(serverLoginState, user?.id), loginResponse };
+      return {
+        loginId: saveServerLoginState(serverLoginState, user?.id, username),
+        loginResponse,
+      };
     },
   );
 
@@ -140,9 +146,14 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           serverLoginState: pending.state,
         });
       } catch {
+        recordFailure(pending.username);
         throw new HttpError(401, 'Invalid credentials');
       }
-      if (!pending.userId) throw new HttpError(401, 'Invalid credentials');
+      if (!pending.userId) {
+        recordFailure(pending.username);
+        throw new HttpError(401, 'Invalid credentials');
+      }
+      clearFailures(pending.username);
 
       const sid = newSessionId();
       await db.insert(sessions).values({
