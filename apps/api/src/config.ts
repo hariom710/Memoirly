@@ -1,4 +1,7 @@
 import { cleanEnv, num, str, url } from 'envalid';
+import { loadDotEnv } from './lib/load-dotenv.js';
+
+loadDotEnv();
 
 export interface Config {
   databaseUrl: string;

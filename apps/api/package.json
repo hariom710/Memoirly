@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch --env-file ../../.env --import tsx src/server.ts",
-    "start": "node --env-file ../../.env --import tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
     "build": "tsc --noEmit -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file ../../.env --import tsx src/db/migrate.ts",
+    "db:migrate": "tsx src/db/migrate.ts",
     "gen:setup": "tsx -e \"import * as o from '@serenity-kit/opaque'; console.log(o.server.createSetup())\""
   },
   "dependencies": {
