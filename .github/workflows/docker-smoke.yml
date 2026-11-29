@@ -1,0 +1,98 @@
+name: Docker smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile*"
+      - "docker-compose*.yml"
+      - ".dockerignore"
+      - "apps/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/docker-smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Show Docker version
+        run: |
+          docker --version
+          docker compose version
+
+      - name: Create a throwaway .env with CI-only secrets
+        run: |
+          cp .env.example .env
+          OPAQUE_SETUP="$(npx --yes @serenity-kit/opaque@1.1.0 create-server-setup)"
+          sed -i 's|^DATABASE_URL=.*|DATABASE_URL=postgres://memoirly:memoirly@db:5432/memoirly|' .env
+          sed -i "s|^OPAQUE_SERVER_SETUP=.*|OPAQUE_SERVER_SETUP=${OPAQUE_SETUP}|" .env
+          sed -i 's|^SESSION_SECRET=.*|SESSION_SECRET=ci-only-session-secret-32-chars-minimum|' .env
+          sed -i 's|^PORT=.*|PORT=3000|' .env
+          sed -i 's|^NODE_ENV=.*|NODE_ENV=production|' .env
+          sed -i 's|^STATE_STORE=.*|STATE_STORE=postgres|' .env
+          sed -i 's|^REDIS_URL=.*|REDIS_URL=redis://localhost:6379|' .env
+
+      - name: Build and start the stack
+        run: docker compose up --build -d
+
+      - name: Show container status
+        run: docker compose ps
+
+      - name: Wait for the app to become healthy
+        run: |
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:3000/health; then
+              echo
+              echo "App is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "App did not become healthy in time"
+          docker compose logs --no-color
+          exit 1
+
+      - name: Check SPA fallback and JSON 404
+        run: |
+          curl -fsS http://localhost:3000/some/page | grep -qi "<html"
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/api/does-not-exist)
+          content_type=$(curl -s -D - -o /dev/null http://localhost:3000/api/does-not-exist | grep -i '^content-type:' || true)
+          echo "Unknown /api route returned $code ($content_type)"
+          test "$code" = "404"
+          echo "$content_type" | grep -qi 'application/json'
+
+      - name: Check the container runs as non-root
+        run: |
+          user=$(docker compose exec -T app id -u)
+          echo "Container user id: $user"
+          test "$user" != "0"
+
+      - name: Check migrations ran on start
+        run: |
+          docker compose exec -T app node --import tsx --input-type=module -e "import postgres from 'postgres'; const sql=postgres(process.env.DATABASE_URL,{max:1}); const rows=await sql.unsafe(\"select table_name from information_schema.tables where table_schema='public' and table_name in ('users','entries','sessions')\"); console.log(rows.map(r=>r.table_name).sort().join(',')); await sql.end();" | grep -q 'entries,sessions,users'
+
+      - name: Print logs if anything failed
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Clean up
+        if: always()
+        run: docker compose down -v
