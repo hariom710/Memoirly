@@ -1,18 +1,32 @@
+import { FORMAT_VERSION } from '@memoirly/crypto';
+import type { VaultEnvelope } from '@memoirly/crypto';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as opaque from '@serenity-kit/opaque';
-import { Download, KeyRound } from 'lucide-react';
+import { Download, KeyRound, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod/v4';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
-import { api, post, put } from '../lib/api.js';
+import { ApiError, api, post, put } from '../lib/api.js';
+import {
+  downloadJson,
+  fetchEncryptedBackup,
+  parseBackup,
+  previewImport,
+  type DestinationEntry,
+  type EncryptedBackup,
+  type PreviewCounts,
+} from '../lib/backup.js';
 import {
   decryptString,
+  encryptString,
   rewrapRecoveryKey,
   rewrapVault,
+  unlockVault,
+  unlockWithRecovery,
 } from '../lib/crypto-client.js';
+import { markConflicted, queueWrite } from '../lib/outbox.js';
 import { useSession } from '../lib/session.js';
-import type { VaultEnvelope } from '@memoirly/crypto';
 
 const passwordSchema = z
   .object({
@@ -22,6 +36,12 @@ const passwordSchema = z
   })
   .refine((data) => data.next === data.confirm, { path: ['confirm'], message: 'Passwords differ' });
 type PasswordForm = z.infer<typeof passwordSchema>;
+
+interface ImportPreview {
+  backup: EncryptedBackup;
+  counts: PreviewCounts;
+  destination: Map<string, DestinationEntry>;
+}
 
 async function rotateAuthRecord(
   secret: string,
@@ -47,6 +67,10 @@ export default function Settings() {
   const replaceKeys = useSession((state) => state.replaceKeys);
   const [message, setMessage] = useState('');
   const [newRecoveryKey, setNewRecoveryKey] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [importSecret, setImportSecret] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
+  const [importMessage, setImportMessage] = useState('');
   const { register, handleSubmit, reset, setError, formState: { errors, isSubmitting } } =
     useForm<PasswordForm>({ resolver: zodResolver(passwordSchema) });
 
@@ -86,24 +110,136 @@ export default function Settings() {
     }
   };
 
-  const exportBackup = async () => {
-    const backup = await api<{
-      envelope: VaultEnvelope;
-      entries: Array<{ date: string; contentCt: string; foodCt: string | null }>;
-    }>('/account/export');
-    const decrypted = await Promise.all(
-      backup.entries.map(async (entry) => ({
-        date: entry.date,
-        content: await decryptString(keys.content, entry.contentCt),
-        food: entry.foodCt ? await decryptString(keys.food, entry.foodCt) : '',
-      })),
-    );
-    const url = URL.createObjectURL(new Blob([JSON.stringify(decrypted, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `memoirly-${username}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const exportEncrypted = async () => {
+    try {
+      const backup = await fetchEncryptedBackup();
+      downloadJson(`memoirly-${backup.username}-encrypted.json`, backup);
+      setMessage('Encrypted backup downloaded. Keep your password or recovery key — without it this file cannot be opened.');
+    } catch {
+      setMessage('Could not download the encrypted backup.');
+    }
+  };
+
+  const exportReadable = async () => {
+    try {
+      const backup = await fetchEncryptedBackup();
+      const decrypted = await Promise.all(
+        backup.entries.map(async (entry) => ({
+          date: entry.date,
+          content: await decryptString(keys.content, entry.contentCt),
+          food: entry.foodCt ? await decryptString(keys.food, entry.foodCt) : '',
+        })),
+      );
+      downloadJson(`memoirly-${username}-readable.json`, decrypted);
+      setMessage('Plaintext backup downloaded. Anyone who opens this file can read your diary.');
+    } catch {
+      setMessage('Could not download the readable backup.');
+    }
+  };
+
+  const chooseFile = async (file: File | undefined) => {
+    setPreview(null);
+    setImportMessage('');
+    if (!file) return;
+    try {
+      const backup = parseBackup(await file.text(), file.size);
+      const destination: DestinationEntry[] = [];
+      for (const entry of backup.entries) {
+        try {
+          destination.push(await api<DestinationEntry>(`/entries/${entry.date}`));
+        } catch (error) {
+          if (!(error instanceof ApiError && error.status === 404)) throw error;
+        }
+      }
+      const counts = previewImport(backup.entries, destination);
+      setPreview({
+        backup,
+        counts,
+        destination: new Map(destination.map((entry) => [entry.date, entry])),
+      });
+      setImportMessage(
+        `${counts.added} to add, ${counts.changed} to change, ${counts.skippedNewer} newer saved entries skipped.`,
+      );
+    } catch (error) {
+      setImportMessage(error instanceof Error ? error.message : 'Could not read the backup file.');
+    }
+  };
+
+  const importBackup = async () => {
+    if (!preview || !importSecret) {
+      setImportMessage('Enter the backup password or recovery key first.');
+      return;
+    }
+    setImportBusy(true);
+    try {
+      let sourceKeys;
+      try {
+        sourceKeys = await unlockVault(importSecret, preview.backup.envelope);
+      } catch {
+        try {
+          sourceKeys = await unlockWithRecovery(importSecret, preview.backup.envelope);
+        } catch {
+          throw new Error('Wrong backup password or recovery key, or the file was changed.');
+        }
+      }
+      let added = 0;
+      let changed = 0;
+      let skipped = 0;
+      let conflicted = 0;
+      for (const entry of preview.backup.entries) {
+        const existing = preview.destination.get(entry.date);
+        if (existing && Date.parse(existing.updatedAt) > Date.parse(entry.updatedAt)) {
+          skipped += 1;
+          continue;
+        }
+        try {
+          const content = await decryptString(sourceKeys.content, entry.contentCt);
+          const food = entry.foodCt ? await decryptString(sourceKeys.food, entry.foodCt) : '';
+          const payload = {
+            contentCt: await encryptString(keys.content, content),
+            foodCt: food ? await encryptString(keys.food, food) : null,
+            formatVersion: FORMAT_VERSION,
+          };
+          try {
+            await put(`/entries/${entry.date}`, payload, existing ? `"${existing.version}"` : undefined);
+            if (existing) changed += 1;
+            else added += 1;
+          } catch (error) {
+            if (!(error instanceof ApiError && error.status === 409)) throw error;
+            // Same rule as a normal save: freeze the row for the user to resolve on the diary page.
+            let server: { contentCt: string; foodCt: string | null; version: number } | null = null;
+            try {
+              server = await api(`/entries/${entry.date}`);
+            } catch {
+              // Offline: keep the local ciphertext; the diary can resolve it later.
+            }
+            await queueWrite(
+              markConflicted(
+                { date: entry.date, ...payload, version: existing?.version },
+                {
+                  contentCt: server?.contentCt ?? null,
+                  foodCt: server?.foodCt ?? null,
+                  version: server?.version ?? 0,
+                },
+              ),
+            );
+            conflicted += 1;
+          }
+        } catch (error) {
+          throw new Error(`Could not import ${entry.date}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      setPreview(null);
+      setImportSecret('');
+      setImportMessage(
+        `Imported ${added} added, ${changed} changed, ${skipped} newer entries skipped` +
+          `${conflicted ? `, ${conflicted} conflicts waiting on the diary page` : ''}.`,
+      );
+    } catch (error) {
+      setImportMessage(error instanceof Error ? error.message : 'Import failed.');
+    } finally {
+      setImportBusy(false);
+    }
   };
 
   return (
@@ -149,10 +285,62 @@ export default function Settings() {
         </Card>
         <Card>
           <h2 className="mb-2 text-xl font-semibold">Backup</h2>
-          <p className="mb-4 text-sm text-muted">Download a decrypted copy of every entry.</p>
-          <Button onClick={() => void exportBackup()}>
-            <Download size={18} /> Export memoir
-          </Button>
+          <p className="mb-4 text-sm text-muted">
+            Download an encrypted copy of every entry. Keep your password or recovery key — it is needed to restore the file.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void exportEncrypted()}>
+              <Download size={18} /> Export memoir
+            </Button>
+            <Button
+              className="bg-lavender text-ink hover:bg-lavender/80"
+              onClick={() => void exportReadable()}
+            >
+              Export as readable text
+            </Button>
+          </div>
+          <p className="mt-3 text-xs text-red-600">
+            Warning: “Export as readable text” writes your diary in plain text. Anyone with the file can read it.
+          </p>
+        </Card>
+        <Card>
+          <h2 className="mb-2 flex items-center gap-2 text-xl font-semibold">
+            <Upload size={20} className="text-brand" /> Import backup
+          </h2>
+          <p className="mb-4 text-sm text-muted">
+            Import an encrypted Memoirly backup. Newer saved entries are never overwritten.
+          </p>
+          <input
+            type="file"
+            accept="application/json,.json"
+            aria-label="Backup file"
+            className="mb-3 block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-brand file:px-4 file:py-2 file:text-white"
+            onChange={(event) => void chooseFile(event.target.files?.[0])}
+          />
+          {preview && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">
+                {preview.counts.added} to add, {preview.counts.changed} to change,{' '}
+                {preview.counts.skippedNewer} newer saved entries skipped.
+              </p>
+              <div>
+                <Label htmlFor="backup-secret">Backup password or recovery key</Label>
+                <Input
+                  id="backup-secret"
+                  type="password"
+                  value={importSecret}
+                  onChange={(event) => setImportSecret(event.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+              <Button onClick={() => void importBackup()} disabled={importBusy || !importSecret}>
+                Import entries
+              </Button>
+            </div>
+          )}
+          {importMessage && (
+            <p role="status" className="mt-3 text-sm text-muted">{importMessage}</p>
+          )}
         </Card>
       </div>
     </div>
