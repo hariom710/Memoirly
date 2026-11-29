@@ -106,3 +106,4 @@ export const okSchema = z.object({ ok: z.literal(true) });
 export type KdfParams = z.infer<typeof kdfParamsSchema>;
 export type VaultEnvelopeWire = z.infer<typeof envelopeSchema>;
 export type EntryWire = z.infer<typeof entrySchema>;
+export type TokenPair = z.infer<typeof tokenPairSchema>;
