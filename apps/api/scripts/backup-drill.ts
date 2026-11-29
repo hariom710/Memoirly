@@ -55,6 +55,14 @@ async function main() {
       headers: { 'x-client-type': 'native' },
       payload: { username, registrationRequest: passwordReg.registrationRequest, clientType: 'native' },
     });
+    if (passwordStart.statusCode === 409) {
+      throw new Error(
+        `Username "${username}" already exists. Use a fresh DRILL_USERNAME for prepare, or run verify against the existing drill user.`,
+      );
+    }
+    if (passwordStart.statusCode !== 200) {
+      throw new Error(`register/start failed (${passwordStart.statusCode}): ${passwordStart.body}`);
+    }
     const passwordRecord = opaque.client.finishRegistration({
       clientRegistrationState: passwordReg.clientRegistrationState,
       registrationResponse: passwordStart.json().registrationResponse,
