@@ -1,14 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import Redis from 'ioredis';
 import { loadConfig } from '../config.js';
-import { HttpError } from '../errors.js';
-import type { PendingLogin, RateLimitResult, StateStore } from './state-store.js';
+import {
+  accountDelay,
+  accountKey,
+  pairBackoff,
+  pairKey,
+  THROTTLE_TTL_MS,
+  type LoginThrottle,
+  type PendingLogin,
+  type RateLimitResult,
+  type StateStore,
+} from './state-store.js';
 
 const LOGIN_TTL_MS = 60_000;
-const LOCK_TTL_MS = 5 * 60_000;
-const MAX_FAILURES = 3;
-const BASE_DELAY_MS = 30_000;
-const MAX_DELAY_MS = 300_000;
 
 export interface RedisLike {
   get(key: string): Promise<string | null>;
@@ -17,6 +22,11 @@ export interface RedisLike {
   incr(key: string): Promise<number>;
   pexpire(key: string, ttl: number): Promise<unknown>;
   pttl(key: string): Promise<number>;
+}
+
+interface ThrottleRow {
+  count: number;
+  blockedUntil: number;
 }
 
 /** Shared state for multi-instance deployments that already run Redis. */
@@ -32,6 +42,7 @@ export class RedisStateStore implements StateStore {
     userId: string | undefined,
     username: string,
     clientType: 'web' | 'native',
+    ip: string,
   ): Promise<string> {
     const id = randomUUID();
     const value = JSON.stringify({
@@ -39,6 +50,7 @@ export class RedisStateStore implements StateStore {
       userId,
       username,
       clientType,
+      ip,
       expiresAt: Date.now() + LOGIN_TTL_MS,
     });
     await this.redis.set(`login:${id}`, value, 'PX', LOGIN_TTL_MS);
@@ -51,40 +63,45 @@ export class RedisStateStore implements StateStore {
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as PendingLogin & { expiresAt: number };
     if (parsed.expiresAt < Date.now()) return undefined;
-    return {
-      state: parsed.state,
-      userId: parsed.userId,
-      username: parsed.username,
-      clientType: parsed.clientType,
-    };
+    const { state, userId, username, clientType, ip } = parsed;
+    return { state, userId, username, clientType, ip };
   }
 
-  private async lockout(username: string): Promise<{ count: number; lockedUntil: number }> {
-    const raw = await this.redis.get(`lock:${username}`);
-    return raw
-      ? JSON.parse(raw) as { count: number; lockedUntil: number }
-      : { count: 0, lockedUntil: 0 };
+  private async throttleRow(key: string): Promise<ThrottleRow> {
+    const raw = await this.redis.get(`throttle:${key}`);
+    return raw ? JSON.parse(raw) as ThrottleRow : { count: 0, blockedUntil: 0 };
   }
 
-  async assertNotLocked(username: string): Promise<void> {
-    const state = await this.lockout(username);
-    if (state.lockedUntil > Date.now()) {
-      throw new HttpError(429, 'Too many failed logins — try again later');
+  async checkLoginThrottle(username: string, ip: string): Promise<LoginThrottle> {
+    const pair = await this.throttleRow(pairKey(username, ip));
+    const account = await this.throttleRow(accountKey(username));
+    if (pair.blockedUntil > Date.now()) {
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil((pair.blockedUntil - Date.now()) / 1000)),
+        delayMs: accountDelay(account.count),
+      };
+    }
+    return { allowed: true, retryAfterSeconds: 0, delayMs: accountDelay(account.count) };
+  }
+
+  async recordLoginFailure(username: string, ip: string): Promise<void> {
+    const now = Date.now();
+    for (const key of [pairKey(username, ip), accountKey(username)]) {
+      const row = await this.throttleRow(key);
+      const count = row.count + 1;
+      const blockedUntil = key.startsWith('p:') ? now + pairBackoff(count) : row.blockedUntil;
+      await this.redis.set(
+        `throttle:${key}`,
+        JSON.stringify({ count, blockedUntil }),
+        'PX',
+        THROTTLE_TTL_MS,
+      );
     }
   }
 
-  async recordFailure(username: string): Promise<void> {
-    const state = await this.lockout(username);
-    state.count += 1;
-    if (state.count >= MAX_FAILURES) {
-      const delay = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (state.count - MAX_FAILURES));
-      state.lockedUntil = Date.now() + delay;
-    }
-    await this.redis.set(`lock:${username}`, JSON.stringify(state), 'PX', LOCK_TTL_MS);
-  }
-
-  async clearFailures(username: string): Promise<void> {
-    await this.redis.del(`lock:${username}`);
+  async clearLoginFailures(username: string, ip: string): Promise<void> {
+    await this.redis.del(`throttle:${pairKey(username, ip)}`);
   }
 
   async checkRateLimit(key: string, max: number, windowMs: number): Promise<RateLimitResult> {

@@ -113,9 +113,17 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       onRequest: csrfNative,
       preHandler: rateLimit,
     },
-    async (request) => {
+    async (request, reply) => {
       const username = normalizeUsername(request.body.username);
-      await app.stateStore.assertNotLocked(username);
+      const ip = request.ip;
+      const throttle = await app.stateStore.checkLoginThrottle(username, ip);
+      if (!throttle.allowed) {
+        void reply.header('Retry-After', String(throttle.retryAfterSeconds));
+        throw new HttpError(429, 'Too many attempts — try again later');
+      }
+      if (throttle.delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, throttle.delayMs));
+      }
       const isRecovery = request.body.kind === 'recovery';
       const [user] = await db.select().from(users).where(eq(users.username, username)).limit(1);
       const stored = isRecovery ? user?.recoveryRecord : user?.opaqueRecord;
@@ -133,6 +141,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         user?.id,
         username,
         request.body.clientType,
+        ip,
       );
       return { loginId, loginResponse };
     },
@@ -158,14 +167,14 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           serverLoginState: pending.state,
         });
       } catch {
-        await app.stateStore.recordFailure(pending.username);
+        await app.stateStore.recordLoginFailure(pending.username, pending.ip);
         throw new HttpError(401, 'Invalid credentials');
       }
       if (!pending.userId) {
-        await app.stateStore.recordFailure(pending.username);
+        await app.stateStore.recordLoginFailure(pending.username, pending.ip);
         throw new HttpError(401, 'Invalid credentials');
       }
-      await app.stateStore.clearFailures(pending.username);
+      await app.stateStore.clearLoginFailures(pending.username, pending.ip);
 
       if (pending.clientType === 'native') return issueTokenPair(pending.userId);
 

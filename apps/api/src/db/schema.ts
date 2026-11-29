@@ -94,6 +94,7 @@ export const authLoginStates = pgTable('auth_login_states', {
   userId: uuid('user_id'),
   username: text('username').notNull(),
   clientType: text('client_type').notNull().default('web'),
+  ip: text('ip').notNull().default(''),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
@@ -101,6 +102,13 @@ export const authLockouts = pgTable('auth_lockouts', {
   username: text('username').primaryKey(),
   count: integer('count').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
+});
+
+export const authLoginThrottles = pgTable('auth_login_throttles', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull().default(0),
+  blockedUntil: timestamp('blocked_until', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const authRateLimits = pgTable('auth_rate_limits', {

@@ -66,11 +66,11 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   });
   app.decorate(
     'stateStore',
-    config.stateStore === 'postgres'
+    (config.stateStore === 'postgres'
       ? new PostgresStateStore()
       : config.stateStore === 'redis'
         ? new RedisStateStore()
-        : new MemoryStateStore(),
+        : new MemoryStateStore()) as StateStore,
   );
   app.decorate('rateLimitEnabled', config.rateLimitEnabled);
 
