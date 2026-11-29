@@ -2,8 +2,9 @@ import type { VaultEnvelope } from '@memoirly/crypto';
 import type { TokenPair } from '@memoirly/shared';
 
 const base = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
-if (process.env.NODE_ENV === 'production' && !base.startsWith('https://')) {
-  throw new Error('EXPO_PUBLIC_API_URL must be HTTPS in production');
+const environment = process.env.EXPO_PUBLIC_ENV ?? 'development';
+if (environment !== 'development' && !base.startsWith('https://')) {
+  throw new Error('EXPO_PUBLIC_API_URL must be HTTPS outside development');
 }
 
 export class ApiError extends Error {
