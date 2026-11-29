@@ -87,7 +87,7 @@ jobs:
 
       - name: Check migrations ran on start
         run: |
-          docker compose exec -T app node --import tsx --input-type=module -e "import postgres from 'postgres'; const sql=postgres(process.env.DATABASE_URL,{max:1}); const rows=await sql.unsafe(\"select table_name from information_schema.tables where table_schema='public' and table_name in ('users','entries','sessions')\"); console.log(rows.map(r=>r.table_name).sort().join(',')); await sql.end();" | grep -q 'entries,sessions,users'
+          docker compose exec -T -w /app/apps/api app node --import tsx --input-type=module -e "import postgres from 'postgres'; const sql=postgres(process.env.DATABASE_URL,{max:1}); const rows=await sql.unsafe(\"select table_name from information_schema.tables where table_schema='public' and table_name in ('users','entries','sessions')\"); console.log(rows.map(r=>r.table_name).sort().join(',')); await sql.end();" | grep -q 'entries,sessions,users'
 
       - name: Print logs if anything failed
         if: failure()
