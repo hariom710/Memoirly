@@ -9,7 +9,7 @@ import { hashSessionId } from '../src/lib/session.js';
 import type { Config } from '../src/config.js';
 
 const config: Config = {
-  databaseUrl: 'postgres://postgres:postgres@localhost:5432/cipherlog',
+  databaseUrl: process.env.DATABASE_URL ?? '',
   opaqueServerSetup: server.createSetup(),
   sessionSecret: 'x'.repeat(32),
   port: 3000,

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig, type Config } from '../src/config.js';
-import { logger } from '../src/logger.js';
+import { logger, createLogger } from '../src/logger.js';
 import { checkSetupFingerprint } from '../src/lib/opaque.js';
 import type { TokenPair } from '../src/lib/tokens.js';
 import { loginUser, makeClient, registerUser } from './helpers.js';
@@ -74,6 +74,24 @@ describe('OPAQUE setup fingerprint', () => {
     expect(warnings[0]).not.toContain('probe-setup-one');
     expect(warnings[0]).not.toContain('probe-setup-two');
     expect(readFileSync(file, 'utf8').trim()).toHaveLength(64);
+  });
+  it('real logger writes the warning to a hermetic destination without secret values', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'memoirly-real-log-'));
+    const logFile = join(dir, 'api.log');
+    const realLogger = createLogger(logFile);
+    const file = join(dir, 'fingerprint');
+    const warn = (message: string) => realLogger.error({ event: 'opaque_setup_changed' }, message);
+    checkSetupFingerprint('SECRET_SETUP_ONE', true, file, warn);
+    checkSetupFingerprint('SECRET_SETUP_TWO', true, file, warn);
+    await new Promise<void>((resolve) => realLogger.flush(() => resolve()));
+    let text = readFileSync(logFile, 'utf8');
+    for (let i = 0; i < 20 && !text.includes('OPAQUE_SERVER_SETUP changed'); i += 1) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      text = readFileSync(logFile, 'utf8');
+    }
+    expect(text).toContain('OPAQUE_SERVER_SETUP changed');
+    expect(text).not.toContain('SECRET_SETUP_ONE');
+    expect(text).not.toContain('SECRET_SETUP_TWO');
   });
 });
 
