@@ -3,13 +3,13 @@
 Nothing here is a deploy approval. **Do not deploy until every release gate below is PASS.**
 Verdict is kept **NOT READY** until you personally mark the manual and device items PASS.
 
-## A. Verified by real runs on this machine (latest: commits `4007947`…`cbc74b2`)
+## A. Verified by real runs on this machine (latest: commits `4007947`…`3584a41` and the gate update after them)
 
 | Item | Status | Evidence |
 |---|---|---|
 | Typecheck, lint, production build (incl. PWA service worker) | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
 | Crypto unit + vectors (Argon2id, HKDF, AES-GCM, wrong password, tamper, rewrap) | PASS | Vitest 14/14 |
-| API integration (bearer sessions, refresh rotation/reuse, lockout, StateStore memory/Postgres/Redis, web cookie flow) | PASS | Vitest 24/24 |
+| API integration + security guards (bearer sessions, refresh rotation/reuse, lockout, StateStore memory/Postgres/Redis, web cookie flow, config guards, CSRF, headers, input caps, log redaction, password-change revocation, OPAQUE fingerprint) | PASS | Vitest 39/39 |
 | Web unit + PWA vector, dirty-draft rule, outbox state machine, backup validation/preview | PASS | Vitest 20/20 |
 | Mobile logic (auth, lock/unlock, outbox ciphertext-only, conflict, vectors, diagnostics, URL policy) | PASS | Jest 13/13 |
 | Web E2E on production-style single origin: register → recovery key → write → logout → login → decrypt → change password → login → recovery-key login → conflict → offline sync → encrypted export/import | PASS | Playwright 16/16 |
@@ -18,9 +18,11 @@ Verdict is kept **NOT READY** until you personally mark the manual and device it
 | Local environment (DB reachable, 3/3 migrations, env vars, OPAQUE setup present, `/health`, web) | PASS | `pnpm check:local` 12/12 |
 | Backup/restore drill on **local** Postgres (fresh dump → restore DB → login + decrypt) | PASS | `RESTORED_LOGIN=PASS DECRYPT=PASS`; re-running `prepare` with an existing username now fails clearly |
 | Docker smoke test | PASS (previous commit only) | GitHub Actions at push `997903c`; **not local — Docker is absent**. The newer push has not been confirmed by you yet |
-| Expo web target serves HTTP 200 | PASS | `expo start --web`, HTTP 200 |
+| Expo web target serves HTTP 200 | PASS | `expo start --web`, HTTP 200 (re-run after the mobile decision doc) |
+| Local backup script (`pnpm db:backup`) | PASS | timestamped `pg_dump` written to `C:\Users\Hp\memoirly-data\backups`, older dumps moved (not deleted); not scheduled |
+| Mobile decision document | PASS (documentation) | [MOBILE_NEXT_STEPS.md](MOBILE_NEXT_STEPS.md) describes EAS, local Android (~8–14 GB) and skipping — none started |
 
-All commits through `44df090` are **pushed to `origin/main`**. CI / Mobile / Docker smoke results for this push have **not been pasted by you yet** — do not treat them as green until you confirm them on GitHub.
+All commits from this session are **pushed to `origin/main`**. CI / Mobile / Docker smoke results for the new push have **not been pasted by you yet** — do not treat them as green until you confirm them on GitHub.
 
 ## B. Waiting for your manual check (do not mark PASS for you)
 
@@ -55,6 +57,6 @@ Reason: native phone testing needs a locally built development client (~8–14 G
 5. Argon2id benchmark median ≤3 s on a low-end Android — NOT TESTED.
 6. Manual web + privacy checks on both URLs — AWAITING.
 7. On-device Diagnostics output pasted and all KATs PASS — NOT TESTED.
-8. Confirm **CI / check**, **Mobile / check** and **Docker smoke test** are green on GitHub for `44df090` — AWAITING YOUR PASTE (push is done; Docker smoke is a manual `workflow_dispatch` run).
+8. Confirm **CI / check**, **Mobile / check** and **Docker smoke test** are green on GitHub for the newest commit — AWAITING YOUR PASTE (push is done; Docker smoke is a manual `workflow_dispatch` run).
 
 **Current verdict: NOT READY TO DEPLOY.** Sections B and C and gates 1 and 8 remain open.
