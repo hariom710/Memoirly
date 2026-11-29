@@ -25,6 +25,7 @@ jest.mock('expo-secure-store', () => {
   const values = new Map();
   return {
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device',
+    canUseBiometricAuthentication: () => false,
     setItemAsync: async (key, value) => { values.set(key, value); },
     getItemAsync: async (key) => values.get(key) ?? null,
     deleteItemAsync: async (key) => { values.delete(key); },

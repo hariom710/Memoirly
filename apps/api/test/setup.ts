@@ -11,3 +11,5 @@ process.env.DATABASE_URL ??=
 process.env.OPAQUE_SERVER_SETUP ??= server.createSetup();
 process.env.SESSION_SECRET ??= 'x'.repeat(32);
 process.env.NODE_ENV = 'test';
+// Tests create many app instances; memory state keeps each one isolated.
+process.env.STATE_STORE ??= 'memory';

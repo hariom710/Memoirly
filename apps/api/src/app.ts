@@ -12,6 +12,7 @@ import type { Config } from './config.js';
 import { HttpError } from './errors.js';
 import { initOpaque } from './lib/opaque.js';
 import { PostgresStateStore } from './lib/state-store-postgres.js';
+import { RedisStateStore } from './lib/state-store-redis.js';
 import { MemoryStateStore, type StateStore } from './lib/state-store.js';
 import { logger } from './logger.js';
 import { accountRoutes } from './routes/account.js';
@@ -54,7 +55,14 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
       path: '/',
     },
   });
-  app.decorate('stateStore', config.stateStore === 'postgres' ? new PostgresStateStore() : new MemoryStateStore());
+  app.decorate(
+    'stateStore',
+    config.stateStore === 'postgres'
+      ? new PostgresStateStore()
+      : config.stateStore === 'redis'
+        ? new RedisStateStore()
+        : new MemoryStateStore(),
+  );
   app.decorate('rateLimitEnabled', config.rateLimitEnabled);
 
   app.setErrorHandler((rawError, request, reply) => {

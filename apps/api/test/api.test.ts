@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { server } from '@serenity-kit/opaque';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { hashSessionId } from '../src/lib/session.js';
 import type { Config } from '../src/config.js';
 
 const config: Config = {
@@ -13,6 +15,7 @@ const config: Config = {
   isProduction: false,
   rateLimitEnabled: true,
   stateStore: 'memory',
+  redisUrl: 'redis://localhost:6379',
 };
 
 describe('API routing', () => {
@@ -62,6 +65,14 @@ describe('API routing', () => {
     expect(response.statusCode).toBe(404);
     expect(response.headers['content-type']).toContain('application/json');
     expect(response.json()).toEqual({ error: 'Not found' });
+  });
+});
+
+describe('session secrets', () => {
+  it('uses SESSION_SECRET as an HMAC key, not a bare hash', () => {
+    const id = 'a-random-session-id';
+    expect(hashSessionId(id)).toBe(hashSessionId(id));
+    expect(hashSessionId(id)).not.toBe(createHash('sha256').update(id).digest('hex'));
   });
 });
 

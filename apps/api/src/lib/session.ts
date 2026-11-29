@@ -1,5 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { FastifyReply } from 'fastify';
+import { loadConfig } from '../config.js';
 
 const SESSION_TTL_SECONDS = 24 * 60 * 60;
 
@@ -7,8 +8,9 @@ export function newSessionId(): string {
   return randomBytes(32).toString('base64url');
 }
 
+/** HMAC with SESSION_SECRET, so a stolen database dump cannot verify a session id offline. */
 export function hashSessionId(id: string): string {
-  return createHash('sha256').update(id).digest('hex');
+  return createHmac('sha256', loadConfig().sessionSecret).update(id).digest('hex');
 }
 
 export function sessionExpiry(): Date {

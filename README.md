@@ -199,7 +199,8 @@ Open **http://localhost:5173**.
 | `SESSION_SECRET` | yes | — | 32+ random characters. |
 | `PORT` | no | `3000` | Single container / API port. |
 | `NODE_ENV` | no | `development` | `production` enables Secure cookies and HSTS. |
-| `STATE_STORE` | no | `memory` | `postgres` for multi-instance deployments. |
+| `STATE_STORE` | no | `postgres` | `postgres` (default), `redis`, or `memory` (local only). Multi-instance needs a shared store. |
+| `REDIS_URL` | no | `redis://localhost:6379` | Used only when `STATE_STORE=redis`. |
 | `EXPO_PUBLIC_API_URL` | mobile | `http://localhost:3000` | API origin; **HTTPS required in production**. |
 
 > A throwaway PostgreSQL cluster on port `5433` was used during development (`%TEMP%/opencode/memoirly-pgdata`). It is disposable — use `docker compose` for anything you want to keep.

@@ -7,7 +7,8 @@ export interface Config {
   port: number;
   isProduction: boolean;
   rateLimitEnabled: boolean;
-  stateStore: 'memory' | 'postgres';
+  stateStore: 'memory' | 'postgres' | 'redis';
+  redisUrl: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -30,6 +31,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: parsed.PORT,
     isProduction: parsed.NODE_ENV === 'production',
     rateLimitEnabled: env.DISABLE_RATE_LIMIT !== '1',
-    stateStore: env.STATE_STORE === 'postgres' ? 'postgres' : 'memory',
+    stateStore:
+      env.STATE_STORE === 'memory' || env.STATE_STORE === 'redis'
+        ? env.STATE_STORE
+        : 'postgres',
+    redisUrl: env.REDIS_URL ?? 'redis://localhost:6379',
   };
 }
