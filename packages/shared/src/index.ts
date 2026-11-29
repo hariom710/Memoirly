@@ -37,10 +37,13 @@ export const registerFinishSchema = z.object({
   envelope: envelopeSchema,
 });
 
+export const clientTypeSchema = z.enum(['web', 'native']).default('web');
+
 export const loginStartSchema = z.object({
   username: usernameSchema,
   startLoginRequest: opaqueStringSchema,
   kind: z.enum(['password', 'recovery']).default('password'),
+  clientType: clientTypeSchema,
 });
 
 export const loginFinishSchema = z.object({
@@ -87,6 +90,15 @@ export const exportSchema = z.object({
   envelope: envelopeSchema,
   entries: z.array(entrySchema),
 });
+
+export const tokenPairSchema = z.object({
+  accessToken: z.string().min(1),
+  refreshToken: z.string().min(1),
+  tokenType: z.literal('Bearer'),
+  expiresIn: z.number().int().positive(),
+});
+
+export const refreshSchema = z.object({ refreshToken: z.string().min(1) });
 
 export const errorSchema = z.object({ error: z.string() });
 export const okSchema = z.object({ ok: z.literal(true) });

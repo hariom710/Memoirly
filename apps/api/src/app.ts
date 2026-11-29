@@ -1,7 +1,6 @@
 import cookie from '@fastify/cookie';
 import csrfProtection from '@fastify/csrf-protection';
 import helmet from '@fastify/helmet';
-import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import {
   serializerCompiler,
@@ -12,12 +11,21 @@ import { fileURLToPath } from 'node:url';
 import type { Config } from './config.js';
 import { HttpError } from './errors.js';
 import { initOpaque } from './lib/opaque.js';
+import { PostgresStateStore } from './lib/state-store-postgres.js';
+import { MemoryStateStore, type StateStore } from './lib/state-store.js';
 import { logger } from './logger.js';
 import { accountRoutes } from './routes/account.js';
 import { authRoutes } from './routes/auth.js';
 import { entryRoutes } from './routes/entries.js';
 
 const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    stateStore: StateStore;
+    rateLimitEnabled: boolean;
+  }
+}
 
 export async function buildApp(config: Config): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
@@ -46,12 +54,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
       path: '/',
     },
   });
-  if (config.rateLimitEnabled) {
-    await app.register(rateLimit, {
-      global: false,
-      keyGenerator: (request) => request.ip,
-    });
-  }
+  app.decorate('stateStore', config.stateStore === 'postgres' ? new PostgresStateStore() : new MemoryStateStore());
+  app.decorate('rateLimitEnabled', config.rateLimitEnabled);
 
   app.setErrorHandler((rawError, request, reply) => {
     const error = rawError as FastifyError & { statusCode?: number };

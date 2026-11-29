@@ -14,6 +14,7 @@ import { db } from '../db/index.js';
 import { entries } from '../db/schema.js';
 import { HttpError, notFound } from '../errors.js';
 import { requireUser } from '../plugins/require-user.js';
+import { csrfUnlessBearer } from '../plugins/csrf.js';
 
 function toWire(entry: typeof entries.$inferSelect) {
   return {
@@ -82,7 +83,7 @@ export async function entryRoutes(app: FastifyInstance): Promise<void> {
         response: { 200: entrySchema, 409: errorSchema },
       },
       preHandler: requireUser,
-      onRequest: app.csrfProtection,
+      onRequest: (request, reply) => csrfUnlessBearer(app, request, reply),
     },
     async (request, reply) => {
       const { date } = request.params;
@@ -138,7 +139,7 @@ export async function entryRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: { params: z.object({ date: dateSchema }), response: { 204: z.null() } },
       preHandler: requireUser,
-      onRequest: app.csrfProtection,
+      onRequest: (request, reply) => csrfUnlessBearer(app, request, reply),
     },
     async (request, reply) => {
       await db

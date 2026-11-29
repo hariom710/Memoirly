@@ -52,3 +52,59 @@ export const sessions = pgTable('sessions', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const tokenFamilies = pgTable('token_families', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const accessTokens = pgTable('access_tokens', {
+  tokenHash: text('token_hash').primaryKey(),
+  familyId: uuid('family_id')
+    .references(() => tokenFamilies.id, { onDelete: 'cascade' })
+    .notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const refreshTokens = pgTable('refresh_tokens', {
+  tokenHash: text('token_hash').primaryKey(),
+  familyId: uuid('family_id')
+    .references(() => tokenFamilies.id, { onDelete: 'cascade' })
+    .notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const usedRefreshTokens = pgTable('used_refresh_tokens', {
+  tokenHash: text('token_hash').primaryKey(),
+  familyId: uuid('family_id')
+    .references(() => tokenFamilies.id, { onDelete: 'cascade' })
+    .notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const authLoginStates = pgTable('auth_login_states', {
+  id: uuid('id').primaryKey(),
+  state: text('state').notNull(),
+  userId: uuid('user_id'),
+  username: text('username').notNull(),
+  clientType: text('client_type').notNull().default('web'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+export const authLockouts = pgTable('auth_lockouts', {
+  username: text('username').primaryKey(),
+  count: integer('count').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+});
+
+export const authRateLimits = pgTable('auth_rate_limits', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull().default(0),
+  windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+});

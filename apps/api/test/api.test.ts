@@ -12,6 +12,7 @@ const config: Config = {
   port: 3000,
   isProduction: false,
   rateLimitEnabled: true,
+  stateStore: 'memory',
 };
 
 describe('API routing', () => {

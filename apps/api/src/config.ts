@@ -7,6 +7,7 @@ export interface Config {
   port: number;
   isProduction: boolean;
   rateLimitEnabled: boolean;
+  stateStore: 'memory' | 'postgres';
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -29,5 +30,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: parsed.PORT,
     isProduction: parsed.NODE_ENV === 'production',
     rateLimitEnabled: env.DISABLE_RATE_LIMIT !== '1',
+    stateStore: env.STATE_STORE === 'postgres' ? 'postgres' : 'memory',
   };
 }

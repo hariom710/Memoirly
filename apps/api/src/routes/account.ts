@@ -13,6 +13,7 @@ import { z } from 'zod/v4';
 import { db } from '../db/index.js';
 import { entries, users } from '../db/schema.js';
 import { requireUser } from '../plugins/require-user.js';
+import { csrfUnlessBearer } from '../plugins/csrf.js';
 import { getServerSetup, normalizeUsername, opaqueServer } from '../lib/opaque.js';
 
 export async function accountRoutes(app: FastifyInstance): Promise<void> {
@@ -40,7 +41,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: { body: changePasswordSchema },
       preHandler: requireUser,
-      onRequest: app.csrfProtection,
+      onRequest: (request, reply) => csrfUnlessBearer(app, request, reply),
     },
     async (request) => {
       await db
@@ -66,7 +67,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
         response: { 200: z.object({ registrationResponse: z.string() }) },
       },
       preHandler: requireUser,
-      onRequest: app.csrfProtection,
+      onRequest: (request, reply) => csrfUnlessBearer(app, request, reply),
     },
     async (request) => {
       const [user] = await db.select().from(users).where(eq(users.id, request.userId!)).limit(1);
@@ -88,7 +89,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: { body: authRecordSchema },
       preHandler: requireUser,
-      onRequest: app.csrfProtection,
+      onRequest: (request, reply) => csrfUnlessBearer(app, request, reply),
     },
     async (request) => {
       const value = fromBase64Url(request.body.registrationRecord);
@@ -109,7 +110,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: { body: z.object({ wrappedDekRecovery: b64urlSchema.min(1) }) },
       preHandler: requireUser,
-      onRequest: app.csrfProtection,
+      onRequest: (request, reply) => csrfUnlessBearer(app, request, reply),
     },
     async (request) => {
       await db

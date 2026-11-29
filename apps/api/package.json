@@ -17,7 +17,6 @@
     "@fastify/cookie": "^11.1.5",
     "@fastify/csrf-protection": "^8.0.2",
     "@fastify/helmet": "^13.2.0",
-    "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@fastify/swagger": "^9.5.1",
     "@fastify/type-provider-zod": "^1.0.3",

@@ -5,14 +5,16 @@ import {
   loginFinishSchema,
   loginStartSchema,
   okSchema,
+  refreshSchema,
   registerFinishSchema,
   registerStartSchema,
+  tokenPairSchema,
 } from '@memoirly/shared';
 import { fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
 import { z } from 'zod/v4';
 import { loadConfig } from '../config.js';
 import { db } from '../db/index.js';
-import { users } from '../db/schema.js';
+import { sessions, users } from '../db/schema.js';
 import { HttpError } from '../errors.js';
 import {
   getRegistrationRecord,
@@ -20,8 +22,6 @@ import {
   normalizeUsername,
   opaqueServer,
 } from '../lib/opaque.js';
-import { saveServerLoginState, takeServerLoginState } from '../lib/login-state.js';
-import { assertNotLocked, clearFailures, recordFailure } from '../lib/lockout.js';
 import {
   clearSessionCookie,
   hashSessionId,
@@ -29,13 +29,19 @@ import {
   sessionExpiry,
   setSessionCookie,
 } from '../lib/session.js';
-import { sessions } from '../db/schema.js';
+import { issueTokenPair, revokeBearer, rotateRefreshToken } from '../lib/tokens.js';
+import { csrfUnlessBearer, csrfUnlessNative } from '../plugins/csrf.js';
+import { authRateLimit } from '../plugins/rate-limit.js';
 
 const config = loadConfig();
-const authRate = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
+  const rateLimit = authRateLimit(app);
+  const csrfNative = (request: Parameters<typeof csrfUnlessNative>[1], reply: Parameters<typeof csrfUnlessNative>[2]) =>
+    csrfUnlessNative(app, request, reply);
+  const csrfWeb = (request: Parameters<typeof csrfUnlessBearer>[1], reply: Parameters<typeof csrfUnlessBearer>[2]) =>
+    csrfUnlessBearer(app, request, reply);
 
   r.get(
     '/api/csrf',
@@ -50,8 +56,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         body: registerStartSchema,
         response: { 200: z.object({ registrationResponse: z.string() }) },
       },
-      onRequest: app.csrfProtection,
-      config: authRate,
+      onRequest: csrfNative,
+      preHandler: rateLimit,
     },
     async (request) => {
       const username = normalizeUsername(request.body.username);
@@ -72,8 +78,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     '/api/auth/register/finish',
     {
       schema: { body: registerFinishSchema, response: { 200: okSchema } },
-      onRequest: app.csrfProtection,
-      config: authRate,
+      onRequest: csrfNative,
+      preHandler: rateLimit,
     },
     async (request) => {
       const username = normalizeUsername(request.body.username);
@@ -104,12 +110,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         body: loginStartSchema,
         response: { 200: z.object({ loginId: z.string().uuid(), loginResponse: z.string() }) },
       },
-      onRequest: app.csrfProtection,
-      config: authRate,
+      onRequest: csrfNative,
+      preHandler: rateLimit,
     },
     async (request) => {
       const username = normalizeUsername(request.body.username);
-      assertNotLocked(username);
+      await app.stateStore.assertNotLocked(username);
       const isRecovery = request.body.kind === 'recovery';
       const [user] = await db.select().from(users).where(eq(users.username, username)).limit(1);
       const stored = isRecovery ? user?.recoveryRecord : user?.opaqueRecord;
@@ -122,22 +128,28 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         serverSetup: getServerSetup(),
         startLoginRequest: request.body.startLoginRequest,
       });
-      return {
-        loginId: saveServerLoginState(serverLoginState, user?.id, username),
-        loginResponse,
-      };
+      const loginId = await app.stateStore.saveLoginState(
+        serverLoginState,
+        user?.id,
+        username,
+        request.body.clientType,
+      );
+      return { loginId, loginResponse };
     },
   );
 
   r.post(
     '/api/auth/login/finish',
     {
-      schema: { body: loginFinishSchema, response: { 200: okSchema } },
-      onRequest: app.csrfProtection,
-      config: authRate,
+      schema: {
+        body: loginFinishSchema,
+        response: { 200: z.union([okSchema, tokenPairSchema]) },
+      },
+      onRequest: csrfNative,
+      preHandler: rateLimit,
     },
     async (request, reply) => {
-      const pending = takeServerLoginState(request.body.loginId);
+      const pending = await app.stateStore.takeLoginState(request.body.loginId);
       if (!pending) throw new HttpError(400, 'Login request expired');
 
       try {
@@ -146,14 +158,16 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           serverLoginState: pending.state,
         });
       } catch {
-        recordFailure(pending.username);
+        await app.stateStore.recordFailure(pending.username);
         throw new HttpError(401, 'Invalid credentials');
       }
       if (!pending.userId) {
-        recordFailure(pending.username);
+        await app.stateStore.recordFailure(pending.username);
         throw new HttpError(401, 'Invalid credentials');
       }
-      clearFailures(pending.username);
+      await app.stateStore.clearFailures(pending.username);
+
+      if (pending.clientType === 'native') return issueTokenPair(pending.userId);
 
       const sid = newSessionId();
       await db.insert(sessions).values({
@@ -167,12 +181,25 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   );
 
   r.post(
+    '/api/auth/refresh',
+    {
+      schema: { body: refreshSchema, response: { 200: tokenPairSchema } },
+      preHandler: rateLimit,
+    },
+    async (request) => rotateRefreshToken(request.body.refreshToken),
+  );
+
+  r.post(
     '/api/auth/logout',
     {
       schema: { response: { 200: okSchema } },
-      onRequest: app.csrfProtection,
+      onRequest: csrfWeb,
     },
     async (request, reply) => {
+      const authorization = request.headers.authorization;
+      if (typeof authorization === 'string' && authorization.startsWith('Bearer ')) {
+        await revokeBearer(authorization.slice(7).trim());
+      }
       const sid = request.cookies.sid;
       if (sid) await db.delete(sessions).where(eq(sessions.idHash, hashSessionId(sid)));
       clearSessionCookie(reply, config.isProduction);

@@ -35,9 +35,6 @@ importers:
       '@fastify/helmet':
         specifier: ^13.2.0
         version: 13.2.0
-      '@fastify/rate-limit':
-        specifier: ^11.3.0
-        version: 11.3.0
       '@fastify/static':
         specifier: ^11.0.0
         version: 11.0.0
@@ -2143,15 +2140,6 @@ packages:
     dependencies:
       '@fastify/forwarded': 3.1.2
       ipaddr.js: 2.5.0
-    dev: false
-
-  /@fastify/rate-limit@11.3.0:
-    resolution: {integrity: sha512-n+gmOdTRReRA+UGI/cPAvG4bW4FCDLofInXNkTX42/rkMPy/8ii8LsLWHUU1KC+jJRdBtOD9Zs+Js8168eS/4A==}
-    dependencies:
-      '@lukeed/ms': 2.0.2
-      fastify-plugin: 6.0.1
-      ip-address: 10.7.7
-      toad-cache: 3.7.4
     dev: false
 
   /@fastify/send@4.2.1:
@@ -4615,11 +4603,6 @@ packages:
       hasown: 2.0.4
       side-channel: 1.1.1
     dev: true
-
-  /ip-address@10.7.7:
-    resolution: {integrity: sha512-He15rAs4jip5AEAz7XM9L+S6Y8LBMIDj6YewbYuJfmDnOCKWb+3TLOGnHFBTAIW7wpm5ohtZ+Xyo5PEaG+O2vQ==}
-    engines: {node: '>= 12'}
-    dev: false
 
   /ipaddr.js@2.5.0:
     resolution: {integrity: sha512-aq+t5NAc+cS6rZQQVWC2x98CPqGtKKTMDd4Gaodv0wShnItdKg/51djkGJ1hqH+Oy0ivDftCbSLCQob8zso01w==}
