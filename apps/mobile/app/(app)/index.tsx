@@ -15,6 +15,7 @@ export default function DiaryScreen() {
   const { keys, accessToken, selectedDate, selectDate, warning, setWarning } = useSession();
   const [draft, setDraft] = useState({ content: '', food: '' });
   const [version, setVersion] = useState(0);
+  const [saveState, setSaveState] = useState('Saved');
   const lastSaved = useRef('');
 
   const dates = useQuery({
@@ -69,14 +70,17 @@ export default function DiaryScreen() {
       foodCt: draft.food ? await encryptString(keys.food, draft.food) : null,
       formatVersion: 1,
     };
+    setSaveState('Saving…');
     try {
       const saved = await api.putEntry(accessToken, selectedDate, body, version || undefined);
       lastSaved.current = serialized;
+      setSaveState('Saved');
       setVersion(saved.version);
       localDb.saveEntry(toCipherEntry(saved));
       queryClient.setQueryData(['entry', selectedDate], saved);
       void queryClient.invalidateQueries({ queryKey: ['dates'] });
     } catch (error) {
+      setSaveState('Offline — queued');
       localDb.queue({ date: selectedDate, ...body, version: version || 0 });
       setWarning(error instanceof ApiError && error.status === 409
         ? 'Conflict detected — your local version was kept.'
@@ -111,24 +115,25 @@ export default function DiaryScreen() {
       />
       <Text className="my-4 text-lg font-semibold text-ink">{displayDate(selectedDate)}</Text>
       <TextInput
-        aria-label="Food log"
+        aria-label="Food log" testID="food-input"
         className="mb-3 rounded-xl bg-white p-4"
         placeholder="What did you eat today?"
         value={draft.food}
         onChangeText={(food) => setDraft((current) => ({ ...current, food }))}
       />
       <TextInput
-        aria-label="Diary entry"
+        aria-label="Diary entry" testID="diary-entry"
         multiline
         className="h-64 rounded-xl bg-white p-4"
         placeholder="Capture a thought, preserve a memory…"
         value={draft.content}
         onChangeText={(content) => setDraft((current) => ({ ...current, content }))}
       />
-      {warning && <Text className="mt-3 text-red-600">{warning}</Text>}
+      <Text testID="save-status" className="mt-3 text-sm text-muted">{saveState}</Text>
+      {warning && <Text testID="warning" className="mt-3 text-red-600">{warning}</Text>}
       <Button title="Delete entry" onPress={() => remove.mutate()} />
-      <Button title="Settings" onPress={() => router.push('/settings')} />
-      <Button title="Lock" onPress={() => useSession.getState().lock()} />
+      <Button title="Settings" testID="settings-button" onPress={() => router.push('/settings')} />
+      <Button title="Lock" testID="lock-button" onPress={() => useSession.getState().lock()} />
     </ScrollView>
   );
 }

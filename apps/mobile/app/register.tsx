@@ -23,15 +23,15 @@ export default function RegisterScreen() {
         <View>
           <Text className="mb-2 text-ink">Save this recovery key. It is shown once.</Text>
           <Text selectable className="mb-4 rounded-xl bg-lavender p-4 font-mono">{recoveryKey}</Text>
-          <Button title="I saved it" onPress={() => setConfirmed(true)} />
-          {confirmed && <Button title="Continue to login" onPress={() => router.replace('/login')} />}
+          <Button title="I saved it" testID="recovery-confirm" onPress={() => setConfirmed(true)} />
+          {confirmed && <Button title="Continue to login" testID="recovery-continue" onPress={() => router.replace('/login')} />}
         </View>
       ) : (
         <View>
-          <TextInput aria-label="Username" className="mb-3 rounded-xl bg-white p-4" onChangeText={(v) => setValue('username', v)} />
-          <TextInput aria-label="Password" secureTextEntry className="mb-3 rounded-xl bg-white p-4" onChangeText={(v) => setValue('password', v)} />
-          <TextInput aria-label="Confirm password" secureTextEntry className="mb-6 rounded-xl bg-white p-4" onChangeText={(v) => setValue('confirm', v)} />
-          <Button title="Create account" onPress={() => void handleSubmit(async ({ username, password }) => setRecoveryKey(await register(username, password)))()} />
+          <TextInput aria-label="Username" testID="register-username" className="mb-3 rounded-xl bg-white p-4" onChangeText={(v) => setValue('username', v)} />
+          <TextInput aria-label="Password" testID="register-password" secureTextEntry className="mb-3 rounded-xl bg-white p-4" onChangeText={(v) => setValue('password', v)} />
+          <TextInput aria-label="Confirm password" testID="register-confirm" secureTextEntry className="mb-6 rounded-xl bg-white p-4" onChangeText={(v) => setValue('confirm', v)} />
+          <Button title="Create account" testID="register-submit" onPress={() => void handleSubmit(async ({ username, password }) => setRecoveryKey(await register(username, password)))()} />
         </View>
       )}
     </ScrollView>

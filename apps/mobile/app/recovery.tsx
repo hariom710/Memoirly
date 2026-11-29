@@ -14,11 +14,11 @@ export default function RecoveryScreen() {
   return (
     <View className="flex-1 justify-center bg-canvas p-6">
       <Text className="mb-6 text-2xl font-semibold text-ink">Recover your memories</Text>
-      <TextInput aria-label="Username" className="mb-3 rounded-xl bg-white p-4" onChangeText={setUsername} />
-      <TextInput aria-label="Recovery key" className="mb-6 rounded-xl bg-white p-4" onChangeText={setRecoveryKey} />
+      <TextInput aria-label="Username" testID="recovery-username" className="mb-3 rounded-xl bg-white p-4" onChangeText={setUsername} />
+      <TextInput aria-label="Recovery key" testID="recovery-key" className="mb-6 rounded-xl bg-white p-4" onChangeText={setRecoveryKey} />
       {error && <Text className="mb-3 text-red-600">{error}</Text>}
       <Button
-        title="Recover access"
+        title="Recover access" testID="recovery-submit"
         onPress={() =>
           void (async () => {
             try {

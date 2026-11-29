@@ -1,24 +1,72 @@
 appId: com.memoirly.app
 ---
+# Uses stable testIDs and visibility assertions only — no fixed sleeps.
+- clearState
 - launchApp
-- tapOn: "Create account"
-- inputText: "maestro${random}"
-- tapOn: "Password"
+- assertVisible:
+    id: login-username
+- tapOn:
+    text: "Create account"
+- assertVisible:
+    id: register-username
+- tapOn:
+    id: register-username
+- inputText: "maestrocheck"
+- tapOn:
+    id: register-password
 - inputText: "a-long-maestro-password-123"
-- tapOn: "Confirm password"
+- tapOn:
+    id: register-confirm
 - inputText: "a-long-maestro-password-123"
-- tapOn: "Create account"
-- assertVisible: "Save this recovery key"
-- tapOn: "I saved it"
-- tapOn: "Continue to login"
-- inputText: "maestro"
-- tapOn: "Password"
+- tapOn:
+    id: register-submit
+- assertVisible:
+    id: recovery-confirm
+- tapOn:
+    id: recovery-confirm
+- tapOn:
+    id: recovery-continue
+- assertVisible:
+    id: login-username
+- tapOn:
+    id: login-username
+- inputText: "maestrocheck"
+- tapOn:
+    id: login-password
 - inputText: "a-long-maestro-password-123"
-- tapOn: "Unlock your memories"
-- tapOn: "Diary entry"
-- inputText: "A Maestro memoir"
-- tapOn: "Lock"
-- assertVisible: "Unlock,"
-- tapOn: "Settings"
-- tapOn: "Log out"
-- assertVisible: "memoirly"
+- tapOn:
+    id: login-submit
+- assertVisible:
+    id: diary-entry
+- tapOn:
+    id: diary-entry
+- inputText: "A Maestro memoir line"
+- assertVisible:
+    id: save-status
+    text: "Saved"
+- tapOn:
+    id: lock-button
+- assertVisible:
+    id: unlock-title
+- tapOn:
+    id: use-password
+- tapOn:
+    id: login-username
+- inputText: "maestrocheck"
+- tapOn:
+    id: login-password
+- inputText: "a-long-maestro-password-123"
+- tapOn:
+    id: login-submit
+- assertVisible:
+    id: diary-entry
+- assertVisible:
+    text: "A Maestro memoir line"
+- tapOn:
+    id: settings-button
+- assertVisible:
+    id: version
+- tapOn:
+    id: logout-button
+- assertVisible:
+    id: login-username

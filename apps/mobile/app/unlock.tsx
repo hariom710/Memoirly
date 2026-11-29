@@ -17,7 +17,7 @@ export default function UnlockScreen() {
 
   return (
     <View className="flex-1 justify-center bg-canvas p-6">
-      <Text className="mb-6 text-2xl font-semibold text-ink">Unlock, {username}</Text>
+      <Text testID="unlock-title" className="mb-6 text-2xl font-semibold text-ink">Unlock, {username}</Text>
       {error && <Text className="mb-3 text-red-600">{error}</Text>}
       {hasBiometrics && (
         <Button
@@ -36,6 +36,7 @@ export default function UnlockScreen() {
           }
         />
       )}
+      <Button title="Use password" testID="use-password" onPress={() => router.replace('/login')} />
       <Text className="mt-6 text-ink">Forgot your password? Use the recovery key from login.</Text>
     </View>
   );

@@ -18,20 +18,20 @@ export default function LoginScreen() {
     <View className="flex-1 justify-center bg-canvas p-6">
       <Text className="mb-6 text-3xl font-semibold text-ink">memoirly</Text>
       <TextInput
-        aria-label="Username"
+        aria-label="Username" testID="login-username"
         autoComplete="username"
         className="mb-3 rounded-xl border border-slate-200 bg-white p-4"
         onChangeText={(value) => setValue('username', value)}
       />
       <TextInput
-        aria-label="Password"
+        aria-label="Password" testID="login-password"
         autoComplete="current-password"
         secureTextEntry
         className="mb-6 rounded-xl border border-slate-200 bg-white p-4"
         onChangeText={(value) => setValue('password', value)}
       />
       <Button
-        title="Unlock your memories"
+        title="Unlock your memories" testID="login-submit"
         onPress={() =>
           void handleSubmit(async ({ username, password }) => {
             const tokens = await login(username, password);

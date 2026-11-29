@@ -48,7 +48,7 @@ export default function SettingsScreen() {
         <Button title="Benchmark Argon2id" onPress={() => void benchmarkArgon2id().then((ms) => setMessage(`Argon2id: ${ms} ms on this device`))} />
       </View>
       <View className="my-3">
-        <Button title="Log out" onPress={() => void (async () => {
+        <Button title="Log out" testID="logout-button" onPress={() => void (async () => {
           await api.logout(accessToken!);
           await sessionStore.clearRefresh();
           lock();
@@ -58,7 +58,7 @@ export default function SettingsScreen() {
       {message && <Text className="mt-4 text-ink">{message}</Text>}
       <Text className="mt-6 text-sm text-slate-500">Signed in as {username}</Text>
       <Pressable onLongPress={() => router.push('/diagnostics')}>
-        <Text className="mt-8 text-center text-xs text-slate-400">Memoirly v1.0.0</Text>
+        <Text className="mt-8 text-center text-xs text-slate-400"testID="version">Memoirly v1.0.0</Text>
       </Pressable>
     </ScrollView>
   );
