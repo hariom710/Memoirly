@@ -1,3 +1,5 @@
+global.__DEV__ = true;
+
 const { setDefaultCryptoProvider } = require('@memoirly/crypto');
 const { createNodeProvider } = require('@memoirly/crypto/node-provider');
 setDefaultCryptoProvider(createNodeProvider());
