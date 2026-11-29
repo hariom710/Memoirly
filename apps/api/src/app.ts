@@ -11,7 +11,7 @@ import type { Config } from './config.js';
 import { db } from './db/index.js';
 import { users } from './db/schema.js';
 import { HttpError } from './errors.js';
-import { initOpaque, checkSetupFingerprint } from './lib/opaque.js';
+import { initOpaque, verifySetupFingerprint, assertSetupChangeAllowed } from './lib/opaque.js';
 import { PostgresStateStore } from './lib/state-store-postgres.js';
 import { RedisStateStore } from './lib/state-store-redis.js';
 import { MemoryStateStore, type StateStore } from './lib/state-store.js';
@@ -24,17 +24,17 @@ declare module 'fastify' {
   interface FastifyInstance {
     stateStore: StateStore;
     rateLimitEnabled: boolean;
+    appConfig: Config;
   }
 }
 
 export async function buildApp(config: Config): Promise<FastifyInstance> {
-  const app = Fastify({
-    logger: false,
-    bodyLimit: 1024 * 1024,
-    // Behind a TLS terminator (Railway etc.) request.ip is the proxy address.
-    // Trust the proxy chain in production so per-IP limits key on the client IP.
-    trustProxy: config.isProduction,
-  });
+  const app = Fastify({ logger: false, bodyLimit: 1024 * 1024 });
+  app.decorate('appConfig', config);
+  logger.info(
+    { event: 'trust_proxy', hops: config.trustProxyHops, trustedAddresses: config.trustedProxies.length },
+    `TRUST_PROXY_HOPS=${config.trustProxyHops || config.trustedProxies.join(',') || '0'} — forwarded headers ignored when 0`,
+  );
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
@@ -94,7 +94,14 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
 
   await initOpaque(config.opaqueServerSetup);
   const [existingAccount] = await db.select({ id: users.id }).from(users).limit(1);
-  checkSetupFingerprint(config.opaqueServerSetup, !!existingAccount);
+  const fingerprint = await verifySetupFingerprint(config.opaqueServerSetup, {
+    hasExistingAccounts: !!existingAccount,
+  });
+  assertSetupChangeAllowed(
+    fingerprint,
+    config.isProduction,
+    process.env.ALLOW_OPAQUE_SETUP_CHANGE === '1',
+  );
   await app.register(authRoutes);
   await app.register(entryRoutes);
   await app.register(accountRoutes);

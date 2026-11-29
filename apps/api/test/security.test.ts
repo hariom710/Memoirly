@@ -1,14 +1,17 @@
 import * as opaque from '@serenity-kit/opaque';
 import { rewrapVault } from '@memoirly/crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { clientIp } from '../src/lib/client-ip.js';
 import { loadConfig, type Config } from '../src/config.js';
 import { logger, createLogger } from '../src/logger.js';
-import { checkSetupFingerprint } from '../src/lib/opaque.js';
+import { checkSetupFingerprint, verifySetupFingerprint, assertSetupChangeAllowed } from '../src/lib/opaque.js';
 import type { TokenPair } from '../src/lib/tokens.js';
 import { loginUser, makeClient, registerUser } from './helpers.js';
 
@@ -34,6 +37,8 @@ const config: Config = {
   stateStore: 'memory',
   redisUrl: 'redis://localhost:6379',
   webDist: '',
+  trustProxyHops: 0,
+  trustedProxies: [],
 };
 
 async function nativeLogin(app: App, username: string): Promise<TokenPair> {
@@ -60,6 +65,39 @@ async function nativeLogin(app: App, username: string): Promise<TokenPair> {
   expect(finish.statusCode).toBe(200);
   return finish.json<TokenPair>();
 }
+
+describe('database-backed OPAQUE fingerprint', () => {
+  it('stores on first start, accepts the same secret and detects a change', async () => {
+    const key = `fp-${randomUUID()}`;
+    const warnings: string[] = [];
+    const warn = (message: string) => warnings.push(message);
+    expect(await verifySetupFingerprint('SETUP_A', { key, warn })).toMatchObject({
+      changed: false, source: 'database',
+    });
+    expect((await verifySetupFingerprint('SETUP_A', { key, warn })).changed).toBe(false);
+    const changed = await verifySetupFingerprint('SETUP_B', { key, warn, hasExistingAccounts: true });
+    expect(changed.changed).toBe(true);
+    expect(warnings[0]).toContain('OPAQUE_SERVER_SETUP changed');
+    expect(warnings[0]).not.toContain('SETUP_A');
+  });
+
+  it('refuses a change in production unless the override is set', () => {
+    const state = { changed: true, source: 'database' as const };
+    expect(() => assertSetupChangeAllowed(state, true, false)).toThrow(/all existing accounts/);
+    expect(() => assertSetupChangeAllowed(state, true, true)).not.toThrow();
+    expect(() => assertSetupChangeAllowed(state, false, false)).not.toThrow();
+  });
+
+  it('falls back to a local file when the database is unavailable', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'memoirly-fp-db-')), 'fingerprint');
+    const first = await verifySetupFingerprint('SETUP_A', { forceFileFallback: true, file });
+    expect(first).toMatchObject({ changed: false, source: 'file' });
+    const changed = await verifySetupFingerprint('SETUP_B', {
+      forceFileFallback: true, file, hasExistingAccounts: true,
+    });
+    expect(changed.changed).toBe(true);
+  });
+});
 
 describe('OPAQUE setup fingerprint', () => {
   it('warns when the setup changes and accounts exist, without printing the value', () => {
@@ -92,6 +130,27 @@ describe('OPAQUE setup fingerprint', () => {
     expect(text).toContain('OPAQUE_SERVER_SETUP changed');
     expect(text).not.toContain('SECRET_SETUP_ONE');
     expect(text).not.toContain('SECRET_SETUP_TWO');
+  });
+});
+
+describe('explicit proxy trust', () => {
+  const request = (ip: string, forwarded?: string) =>
+    ({ ip, headers: forwarded ? { 'x-forwarded-for': forwarded } : {} }) as unknown as FastifyRequest;
+
+  it('ignores a spoofed X-Forwarded-For by default', () => {
+    expect(clientIp(request('203.0.113.9', '1.2.3.4'), config)).toBe('203.0.113.9');
+  });
+
+  it('honours only the configured hop count', () => {
+    const oneHop = { ...config, trustProxyHops: 1 };
+    expect(clientIp(request('203.0.113.9', '1.2.3.4, 10.0.0.1'), oneHop)).toBe('10.0.0.1');
+    expect(clientIp(request('203.0.113.9', '1.2.3.4'), { ...config, trustProxyHops: 2 })).toBe('203.0.113.9');
+  });
+
+  it('honours a trusted-address list and stops at the first untrusted hop', () => {
+    const trusted = { ...config, trustedProxies: ['10.0.0.1'] };
+    expect(clientIp(request('203.0.113.9', '1.2.3.4, 10.0.0.1'), trusted)).toBe('1.2.3.4');
+    expect(clientIp(request('203.0.113.9', '9.9.9.9, 8.8.8.8, 10.0.0.1'), trusted)).toBe('8.8.8.8');
   });
 });
 

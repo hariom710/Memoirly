@@ -4,6 +4,7 @@ const password = 'conflict-e2e-password-123!';
 const DIVIDER = '\n\n---\n\n';
 
 async function login(page: Page, username: string) {
+  await page.context().setOffline(false);
   await page.goto('/login');
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
@@ -12,6 +13,7 @@ async function login(page: Page, username: string) {
 }
 
 async function registerAndLogin(page: Page) {
+  await page.context().setOffline(false);
   const username = `cf${Date.now()}${Math.floor(Math.random() * 1000)}`;
   await page.goto('/register');
   await page.getByLabel('Username').fill(username);

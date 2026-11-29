@@ -111,6 +111,12 @@ export const authLoginThrottles = pgTable('auth_login_throttles', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const authServerFingerprints = pgTable('auth_server_fingerprints', {
+  key: text('key').primaryKey(),
+  fingerprint: text('fingerprint').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const authRateLimits = pgTable('auth_rate_limits', {
   key: text('key').primaryKey(),
   count: integer('count').notNull().default(0),

@@ -16,6 +16,7 @@ import { loadConfig } from '../config.js';
 import { db } from '../db/index.js';
 import { sessions, users } from '../db/schema.js';
 import { HttpError } from '../errors.js';
+import { clientIp } from '../lib/client-ip.js';
 import {
   getRegistrationRecord,
   getServerSetup,
@@ -115,7 +116,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       const username = normalizeUsername(request.body.username);
-      const ip = request.ip;
+      const ip = clientIp(request, request.server.appConfig);
       const throttle = await app.stateStore.checkLoginThrottle(username, ip);
       if (!throttle.allowed) {
         void reply.header('Retry-After', String(throttle.retryAfterSeconds));

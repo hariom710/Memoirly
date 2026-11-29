@@ -14,6 +14,8 @@ export interface Config {
   stateStore: 'memory' | 'postgres' | 'redis';
   redisUrl: string;
   webDist: string;
+  trustProxyHops: number;
+  trustedProxies: string[];
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -70,6 +72,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('REDIS_URL must be set explicitly when STATE_STORE=redis in production');
   }
 
+  // Explicit proxy trust: 0 means ignore X-Forwarded-For entirely.
+  const proxySetting = (env.TRUST_PROXY_HOPS ?? '0').trim();
+  const trustProxyHops = /^\d+$/.test(proxySetting) ? Number(proxySetting) : 0;
+  const trustedProxies = /^\d+$/.test(proxySetting)
+    ? []
+    : proxySetting.split(',').map((part) => part.trim()).filter(Boolean);
+  if (!Number.isFinite(trustProxyHops) || trustProxyHops < 0) {
+    throw new Error('TRUST_PROXY_HOPS must be a non-negative number or a comma-separated address list');
+  }
+
   return {
     databaseUrl: parsed.DATABASE_URL,
     opaqueServerSetup: parsed.OPAQUE_SERVER_SETUP,
@@ -81,5 +93,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     stateStore,
     redisUrl: env.REDIS_URL ?? 'redis://localhost:6379',
     webDist: env.WEB_DIST ?? fileURLToPath(new URL('../../web/dist', import.meta.url)),
+    trustProxyHops,
+    trustedProxies,
   };
 }

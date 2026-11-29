@@ -18,6 +18,8 @@ const config: Config = {
   stateStore: 'memory',
   redisUrl: 'redis://localhost:6379',
   webDist: '',
+  trustProxyHops: 0,
+  trustedProxies: [],
 };
 
 describe('API routing', () => {
