@@ -23,7 +23,7 @@ export function createLogger(file?: string) {
         'sessionKey',
       ],
     },
-    file ? pino.destination(file) : undefined,
+    file ? pino.destination({ dest: file, sync: true }) : undefined,
   );
 }
 

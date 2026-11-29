@@ -1,7 +1,7 @@
 import * as opaque from '@serenity-kit/opaque';
 import { rewrapVault } from '@memoirly/crypto';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -130,10 +130,11 @@ describe('OPAQUE setup fingerprint', () => {
     checkSetupFingerprint('SECRET_SETUP_ONE', true, file, warn);
     checkSetupFingerprint('SECRET_SETUP_TWO', true, file, warn);
     await new Promise<void>((resolve) => realLogger.flush(() => resolve()));
-    let text = readFileSync(logFile, 'utf8');
+    const read = () => (existsSync(logFile) ? readFileSync(logFile, 'utf8') : '');
+    let text = read();
     for (let i = 0; i < 20 && !text.includes('OPAQUE_SERVER_SETUP changed'); i += 1) {
       await new Promise<void>((resolve) => setImmediate(resolve));
-      text = readFileSync(logFile, 'utf8');
+      text = read();
     }
     expect(text).toContain('OPAQUE_SERVER_SETUP changed');
     expect(text).not.toContain('SECRET_SETUP_ONE');
