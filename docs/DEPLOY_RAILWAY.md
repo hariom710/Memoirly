@@ -56,7 +56,7 @@ railway up --ci
 
 ## 5. Point the mobile app at it
 
-Edit `apps/mobile/eas.json`, replacing `https://api.example.com` in `preview` and `production` with your Railway HTTPS domain. Then:
+Edit `apps/mobile/eas.json`, replacing the blocking sentinel `SET_EXPO_PUBLIC_API_URL_BEFORE_BUILD` in `preview` and `production` with your Railway HTTPS domain. The sentinel is deliberate: a release build against it points at an invalid URL and cannot ship by accident. `eas.json` has no comment field in the EAS config schema, so this explanation lives here rather than in that file. Then:
 
 ```powershell
 cd apps/mobile

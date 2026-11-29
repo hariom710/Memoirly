@@ -1,6 +1,4 @@
 {
-  "cli": { "version": ">= 16.0.0" },
-  "//": "BLOCKING PLACEHOLDER: preview/production set EXPO_PUBLIC_API_URL to SET_EXPO_PUBLIC_API_URL_BEFORE_BUILD. Replace it with your real HTTPS API URL before any preview/production build; a release build against the placeholder will not work.",
   "build": {
     "development": {
       "developmentClient": true,

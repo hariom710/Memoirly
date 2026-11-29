@@ -17,10 +17,10 @@ Verdict is kept **NOT READY** until you personally mark the manual and device it
 | **Encrypted backup**: export ciphertext + wrapped keys, import into a fresh account, tampered / wrong-format / oversized rejected, readable export stays behind an explicit warning | PASS | `apps/web/e2e/backup-import.spec.ts` (4 tests) + backup unit tests |
 | Local environment (DB reachable, 3/3 migrations, env vars, OPAQUE setup present, `/health`, web) | PASS | `pnpm check:local` 12/12 |
 | Backup/restore drill on **local** Postgres (fresh dump → restore DB → login + decrypt) | PASS | `RESTORED_LOGIN=PASS DECRYPT=PASS`; re-running `prepare` with an existing username now fails clearly |
-| Docker smoke test | PASS (previous commit only) | GitHub Actions at push `997903c`; **not local — Docker is absent**, and the new commits are not pushed |
+| Docker smoke test | PASS (previous commit only) | GitHub Actions at push `997903c`; **not local — Docker is absent**. The newer push has not been confirmed by you yet |
 | Expo web target serves HTTP 200 | PASS | `expo start --web`, HTTP 200 |
 
-The new commits `4007947` (conflict fix), `1c4048b` (regression tests), `9bc1993` (encrypted import/export), `cbc74b2` (small fixes) are **local only** — CI has **not** run against them.
+All commits through `44df090` are **pushed to `origin/main`**. CI / Mobile / Docker smoke results for this push have **not been pasted by you yet** — do not treat them as green until you confirm them on GitHub.
 
 ## B. Waiting for your manual check (do not mark PASS for you)
 
@@ -55,6 +55,6 @@ Reason: native phone testing needs a locally built development client (~8–14 G
 5. Argon2id benchmark median ≤3 s on a low-end Android — NOT TESTED.
 6. Manual web + privacy checks on both URLs — AWAITING.
 7. On-device Diagnostics output pasted and all KATs PASS — NOT TESTED.
-8. Push the new local commits and confirm **CI / check**, **Mobile / check** and **Docker smoke test** are green on GitHub — OPEN (not pushed; do not claim CI passed until you see it).
+8. Confirm **CI / check**, **Mobile / check** and **Docker smoke test** are green on GitHub for `44df090` — AWAITING YOUR PASTE (push is done; Docker smoke is a manual `workflow_dispatch` run).
 
 **Current verdict: NOT READY TO DEPLOY.** Sections B and C and gates 1 and 8 remain open.
