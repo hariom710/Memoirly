@@ -1,6 +1,8 @@
 import type { VaultHeader } from './constants.js';
 import { parseHeader, validateHeader } from './format.js';
 
+export type { VaultHeader } from './constants.js';
+
 export type StoreOp =
   | { type: 'putRecord'; id: string; bytes: Uint8Array }
   | { type: 'deleteRecord'; id: string }
