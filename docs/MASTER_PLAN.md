@@ -85,3 +85,9 @@ Verified-by-real-run, waiting-for-manual-check, and not-tested-anywhere are kept
 Built and verified locally: `packages/vault` (19 tests), the dev/test local mode in `apps/web`, both bundle entries, the bundle-separation check, local-mode E2E, and all pre-existing server-mode suites. Measured: 3,650-record decrypt-all 316 ms; desktop-mode bundle 327 KB (98 KB gzip JS); Argon2id browser median ~526 ms.
 
 Still unverified or not built: real Tauri shell, Rust blob store, installers, real WebView2/WKWebView/WebKitGTK behaviour, macOS/Linux installers, GitHub desktop release workflow, phone app, real device diagnostics, production deployment. Part B starts only after the owner confirms CI results for the Phase 4 push.
+
+## Status after Part B implementation (CI builds not yet confirmed)
+
+Built in the repo: `apps/desktop` Tauri 2 skeleton (identifier `io.github.hariom710.memoirly`, placeholder generated icons, no devtools in release), Rust blob-store commands (read/write/delete/list/batch/clear + backup save/open) with atomic temp-file+fsync+rename writes, user-only Unix permissions, path-traversal rejection and Rust tests; a Tauri-backed TypeScript `VaultStore`; a separate `build:tauri` frontend entry; strict CSP and a minimal capability; updater disabled (docs only); the `Desktop build` workflow with four native runners, 30 MB size gate, exactly-five-assets check and a draft pre-release created only on `v*` tags.
+
+**Not built locally:** Rust and installers compile only on GitHub Actions; no local Tauri CLI install was performed. The four installers and real desktop behaviour are **NOT VERIFIED** until the workflow runs and the user pastes real results. Runner choice: `macos-15` (arm64) and `macos-15-intel` (x64), no cross-compilation; this repository is public, so standard runner minutes are free (private repos would consume included minutes then charge per minute).

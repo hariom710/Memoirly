@@ -32,7 +32,31 @@
 
 **What it is not.** Memoirly is not a cloud note editor, does not offer AI features, and does not sync to third parties. The server does see **metadata** — which dates have entries, ciphertext sizes, and timestamps — because encrypting dates would break calendar queries. This is an accepted, documented trade-off.
 
-**Maturity.** All five implementation tranches are delivered and committed: single-container web/API, native bearer sessions with a shared state store, platform-neutral crypto with fixed cross-platform vectors, the Expo app, and the test/release setup. The last full run: **37 Vitest, 8 Jest, 5/5 Playwright**, plus clean `tsc --noEmit`, `eslint`, and production build. **No real-device run, EAS build, or store submission has been performed** — see [Limitations](#limitations-and-known-issues).
+**Maturity.** All five implementation tranches are delivered and committed. This README's historical test badges/numbers below describe the earlier web/API/mobile releases; the current verified counts are in `docs/READY_GATE.md`. **No real-device run, EAS build, or store submission has been performed** — see [Limitations](#limitations-and-known-issues).
+
+## Four products from one codebase
+
+| Product | Where data lives | Login | Built with | Status |
+|---|---|---|---|---|
+| Web app | My PostgreSQL server, ciphertext only | Username + password (OPAQUE) | React + Vite + Fastify | Deployed later by the owner — **do not deploy from CI** |
+| Windows desktop | One fixed app-data folder on the PC, encrypted | Password only | Tauri 2 + WebView2 | Installer produced on GitHub Actions; Windows to be tested by the author |
+| macOS desktop | One fixed app-data folder on the Mac, encrypted | Password only | Tauri 2 + WKWebView | arm64 + x64 installers on CI; **untested** until a friend checks them |
+| Linux desktop | One fixed app-data folder on the PC, encrypted | Password only | Tauri 2 + WebKitGTK | amd64 .deb on CI; **untested** |
+
+The desktop apps are local-only: no server, no account, no sync. Encrypted export/import is the only way to back up or move data. `apps/mobile` is parked and untouched. The web build contains no vault/Tauri/desktop code; the desktop build contains no OPAQUE, API client, sync or conflict code (`apps/web/scripts/check-bundles.mjs` enforces this in CI).
+
+### Download table (published as a GitHub pre-release)
+
+| File | Who it is for | Tested? |
+|---|---|---|
+| `Memoirly-Setup-<version>-windows-x64.exe` | 64-bit Windows | Author tests locally before publishing |
+| `memoirly_<version>_amd64.deb` | 64-bit Debian/Ubuntu | NOT tested yet |
+| `Memoirly-<version>-macos-arm64.dmg` | Apple Silicon Macs | NOT tested yet |
+| `Memoirly-<version>-macos-x64.dmg` | Intel Macs | NOT tested yet |
+
+**Which Mac file do I download?** Apple menu → **About This Mac**. If it says **Chip: Apple M1/M2/M3/M4** or similar, download the `-macos-arm64.dmg`. If it says **Processor: Intel**, download the `-macos-x64.dmg`.
+
+Installers are **unsigned** (no certificate was purchased), so Windows SmartScreen and macOS Gatekeeper warnings are expected and are explained honestly in [docs/INSTALL.md](docs/INSTALL.md). The local desktop threat model is in [docs/THREAT_MODEL_DESKTOP.md](docs/THREAT_MODEL_DESKTOP.md): it protects data at rest when the computer is locked, but **not** an unlocked computer, keyloggers, malware, weak passwords, offline guessing against a copied vault, or losing both password and recovery key. macOS and Linux builds are untested until someone confirms them.
 
 ---
 
