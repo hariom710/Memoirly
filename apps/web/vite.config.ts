@@ -7,7 +7,15 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode: viteMode }) => {
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const local = viteMode === 'desktop';
+const local = viteMode === 'desktop' || viteMode === 'tauri';
+
+const input: Record<string, string> =
+  viteMode === 'tauri'
+    ? { tauri: 'index.tauri.html' }
+    : local
+      ? { local: 'index.local.html' }
+      : { main: 'index.html' };
+const outDir = viteMode === 'tauri' ? 'dist-tauri' : local ? 'dist-local' : 'dist';
 
 return {
   define: { __MODE__: JSON.stringify(local ? 'local' : 'server') },
@@ -42,12 +50,11 @@ return {
       '@memoirly/crypto/fixtures': path.resolve(root, 'packages/crypto/src/fixtures.ts'),
       '@memoirly/crypto': path.resolve(root, 'packages/crypto/src/index.ts'),
       '@memoirly/vault/store': path.resolve(root, 'packages/vault/src/store.ts'),
+      '@memoirly/desktop/store': path.resolve(root, 'apps/desktop/src/tauri-store.ts'),
       '@memoirly/vault': path.resolve(root, 'packages/vault/src/index.ts'),
     },
   },
-  build: local
-    ? { outDir: 'dist-local', rollupOptions: { input: { local: 'index.local.html' } } }
-    : { outDir: 'dist' },
+  build: { outDir, rollupOptions: { input } },
   server: {
     port: 5173,
     proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: true } },

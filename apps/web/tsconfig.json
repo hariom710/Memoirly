@@ -6,5 +6,6 @@
     "types": ["vite/client", "node"],
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "e2e/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "playwright.local.config.ts", "e2e/**/*.ts", "e2e-local/**/*.ts"],
+  "exclude": ["src/tauri/**"]
 }

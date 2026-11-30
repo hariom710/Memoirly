@@ -7,6 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "build:local": "tsc --noEmit -p tsconfig.json && vite build --mode desktop && node -e \"require('fs').copyFileSync('dist-local/index.local.html','dist-local/index.html')\"",
+    "build:tauri": "vite build --mode tauri && node -e \"require('fs').copyFileSync('dist-tauri/index.tauri.html','dist-tauri/index.html')\"",
     "preview": "vite preview --host 0.0.0.0",
     "preview:local": "vite preview --outDir dist-local --port 4174 --host 0.0.0.0",
     "typecheck": "tsc --noEmit -p tsconfig.json",

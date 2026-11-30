@@ -12,6 +12,12 @@ import {
   type Vault,
 } from '@memoirly/vault';
 import { IndexedDbVaultStore } from './local-store.js';
+import type { VaultStore } from '@memoirly/vault/store';
+
+/** A local store also supports wiping the whole vault. */
+export interface LocalStore extends VaultStore {
+  wipe(): Promise<void>;
+}
 
 export interface DataSource {
   readonly mode: 'server' | 'local';
@@ -38,7 +44,7 @@ export class LocalDataSource implements DataSource {
   readonly mode = 'local' as const;
   private vault: Vault | null = null;
 
-  constructor(readonly store: IndexedDbVaultStore = new IndexedDbVaultStore()) {}
+  constructor(readonly store: LocalStore = new IndexedDbVaultStore()) {}
 
   private require(): Vault {
     if (!this.vault) throw new Error('Vault is locked');

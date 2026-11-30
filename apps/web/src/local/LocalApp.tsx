@@ -3,7 +3,7 @@ import { createWebProvider } from '@memoirly/crypto/web-provider';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
 import { todayKey } from '../lib/date.js';
-import { LocalDataSource } from '../lib/data-source.js';
+import { LocalDataSource, type LocalStore } from '../lib/data-source.js';
 import type { BackupPreview, Entry } from '@memoirly/vault';
 import { runStoreContract } from '@memoirly/vault';
 
@@ -21,9 +21,9 @@ function download(name: string, text: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function LocalApp() {
+export function LocalApp({ store }: { store?: LocalStore } = {}) {
   const dsRef = useRef<LocalDataSource | null>(null);
-  if (!dsRef.current) dsRef.current = new LocalDataSource();
+  if (!dsRef.current) dsRef.current = new LocalDataSource(store);
   const ds = dsRef.current;
   const [screen, setScreen] = useState<Screen>('loading');
   const [message, setMessage] = useState('');
