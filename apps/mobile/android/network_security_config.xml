@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Included only when DEV_CLEARTEXT=1 in the development EAS profile. -->
-<network-security-config>
-  <base-config cleartextTrafficPermitted="true" />
-</network-security-config>
