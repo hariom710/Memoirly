@@ -96,8 +96,12 @@ jobs:
       - name: Verify exactly five assets
         shell: bash
         run: |
-          expected="Memoirly-Setup-1.0.0-windows-x64.exe memoirly_1.0.0_amd64.deb Memoirly-1.0.0-macos-arm64.dmg Memoirly-1.0.0-macos-x64.dmg"
-          actual=$(find artifacts -maxdepth 1 -type f -printf '%f\n' | sort | tr '\n' ' ')
+          expected=$(printf '%s\n' \
+            'Memoirly-Setup-1.0.0-windows-x64.exe' \
+            'memoirly_1.0.0_amd64.deb' \
+            'Memoirly-1.0.0-macos-arm64.dmg' \
+            'Memoirly-1.0.0-macos-x64.dmg' | sort | tr '\n' ' ' | sed 's/ $//')
+          actual=$(find artifacts -maxdepth 1 -type f -printf '%f\n' | sort | tr '\n' ' ' | sed 's/ $//')
           echo "Assets: $actual"
           [ "$actual" = "$expected" ] || { echo "Unexpected release assets"; exit 1; }
           for f in $expected; do
