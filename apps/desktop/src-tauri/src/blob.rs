@@ -34,10 +34,18 @@ impl BlobStore {
     }
 
     fn path(&self, name: &str) -> Result<PathBuf, String> {
-        if name.is_empty() || name.len() > 128 || name.contains("..") || name.contains('/') || name.contains('\\') {
+        if name.is_empty()
+            || name.len() > 128
+            || name.contains("..")
+            || name.contains('/')
+            || name.contains('\\')
+        {
             return Err("Invalid blob name".to_string());
         }
-        if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.') {
+        if !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+        {
             return Err("Invalid blob name".to_string());
         }
         Ok(self.dir.join(name))
@@ -55,7 +63,10 @@ impl BlobStore {
     /// Write temp -> fsync -> rename, so a crash cannot leave a half-written record.
     pub fn write(&self, name: &str, bytes: Vec<u8>) -> Result<(), String> {
         let target = self.path(name)?;
-        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_nanos();
         let temporary = self.dir.join(format!(".{name}.{nonce}.tmp"));
         {
             let mut file = fs::File::create(&temporary).map_err(|e| e.to_string())?;
@@ -64,7 +75,8 @@ impl BlobStore {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                file.set_permissions(fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
+                file.set_permissions(fs::Permissions::from_mode(0o600))
+                    .map_err(|e| e.to_string())?;
             }
         }
         fs::rename(&temporary, &target).map_err(|e| e.to_string())?;
@@ -148,7 +160,10 @@ mod tests {
         let (store, dir) = test_store("crash");
         store.write("day.blob", vec![9, 9, 9]).unwrap();
         // Simulate a crash that left a temp file behind, then rewrite.
-        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         fs::write(dir.join(format!(".day.blob.{nonce}.tmp")), vec![0]).unwrap();
         store.write("day.blob", vec![7, 7]).unwrap();
         assert_eq!(store.read("day.blob").unwrap(), Some(vec![7, 7]));
@@ -160,7 +175,11 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let (store, dir) = test_store("perms");
         store.write("secret.blob", vec![1]).unwrap();
-        let mode = fs::metadata(dir.join("secret.blob")).unwrap().permissions().mode() & 0o777;
+        let mode = fs::metadata(dir.join("secret.blob"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
         assert_eq!(mode, 0o600);
         let dir_mode = fs::metadata(&dir).unwrap().permissions().mode() & 0o777;
         assert_eq!(dir_mode, 0o700);
@@ -177,10 +196,20 @@ mod tests {
     #[test]
     fn batch_is_validated_before_applying() {
         let (store, _) = test_store("batch");
-        assert!(store.batch(vec![
-            BlobOp { op: "put".into(), name: "good.blob".into(), bytes: vec![1] },
-            BlobOp { op: "put".into(), name: "../bad".into(), bytes: vec![2] },
-        ]).is_err());
+        assert!(store
+            .batch(vec![
+                BlobOp {
+                    op: "put".into(),
+                    name: "good.blob".into(),
+                    bytes: vec![1]
+                },
+                BlobOp {
+                    op: "put".into(),
+                    name: "../bad".into(),
+                    bytes: vec![2]
+                },
+            ])
+            .is_err());
         assert_eq!(store.read("good.blob").unwrap(), None);
     }
 }

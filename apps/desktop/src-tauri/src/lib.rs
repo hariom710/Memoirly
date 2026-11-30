@@ -7,7 +7,11 @@ use tauri::Manager;
 const MAX_BACKUP_BYTES: usize = 5 * 1024 * 1024;
 
 fn store(app: &tauri::AppHandle) -> Result<BlobStore, String> {
-    let dir: PathBuf = app.path().app_data_dir().map_err(|e| e.to_string())?.join("vault");
+    let dir: PathBuf = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("vault");
     let store = BlobStore::new(dir);
     store.init()?;
     Ok(store)

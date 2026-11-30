@@ -7,7 +7,7 @@
     "beforeDevCommand": "",
     "devUrl": null,
     "beforeBuildCommand": "",
-    "frontendDist": "../../apps/web/dist-tauri"
+    "frontendDist": "../../web/dist-tauri"
   },
   "app": {
     "windows": [
@@ -45,7 +45,7 @@
       "icons/icon.icns",
       "icons/icon.svg"
     ],
-    "windows": { "nsis": { "perMachine": false } },
+    "windows": { "nsis": { "installMode": "currentUser" } },
     "linux": { "deb": { "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"] } },
     "macOS": { "minimumSystemVersion": "11.0" }
   },
