@@ -28,11 +28,11 @@ jobs:
       OPAQUE_SERVER_SETUP: vnw7VJ9kShFkk3YypBR6WlYTa-MneThBh-j-iq1GxXUK-T2NNBqIOvQ_wgD3z4aacphADs9lef7C6jdgP5AKD6EbBgziuSBWFxIlECJiJoimaRvMMlwEQZb2vhTGPFsMaLe8lkZpPhAo2wJQ7RCkR5OMQUo9_TR5d3cPng4xKyc
       SESSION_SECRET: ci-session-secret-at-least-32-characters-long
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
         with:
           version: 8.15.9
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: 22
           cache: pnpm
