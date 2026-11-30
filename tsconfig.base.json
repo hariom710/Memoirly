@@ -8,7 +8,12 @@
     "baseUrl": ".",
     "paths": {
       "@memoirly/shared": ["packages/shared/src/index.ts"],
-      "@memoirly/crypto": ["packages/crypto/src/index.ts"]
+      "@memoirly/crypto": ["packages/crypto/src/index.ts"],
+      "@memoirly/crypto/web-provider": ["apps/web/src/lib/crypto/web-provider.ts"],
+      "@memoirly/crypto/encoding": ["packages/crypto/src/encoding.ts"],
+      "@memoirly/crypto/fixtures": ["packages/crypto/src/fixtures.ts"],
+      "@memoirly/vault": ["packages/vault/src/index.ts"],
+      "@memoirly/vault/store": ["packages/vault/src/store.ts"]
     },
     "strict": true,
     "noUncheckedIndexedAccess": true,

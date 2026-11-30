@@ -5,42 +5,52 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+export default defineConfig(({ mode: viteMode }) => {
 const root = fileURLToPath(new URL('../..', import.meta.url));
+const local = viteMode === 'desktop';
 
-export default defineConfig({
+return {
+  define: { __MODE__: JSON.stringify(local ? 'local' : 'server') },
   plugins: [
     react(),
     tailwindcss(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
-      manifest: {
-        name: 'Memoirly',
-        short_name: 'Memoirly',
-        description: 'Your memories. Your privacy.',
-        theme_color: '#7A6BA8',
-        background_color: '#FBFAF7',
-        display: 'standalone',
-        start_url: '/',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
-      },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'] },
-    }),
+    // The service worker is server-mode only; local mode makes no network requests.
+    ...(local ? [] : [
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: ['icon.svg'],
+        manifest: {
+          name: 'Memoirly',
+          short_name: 'Memoirly',
+          description: 'Your memories. Your privacy.',
+          theme_color: '#7A6BA8',
+          background_color: '#FBFAF7',
+          display: 'standalone',
+          start_url: '/',
+          icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+        },
+        workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'] },
+      }),
+    ]),
   ],
   resolve: {
     alias: {
       '@memoirly/shared': path.resolve(root, 'packages/shared/src/index.ts'),
-      '@memoirly/crypto': path.resolve(root, 'packages/crypto/src/index.ts'),
       '@memoirly/crypto/encoding': path.resolve(root, 'packages/crypto/src/encoding.ts'),
+      '@memoirly/crypto/node-provider': path.resolve(root, 'packages/crypto/src/node-provider.ts'),
+      '@memoirly/crypto/web-provider': path.resolve(root, 'apps/web/src/lib/crypto/web-provider.ts'),
+      '@memoirly/crypto/fixtures': path.resolve(root, 'packages/crypto/src/fixtures.ts'),
+      '@memoirly/crypto': path.resolve(root, 'packages/crypto/src/index.ts'),
+      '@memoirly/vault/store': path.resolve(root, 'packages/vault/src/store.ts'),
+      '@memoirly/vault': path.resolve(root, 'packages/vault/src/index.ts'),
     },
   },
+  build: local
+    ? { outDir: 'dist-local', rollupOptions: { input: { local: 'index.local.html' } } }
+    : { outDir: 'dist' },
   server: {
     port: 5173,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-      },
-    },
+    proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: true } },
   },
+};
 });

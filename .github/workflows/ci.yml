@@ -41,5 +41,7 @@ jobs:
       - run: pnpm db:migrate
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm --filter @memoirly/web build:local
+      - run: pnpm --filter @memoirly/web check:bundles
       - run: pnpm audit --audit-level=high
       - run: docker build -t memoirly .

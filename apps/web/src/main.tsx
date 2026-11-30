@@ -6,7 +6,8 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.js';
 import './index.css';
 
-registerSW({ immediate: true });
+// The service worker is server-mode only; local mode has no build of this entry.
+if (__MODE__ === 'server') registerSW({ immediate: true });
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
