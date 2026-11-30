@@ -2,6 +2,8 @@ node_modules/
 dist/
 dist-local/
 src-tauri/target/
+src-tauri/gen/
+dist-tauri/
 build/
 coverage/
 .playwright/
