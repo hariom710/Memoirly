@@ -44,6 +44,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build and typecheck shared packages
         run: pnpm --filter @memoirly/shared --filter @memoirly/crypto --filter @memoirly/vault typecheck
+      - name: Check Tauri npm/Rust versions match
+        run: pnpm --filter @memoirly/desktop check:versions
       - run: pnpm --filter @memoirly/desktop exec tsc --noEmit -p tsconfig.json
       - run: pnpm --filter @memoirly/web build:tauri
       - run: pnpm --filter @memoirly/web check:bundles
