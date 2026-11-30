@@ -79,3 +79,9 @@ New `Desktop build` workflow: `workflow_dispatch` plus `v*` tag triggers; matrix
 After each Part A phase: run typecheck, lint, build (both modes once they exist), Vitest across packages, Jest, and Playwright (ports 3000/5173 checked and reported before E2E), then commit. Phase 4 runs the suites twice more for stability, pushes to main, and stops. Part B starts only after the owner replies with GitHub CI results.
 
 Verified-by-real-run, waiting-for-manual-check, and not-tested-anywhere are kept separate in every report. No deploy, no Docker locally, no paid services, no signing keys, no phone work, no deletion of files or code.
+
+## Status after Part A (Phases 0–4)
+
+Built and verified locally: `packages/vault` (19 tests), the dev/test local mode in `apps/web`, both bundle entries, the bundle-separation check, local-mode E2E, and all pre-existing server-mode suites. Measured: 3,650-record decrypt-all 316 ms; desktop-mode bundle 327 KB (98 KB gzip JS); Argon2id browser median ~526 ms.
+
+Still unverified or not built: real Tauri shell, Rust blob store, installers, real WebView2/WKWebView/WebKitGTK behaviour, macOS/Linux installers, GitHub desktop release workflow, phone app, real device diagnostics, production deployment. Part B starts only after the owner confirms CI results for the Phase 4 push.
