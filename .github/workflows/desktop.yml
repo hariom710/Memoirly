@@ -42,6 +42,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Build and typecheck shared packages
+        run: pnpm --filter @memoirly/shared --filter @memoirly/crypto --filter @memoirly/vault typecheck
       - run: pnpm --filter @memoirly/desktop exec tsc --noEmit -p tsconfig.json
       - run: pnpm --filter @memoirly/web build:tauri
       - run: pnpm --filter @memoirly/web check:bundles
