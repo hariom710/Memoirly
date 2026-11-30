@@ -1,5 +1,5 @@
 import { getCryptoProvider, type CryptoProvider } from '@memoirly/crypto';
-import { concatBytes, toBase64Url } from '@memoirly/crypto/encoding';
+import { concatBytes, fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_BACKUP_BYTES,
@@ -78,7 +78,11 @@ describe('vault', () => {
     await store.putRecord(other, bytes);
     await expect(vault.readEntry('2026-01-16')).rejects.toThrow();
     const h = (await store.getHeader())!;
-    const tampered = { ...h, wrappedDek: `${h.wrappedDek.slice(0, -1)}A` };
+    // Flip a decoded byte in the IV, not the final base64url character: the last
+    // character can change without changing the decoded bytes (unused bits).
+    const wrapped = fromBase64Url(h.wrappedDek);
+    wrapped[1] = wrapped[1]! ^ 1;
+    const tampered = { ...h, wrappedDek: toBase64Url(wrapped) };
     await store.putHeader(tampered);
     await expect(unlockWithPassword(store, password)).rejects.toThrow();
   });
@@ -132,7 +136,12 @@ describe('backup', () => {
     const text = await vault.exportBackup();
     const parsed = JSON.parse(text) as { records: Record<string, string>; formatVersion: number };
     const ids = Object.keys(parsed.records);
-    const tampered = { ...parsed, records: { ...parsed.records, [ids[0]!]: `${parsed.records[ids[0]!]!.slice(0, -1)}A` } };
+    const recordBytes = fromBase64Url(parsed.records[ids[0]!]!);
+    recordBytes[1] = recordBytes[1]! ^ 1;
+    const tampered = {
+      ...parsed,
+      records: { ...parsed.records, [ids[0]!]: toBase64Url(recordBytes) },
+    };
     const fresh = (await createVault(new MemoryVaultStore(), nextPassword)).vault;
     await expect(importBackup(parseBackup(JSON.stringify(tampered), MAX_BACKUP_BYTES), fresh, password)).rejects.toThrow();
     expect(() => parseBackup(text, MAX_BACKUP_BYTES + 1)).toThrow(/too large/);
