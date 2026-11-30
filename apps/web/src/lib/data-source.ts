@@ -9,6 +9,7 @@ import {
   unlockWithRecoveryKey,
   type BackupPreview,
   type Entry,
+  type NewEntryInput,
   type Vault,
 } from '@memoirly/vault';
 import { IndexedDbVaultStore } from './local-store.js';
@@ -17,6 +18,18 @@ import type { VaultStore } from '@memoirly/vault/store';
 /** A local store also supports wiping the whole vault. */
 export interface LocalStore extends VaultStore {
   wipe(): Promise<void>;
+}
+
+export interface RevisionInfo {
+  id: string;
+  savedAt: string;
+  entry: Entry;
+}
+
+export interface TrashInfo {
+  id: string;
+  deletedAt: string;
+  entry: Entry;
 }
 
 export interface DataSource {
@@ -37,6 +50,20 @@ export interface DataSource {
   importBackup(text: string, password: string): Promise<BackupPreview>;
   exportReadable(): Promise<Entry[]>;
   wipe(): Promise<void>;
+  /** Additive v2 journal capabilities. Legacy entries stay readable via the methods above. */
+  createEntry(date: string, input: NewEntryInput): Promise<Entry>;
+  listEntries(date?: string): Promise<Entry[]>;
+  searchEntries(query: string): Promise<Entry[]>;
+  updateEntry(id: string, patch: Partial<NewEntryInput>): Promise<Entry>;
+  saveDraft(date: string, input: NewEntryInput): Promise<Entry>;
+  listDrafts(date?: string): Promise<Entry[]>;
+  listRevisions(entryId: string): Promise<RevisionInfo[]>;
+  restoreRevision(entryId: string, revisionId: string): Promise<Entry>;
+  moveToTrash(id: string): Promise<string>;
+  listTrash(): Promise<TrashInfo[]>;
+  restoreFromTrash(trashId: string): Promise<Entry>;
+  permanentlyDeleteTrash(trashId: string): Promise<void>;
+  wordCount(entry: Entry): number;
 }
 
 /** Local-only data source. No network, no account, no OPAQUE, no sync. */
@@ -99,4 +126,18 @@ export class LocalDataSource implements DataSource {
 
   exportReadable(): Promise<Entry[]> { return vaultExportReadable(this.require()); }
   wipe(): Promise<void> { this.lock(); return this.store.wipe(); }
+
+  createEntry(date: string, input: NewEntryInput): Promise<Entry> { return this.require().createEntry(date, input); }
+  listEntries(date?: string): Promise<Entry[]> { return this.require().listEntries(date); }
+  searchEntries(query: string): Promise<Entry[]> { return this.require().searchEntries(query); }
+  updateEntry(id: string, patch: Partial<NewEntryInput>): Promise<Entry> { return this.require().updateEntry(id, patch); }
+  saveDraft(date: string, input: NewEntryInput): Promise<Entry> { return this.require().saveDraft(date, input); }
+  listDrafts(date?: string): Promise<Entry[]> { return this.require().listDrafts(date); }
+  listRevisions(entryId: string): Promise<RevisionInfo[]> { return this.require().listRevisions(entryId); }
+  restoreRevision(entryId: string, revisionId: string): Promise<Entry> { return this.require().restoreRevision(entryId, revisionId); }
+  moveToTrash(id: string): Promise<string> { return this.require().moveToTrash(id); }
+  listTrash(): Promise<TrashInfo[]> { return this.require().listTrash(); }
+  restoreFromTrash(trashId: string): Promise<Entry> { return this.require().restoreFromTrash(trashId); }
+  permanentlyDeleteTrash(trashId: string): Promise<void> { return this.require().permanentlyDeleteTrash(trashId); }
+  wordCount(entry: Entry): number { return this.require().wordCount(entry); }
 }
