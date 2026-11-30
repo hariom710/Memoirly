@@ -3,6 +3,7 @@ import {
   IV_BYTES,
   KDF_BOUNDS,
   RECORD_FORMAT_VERSION,
+  RECORD_FORMAT_VERSION_V2,
   SALT_BYTES,
   TAG_BYTES,
   VAULT_FORMAT_VERSION,
@@ -21,16 +22,43 @@ export function recordAad(vaultId: Uint8Array, recordId: Uint8Array): Uint8Array
   return concatBytes(new Uint8Array([RECORD_FORMAT_VERSION]), vaultId, recordId);
 }
 
+/** v2 AAD also binds the record kind so entry/revision/draft blobs cannot be swapped. */
+export function recordAadV2(vaultId: Uint8Array, recordId: Uint8Array, kind: string): Uint8Array {
+  return concatBytes(
+    new Uint8Array([RECORD_FORMAT_VERSION_V2]),
+    vaultId,
+    recordId,
+    new TextEncoder().encode(kind),
+  );
+}
+
 export function encodeRecord(iv: Uint8Array, ciphertext: Uint8Array): Uint8Array {
   if (iv.length !== IV_BYTES) throw new Error('Wrong IV length');
   if (ciphertext.length < TAG_BYTES) throw new Error('Ciphertext too short');
   return concatBytes(new Uint8Array([RECORD_FORMAT_VERSION]), iv, ciphertext);
 }
 
-export function decodeRecord(bytes: Uint8Array): { iv: Uint8Array; ciphertext: Uint8Array } {
-  if (bytes[0] !== RECORD_FORMAT_VERSION) throw new Error(`Unsupported record version: ${String(bytes[0])}`);
+export function encodeRecordV2(iv: Uint8Array, ciphertext: Uint8Array): Uint8Array {
+  if (iv.length !== IV_BYTES) throw new Error('Wrong IV length');
+  if (ciphertext.length < TAG_BYTES) throw new Error('Ciphertext too short');
+  return concatBytes(new Uint8Array([RECORD_FORMAT_VERSION_V2]), iv, ciphertext);
+}
+
+export function decodeRecord(bytes: Uint8Array): {
+  iv: Uint8Array;
+  ciphertext: Uint8Array;
+  version: number;
+} {
+  const version = bytes[0];
+  if (version !== RECORD_FORMAT_VERSION && version !== RECORD_FORMAT_VERSION_V2) {
+    throw new Error(`Unsupported record version: ${String(version)}`);
+  }
   if (bytes.length < 1 + IV_BYTES + TAG_BYTES) throw new Error('Truncated record');
-  return { iv: bytes.slice(1, 1 + IV_BYTES), ciphertext: bytes.slice(1 + IV_BYTES) };
+  return {
+    iv: bytes.slice(1, 1 + IV_BYTES),
+    ciphertext: bytes.slice(1 + IV_BYTES),
+    version,
+  };
 }
 
 export function decodeWrappedBlob(blob: string): { iv: Uint8Array; ciphertext: Uint8Array } {

@@ -187,3 +187,15 @@ Each phase: inspect → implement → tests → verify → docs → commit.
 - Voice recording needs platform permissions; expose only where supported.
 - AI depends on a runtime evaluation; do not promise model availability on low-memory systems.
 - PDF generation will use the browser/OS print pipeline or a small reviewed library; no large bundled renderer.
+
+## 15. Implementation log and status matrix
+
+Statuses: NOT STARTED / IN PROGRESS / IMPLEMENTED / AUTOMATED TESTS PASSED / MANUAL VERIFICATION PENDING / FULLY VERIFIED / BLOCKED.
+
+| Increment | Feature | Status | Evidence |
+|---|---|---|---|
+| `vault-v2-foundation` (this commit) | v2 record framing, opaque ids, multiple entries/day, titles/tags/category/mood/favourite/pinned, search, word count, drafts, revisions + restore, trash + restore + permanent delete, v1/v2 backup round trip, readable export v2 | **AUTOMATED TESTS PASSED** | `packages/vault/test/features.test.ts` (5 new tests); vault suite 24/24; full typecheck, lint, web/local/tauri builds and bundle separation PASS |
+| — | Rich text UI, templates, date/tag/mood filters, distraction-free/fullscreen editor | NOT STARTED | next increment |
+| — | Security/reliability, life modules, attachments/memories, dashboard, UI themes, import/export, AI | NOT STARTED | later phases |
+
+Notes: v1 records stay readable and deduplicated; locked vaults still reject reads; no plaintext v2 metadata in stored bytes. Backup v2 (streaming, larger limits, chunked attachments) remains a Phase 2 task; the current importer now accepts v1 and v2 records but keeps the existing 5 MB validation limit.

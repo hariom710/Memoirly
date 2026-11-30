@@ -2,6 +2,7 @@ import type { CryptoProvider } from '@memoirly/crypto';
 
 export const VAULT_FORMAT_VERSION = 1;
 export const RECORD_FORMAT_VERSION = 1;
+export const RECORD_FORMAT_VERSION_V2 = 2;
 export const BACKUP_FORMAT_VERSION = 1;
 export const HEADER_KEY = 'header';
 export const IV_BYTES = 12;
@@ -30,7 +31,36 @@ export interface Entry {
   content: string;
   food: string;
   updatedAt: string;
+  /** Stable opaque id for v2 records; absent on legacy one-per-day entries. */
+  id?: string;
+  title?: string;
+  tags?: string[];
+  category?: string;
+  mood?: string;
+  favourite?: boolean;
+  pinned?: boolean;
+  /** Record kind; absent means legacy `entry`. */
+  kind?: string;
 }
+
+export interface NewEntryInput {
+  title?: string;
+  content: string;
+  food?: string;
+  tags?: string[];
+  category?: string;
+  mood?: string;
+  favourite?: boolean;
+  pinned?: boolean;
+}
+
+export const ENTRY_KIND = 'entry';
+export const DRAFT_KIND = 'draft';
+export const REVISION_KIND = 'revision';
+export const TRASH_KIND = 'trash';
+/** All v2 record kinds the backup importer knows how to re-encrypt. */
+export const ALL_RECORD_KINDS = [ENTRY_KIND, DRAFT_KIND, REVISION_KIND, TRASH_KIND] as const;
+export const MAX_ENTRY_BODY_BYTES = 1_048_576;
 
 export interface UnlockedKeys {
   vaultId: Uint8Array;

@@ -9,9 +9,15 @@ import {
 import { concatBytes, fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
 import {
   KEY_BYTES,
+  MAX_ENTRY_BODY_BYTES,
   SALT_BYTES,
   VAULT_ID_BYTES,
+  DRAFT_KIND,
+  ENTRY_KIND,
+  REVISION_KIND,
+  TRASH_KIND,
   type Entry,
+  type NewEntryInput,
   type UnlockedKeys,
   type VaultHeader,
 } from './constants.js';
@@ -19,7 +25,9 @@ import {
   decodeRecord,
   decodeWrappedBlob,
   encodeRecord,
+  encodeRecordV2,
   recordAad,
+  recordAadV2,
   validateHeader,
 } from './format.js';
 import type { VaultStore } from './store.js';
@@ -138,17 +146,212 @@ export class Vault {
   }
 
   async listDates(): Promise<string[]> {
-    const ids = await this.store.listRecordIds();
+    this.unlocked();
     const dates: string[] = [];
-    for (const id of ids) {
-      const bytes = await this.store.getRecord(id);
-      if (!bytes) continue;
-      const keys = this.unlocked();
-      const { iv, ciphertext } = decodeRecord(bytes);
-      const plain = await this.provider.decrypt(keys.content, iv, ciphertext, recordAad(keys.vaultId, fromBase64Url(id)));
-      dates.push((JSON.parse(decoder.decode(plain)) as Entry).date);
+    for (const id of await this.store.listRecordIds()) {
+      try {
+        const read = await this.readAny<{ date?: string }>(id, [ENTRY_KIND]);
+        if (read.value.date) dates.push(read.value.date);
+      } catch { /* skip unrelated or unreadable records */ }
     }
-    return dates.sort();
+    return [...new Set(dates)].sort();
+  }
+
+  // ---- v2 record foundation: multiple entries/day, metadata, revisions, drafts, trash ----
+
+  private async v2Id(kind: string): Promise<string> {
+    const keys = this.unlocked();
+    const nonce = this.provider.randomBytes(16);
+    const raw = await this.provider.hkdfSha256(
+      keys.idSubkey,
+      keys.vaultId,
+      encoder.encode(`memoirly/v2/${kind}/${toBase64Url(nonce)}`),
+      KEY_BYTES,
+    );
+    return toBase64Url(raw);
+  }
+
+  private async putV2(id: string, kind: string, value: unknown): Promise<void> {
+    const keys = this.unlocked();
+    const iv = this.provider.randomBytes(12);
+    const plain = encoder.encode(JSON.stringify(value));
+    if (plain.length > MAX_ENTRY_BODY_BYTES) throw new Error('Record exceeds the size limit');
+    const ciphertext = await this.provider.encrypt(
+      keys.content,
+      iv,
+      plain,
+      recordAadV2(keys.vaultId, fromBase64Url(id), kind),
+    );
+    await this.store.putRecord(id, encodeRecordV2(iv, ciphertext));
+  }
+
+  private async readAny<T>(id: string, kinds: string[] = [ENTRY_KIND, DRAFT_KIND, REVISION_KIND, TRASH_KIND]) {
+    const bytes = await this.store.getRecord(id);
+    if (!bytes) throw new Error('Record not found');
+    const { iv, ciphertext, version } = decodeRecord(bytes);
+    const keys = this.unlocked();
+    const idBytes = fromBase64Url(id);
+    if (version === 1) {
+      try {
+        const plain = await this.provider.decrypt(keys.content, iv, ciphertext, recordAad(keys.vaultId, idBytes));
+        return { value: JSON.parse(decoder.decode(plain)) as T, kind: ENTRY_KIND, version };
+      } catch { /* try v2 AADs */ }
+    }
+    for (const kind of kinds) {
+      try {
+        const plain = await this.provider.decrypt(
+          keys.content,
+          iv,
+          ciphertext,
+          recordAadV2(keys.vaultId, idBytes, kind),
+        );
+        return { value: JSON.parse(decoder.decode(plain)) as T, kind, version };
+      } catch { /* try next kind */ }
+    }
+    throw new Error('Could not decrypt record');
+  }
+
+  private async allOfKind<T>(kind: string): Promise<Array<{ id: string; value: T }>> {
+    this.unlocked();
+    const out: Array<{ id: string; value: T }> = [];
+    for (const id of await this.store.listRecordIds()) {
+      try {
+        const read = await this.readAny<{ kind?: string }>(id, [kind]);
+        if ((read.value.kind ?? ENTRY_KIND) === kind) out.push({ id, value: read.value as T });
+      } catch { /* skip unrelated or unreadable records */ }
+    }
+    return out;
+  }
+
+  async createEntry(date: string, input: NewEntryInput, updatedAt = new Date().toISOString()): Promise<Entry> {
+    if (!isValidDate(date)) throw new Error('Invalid date');
+    const entry: Entry = {
+      id: await this.v2Id(ENTRY_KIND),
+      kind: ENTRY_KIND,
+      date,
+      title: input.title ?? '',
+      content: input.content,
+      food: input.food ?? '',
+      tags: input.tags ?? [],
+      category: input.category ?? '',
+      mood: input.mood ?? '',
+      favourite: input.favourite ?? false,
+      pinned: input.pinned ?? false,
+      updatedAt,
+    };
+    await this.putV2(entry.id!, ENTRY_KIND, entry);
+    return entry;
+  }
+
+  async updateEntry(id: string, patch: Partial<NewEntryInput>): Promise<Entry> {
+    const current = (await this.readAny<Entry>(id, [ENTRY_KIND])).value;
+    if (current.kind !== ENTRY_KIND) throw new Error('Not an entry');
+    const revisionId = await this.v2Id(REVISION_KIND);
+    await this.putV2(revisionId, REVISION_KIND, {
+      kind: REVISION_KIND,
+      entryId: id,
+      savedAt: new Date().toISOString(),
+      entry: current,
+    });
+    const next: Entry = {
+      ...current,
+      ...patch,
+      title: patch.title ?? current.title ?? '',
+      food: patch.food ?? current.food ?? '',
+      tags: patch.tags ?? current.tags ?? [],
+      updatedAt: new Date().toISOString(),
+    };
+    await this.putV2(id, ENTRY_KIND, next);
+    return next;
+  }
+
+  async listEntries(date?: string): Promise<Entry[]> {
+    // allOfKind already includes legacy v1 records (their kind defaults to 'entry').
+    const entries = (await this.allOfKind<Entry>(ENTRY_KIND)).map((item) => item.value);
+    return entries
+      .filter((entry) => !date || entry.date === date)
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+  }
+
+  async searchEntries(query: string): Promise<Entry[]> {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return [];
+    return (await this.listEntries()).filter((entry) =>
+      [entry.title, entry.content, entry.food, ...(entry.tags ?? [])]
+        .join(' ')
+        .toLowerCase()
+        .includes(needle),
+    );
+  }
+
+  wordCount(entry: Entry): number {
+    return (entry.content ?? '').trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  async saveDraft(date: string, input: NewEntryInput): Promise<Entry> {
+    if (!isValidDate(date)) throw new Error('Invalid date');
+    const draft: Entry = {
+      id: await this.v2Id(DRAFT_KIND),
+      kind: DRAFT_KIND,
+      date,
+      content: input.content,
+      title: input.title ?? '',
+      food: input.food ?? '',
+      updatedAt: new Date().toISOString(),
+    };
+    await this.putV2(draft.id!, DRAFT_KIND, draft);
+    return draft;
+  }
+
+  async listDrafts(date?: string): Promise<Entry[]> {
+    return (await this.allOfKind<Entry>(DRAFT_KIND))
+      .map((item) => item.value)
+      .filter((draft) => !date || draft.date === date);
+  }
+
+  async listRevisions(entryId: string): Promise<Array<{ id: string; savedAt: string; entry: Entry }>> {
+    const revisions = await this.allOfKind<{ entryId: string; savedAt: string; entry: Entry }>(REVISION_KIND);
+    return revisions
+      .filter((item) => item.value.entryId === entryId)
+      .map((item) => ({ id: item.id, savedAt: item.value.savedAt, entry: item.value.entry }));
+  }
+
+  async restoreRevision(entryId: string, revisionId: string): Promise<Entry> {
+    const revision = (await this.readAny<{ entry: Entry }>(revisionId, [REVISION_KIND])).value;
+    if (revision.entry?.id !== entryId) throw new Error('Revision does not belong to this entry');
+    const restored: Entry = { ...revision.entry, updatedAt: new Date().toISOString() };
+    await this.putV2(entryId, ENTRY_KIND, restored);
+    return restored;
+  }
+
+  async moveToTrash(id: string): Promise<string> {
+    const entry = (await this.readAny<Entry>(id, [ENTRY_KIND])).value;
+    const trashId = await this.v2Id(TRASH_KIND);
+    await this.putV2(trashId, TRASH_KIND, {
+      kind: TRASH_KIND,
+      entryId: id,
+      deletedAt: new Date().toISOString(),
+      entry,
+    });
+    await this.store.deleteRecord(id);
+    return trashId;
+  }
+
+  async listTrash(): Promise<Array<{ id: string; deletedAt: string; entry: Entry }>> {
+    const rows = await this.allOfKind<{ deletedAt: string; entry: Entry }>(TRASH_KIND);
+    return rows.map((row) => ({ id: row.id, deletedAt: row.value.deletedAt, entry: row.value.entry }));
+  }
+
+  async restoreFromTrash(trashId: string): Promise<Entry> {
+    const item = (await this.readAny<{ entry: Entry }>(trashId, [TRASH_KIND])).value;
+    const entry = { ...item.entry, updatedAt: new Date().toISOString() };
+    await this.putV2(entry.id!, ENTRY_KIND, entry);
+    await this.store.deleteRecord(trashId);
+    return entry;
+  }
+
+  async permanentlyDeleteTrash(trashId: string): Promise<void> {
+    await this.store.deleteRecord(trashId);
   }
 
   async changePassword(currentPassword: string, nextPassword: string): Promise<void> {
@@ -199,6 +402,25 @@ export class Vault {
     const plaintext = encoder.encode(JSON.stringify({ date, content, food, updatedAt } satisfies Entry));
     const ciphertext = await this.provider.encrypt(keys.content, iv, plaintext, recordAad(keys.vaultId, fromBase64Url(id)));
     return { id, bytes: encodeRecord(iv, ciphertext) };
+  }
+
+  /** Re-encrypt a v2 record under this vault, preserving its opaque id, version and kind. */
+  async encryptRecordForStore(
+    id: string,
+    kind: string,
+    value: unknown,
+  ): Promise<{ id: string; bytes: Uint8Array }> {
+    const keys = this.unlocked();
+    const iv = this.provider.randomBytes(12);
+    const plaintext = encoder.encode(JSON.stringify(value));
+    if (plaintext.length > MAX_ENTRY_BODY_BYTES) throw new Error('Record exceeds the size limit');
+    const ciphertext = await this.provider.encrypt(
+      keys.content,
+      iv,
+      plaintext,
+      recordAadV2(keys.vaultId, fromBase64Url(id), kind),
+    );
+    return { id, bytes: encodeRecordV2(iv, ciphertext) };
   }
 
   /** Manifest is sealed under the metadata key; AES-GCM authenticates the header. */

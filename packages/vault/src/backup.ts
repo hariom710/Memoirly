@@ -1,12 +1,14 @@
 import { getCryptoProvider, type CryptoProvider } from '@memoirly/crypto';
 import { concatBytes, fromBase64Url } from '@memoirly/crypto/encoding';
 import {
+  ALL_RECORD_KINDS,
   BACKUP_FORMAT_VERSION,
+  ENTRY_KIND,
   MAX_BACKUP_BYTES,
   type Entry,
   type VaultHeader,
 } from './constants.js';
-import { validateHeader } from './format.js';
+import { recordAadV2, validateHeader } from './format.js';
 import { openHeader, Vault } from './vault.js';
 
 export interface BackupFile {
@@ -51,12 +53,19 @@ export function parseBackup(text: string, sizeBytes: number): BackupFile {
   return { ...backup, header, records: backup.records, integrity: backup.integrity } as BackupFile;
 }
 
+interface SourceRecord {
+  id: string;
+  version: number;
+  kind: string;
+  value: Entry & { kind?: string };
+}
+
 async function sourceEntries(
   backup: BackupFile,
   secret: string,
   kind: 'password' | 'recovery',
   provider: CryptoProvider,
-): Promise<Map<string, Entry>> {
+): Promise<SourceRecord[]> {
   const { keys } = await openHeader(backup.header, secret, kind, provider);
   const integrity = fromBase64Url(backup.integrity);
   if (integrity[0] !== 1 || integrity.length < 29) throw new Error('Unsupported backup integrity');
@@ -71,19 +80,54 @@ async function sourceEntries(
   const ids = Object.keys(backup.records).sort();
   if (JSON.stringify(manifest.ids) !== JSON.stringify(ids)) throw new Error('Backup record list was changed');
 
-  const entries = new Map<string, Entry>();
+  const records: SourceRecord[] = [];
   for (const id of ids) {
     const bytes = fromBase64Url(backup.records[id]!);
-    if (bytes[0] !== 1 || bytes.length < 29) throw new Error('Invalid backup record bytes');
-    const plain = await provider.decrypt(
-      keys.content,
-      bytes.slice(1, 13),
-      bytes.slice(13),
-      concatBytes(new Uint8Array([1]), keys.vaultId, fromBase64Url(id)),
-    );
-    entries.set(id, JSON.parse(new TextDecoder().decode(plain)) as Entry);
+    if (bytes.length < 29) throw new Error('Invalid backup record bytes');
+    const version = bytes[0]!;
+    const iv = bytes.slice(1, 13);
+    const ciphertext = bytes.slice(13);
+    const idBytes = fromBase64Url(id);
+    if (version === 1) {
+      try {
+        const plain = await provider.decrypt(
+          keys.content,
+          iv,
+          ciphertext,
+          concatBytes(new Uint8Array([1]), keys.vaultId, idBytes),
+        );
+        records.push({ id, version, kind: ENTRY_KIND, value: JSON.parse(new TextDecoder().decode(plain)) as Entry });
+        continue;
+      } catch {
+        throw new Error('Invalid backup record');
+      }
+    }
+    if (version === 2) {
+      let found = false;
+      for (const recordKind of ALL_RECORD_KINDS) {
+        try {
+          const plain = await provider.decrypt(
+            keys.content,
+            iv,
+            ciphertext,
+            recordAadV2(keys.vaultId, idBytes, recordKind),
+          );
+          records.push({ id, version, kind: recordKind, value: JSON.parse(new TextDecoder().decode(plain)) as Entry });
+          found = true;
+          break;
+        } catch { /* try the next known kind */ }
+      }
+      if (!found) throw new Error('Invalid backup record');
+      continue;
+    }
+    throw new Error(`Unsupported backup record version: ${String(version)}`);
   }
-  return entries;
+  return records;
+}
+
+async function existingFor(target: Vault, record: SourceRecord): Promise<Entry | null> {
+  if (record.version === 1) return target.readEntry(record.value.date);
+  return (await target.listEntries(record.value.date)).find((entry) => entry.id === record.id) ?? null;
 }
 
 export async function previewBackup(
@@ -95,10 +139,11 @@ export async function previewBackup(
 ): Promise<BackupPreview> {
   const source = await sourceEntries(backup, secret, kind, provider);
   const result: BackupPreview = { added: 0, changed: 0, skippedNewer: 0 };
-  for (const entry of source.values()) {
-    const existing = await target.readEntry(entry.date);
+  for (const record of source) {
+    if (!record.value.date) continue;
+    const existing = await existingFor(target, record);
     if (!existing) result.added += 1;
-    else if (Date.parse(existing.updatedAt) > Date.parse(entry.updatedAt)) result.skippedNewer += 1;
+    else if (Date.parse(existing.updatedAt) > Date.parse(record.value.updatedAt)) result.skippedNewer += 1;
     else result.changed += 1;
   }
   return result;
@@ -114,27 +159,31 @@ export async function importBackup(
   const source = await sourceEntries(backup, secret, kind, provider);
   const result: BackupPreview = { added: 0, changed: 0, skippedNewer: 0 };
   const ops: Array<{ type: 'putRecord'; id: string; bytes: Uint8Array }> = [];
-  for (const entry of source.values()) {
-    const existing = await target.readEntry(entry.date);
-    if (existing && Date.parse(existing.updatedAt) > Date.parse(entry.updatedAt)) {
+  for (const record of source) {
+    const existing = await existingFor(target, record);
+    if (existing && Date.parse(existing.updatedAt) > Date.parse(record.value.updatedAt)) {
       result.skippedNewer += 1;
       continue;
     }
-    const encrypted = await target.encryptEntryForStore(entry.date, entry.content, entry.food, entry.updatedAt);
+    const encrypted =
+      record.version === 1
+        ? await target.encryptEntryForStore(
+            record.value.date,
+            record.value.content,
+            record.value.food,
+            record.value.updatedAt,
+          )
+        : await target.encryptRecordForStore(record.id, record.kind, record.value);
     ops.push({ type: 'putRecord', id: encrypted.id, bytes: encrypted.bytes });
-    if (existing) result.changed += 1;
-    else result.added += 1;
+    if (record.value.date) {
+      if (existing) result.changed += 1;
+      else result.added += 1;
+    }
   }
   await target.store.batch(ops);
   return result;
 }
 
 export async function exportReadable(vault: Vault): Promise<Entry[]> {
-  const dates = await vault.listDates();
-  const entries: Entry[] = [];
-  for (const date of dates) {
-    const entry = await vault.readEntry(date);
-    if (entry) entries.push(entry);
-  }
-  return entries;
+  return vault.listEntries();
 }
