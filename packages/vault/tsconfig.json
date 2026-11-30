@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "paths": {
+      "@memoirly/shared": ["packages/shared/src/index.ts"],
+      "@memoirly/crypto": ["packages/crypto/src/index.ts"],
+      "@memoirly/crypto/encoding": ["packages/crypto/src/encoding.ts"],
+      "@memoirly/crypto/node-provider": ["packages/crypto/src/node-provider.ts"],
+      "vitest": ["packages/crypto/node_modules/vitest/dist/index.d.ts"]
+    }
+  },
+  "include": ["src", "test", "scripts"]
+}

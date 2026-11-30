@@ -1,0 +1,23 @@
+{
+  "name": "@memoirly/vault",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./store": "./src/store.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@memoirly/crypto": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+    "test": "node ../crypto/node_modules/vitest/vitest.mjs run",
+    "bench": "node ../../node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.json scripts/benchmark.ts",
+    "vectors": "node ../../node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.json scripts/generate-vectors.ts"
+  }
+}
