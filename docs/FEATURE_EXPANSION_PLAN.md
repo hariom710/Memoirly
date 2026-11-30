@@ -1,0 +1,189 @@
+# Memoirly Feature Expansion — Master Implementation Plan
+
+Status: **plan approved by owner; implementation begins after this file is committed**. This document does not deploy, tag or publish anything. It supersedes the "parked" language in earlier docs: native mobile is permanently removed and must never be reintroduced.
+
+## 1. Objective and scope
+
+Transform Memoirly into a complete, premium, privacy-first journaling, memory and life-tracking application while preserving its identity: **a private diary that belongs entirely to the user**.
+
+Supported products: **Web**, **Windows**, **macOS (arm64 + x64)**, **Linux**. Responsive browser use on phones remains supported. No native mobile app, Expo, React Native or EAS.
+
+All features in sections 4–11 of the owner's brief are approved. They will be implemented in dependency-aware phases, each with its own tests, verification and commit. No single oversized commit.
+
+## 2. Baseline (audited at commit `6aa4cac`)
+
+- `apps/api`: Fastify + OPAQUE + PostgreSQL, ciphertext-only entries, CSRF, bearer/native sessions, strict headers and rate limiting.
+- `apps/web`: React with three build entries — server, local (browser dev/test), Tauri — and enforced bundle separation.
+- `apps/desktop`: Tauri 2 shell with opaque-byte blob commands and minimal capabilities.
+- `packages/crypto`: Argon2id, HKDF-SHA-256, AES-256-GCM with AAD, recovery keys, fixed vectors.
+- `packages/shared`: zod wire schemas.
+- `packages/vault`: framework-free local vault, v1 header/record/backup formats, three stores under one contract suite.
+- Tests: Vitest crypto 14, vault 19, API 51, web 20; Playwright server 16 + local 1; Rust 4.
+- Desktop installers built on CI: 2.2–4.23 MB, under the 30 MB gate.
+
+## 3. Feature inventory (audit result)
+
+Legend: **EXISTS** = already implemented; **PARTIAL** = foundation exists; **MISSING** = no implementation.
+
+| Area | Features | Status |
+|---|---|---|
+| Writing | Rich text, Markdown, titles, multiple entries/day, tags, favourites, pinned, search, word count, stats, distraction-free/fullscreen, templates, encrypted drafts/revisions | MISSING (baseline: plain textarea, one record/day, 0.8 s autosave) |
+| Filters | Date range | PARTIAL (only `from`/`to` and calendar) |
+| Security | Auto backups, retention, integrity audit, trash/restore, sleep/session lock, password strength, clipboard clear, multiple vaults, portable vault, biometrics, hardware keys | MISSING / PARTIAL (manual backup export, length hint, idle+hidden lock, recovery key, encrypted backup manifest) |
+| Life modules | Mood, habits, structured food, sleep, goals, gratitude, dreams, expenses, tasks, timeline, milestones | MISSING (food is one encrypted free-text field) |
+| Memories | Attachments (image/PDF/doc/audio), voice recording, galleries, On This Day, Time Capsule, collections, PDF Memory Book, Wrapped | MISSING |
+| Dashboard | All locally computed statistics | MISSING |
+| UI | Themes, fonts, layouts, shortcuts, fullscreen, collapsible/custom nav, reduced motion | MISSING / PARTIAL (responsive Tailwind layouts, ARIA labels) |
+| Import/export | Memoirly encrypted backup, JSON | EXISTS |
+| Import/export | Markdown, plain text, PDF, HTML, Day One, Obsidian, duplicate detection, HTML sanitization | MISSING |
+| AI | All listed optional local AI features | MISSING (no dependency, no route, disabled by default by design) |
+
+Do not duplicate the existing encrypted backup, JSON export, OPAQUE auth, autosave or conflict-resolution implementations.
+
+## 4. Architecture decisions
+
+### 4.1 One logical model, two data sources
+
+- Add a **v2 record envelope** in `packages/vault`: version, stable opaque record id (HKDF over kind + date + ordinal + random nonce), record kind, ciphertext, AAD binding (vault id, record id, kind, version), `createdAt`, `updatedAt`.
+- Extend the logical entry payload with additive fields: `title`, `body` (Markdown string), `food`, `tags`, `category`, `mood`, `favourite`, `pinned`, `templateId`.
+- Keep the v1 record readable forever. v1 maps to one `entry` record with implicit date and empty optional fields.
+- `DataSource` gains additive methods; server mode gets additive API routes/columns, local mode uses the vault. Server behavior for existing clients must remain unchanged.
+
+### 4.2 Storage layout
+
+- Vault header stays v1-compatible; add v2 capabilities in a new authenticated **capabilities record**, not by rewriting the header.
+- Record kinds: `entry`, `draft`, `revision`, `trash`, `attachment`, `attachment-chunk`, `mood`, `habit`, `habit-log`, `meal`, `sleep`, `goal`, `goal-update`, `gratitude`, `dream`, `expense`, `task`, `milestone`, `collection`, `timecapsule`, `settings`, `manifest`.
+- Attachments: encrypt before storage; chunk large blobs (≤1 MiB chunks) into separate records; encrypt filename, MIME type and thumbnail with the metadata subkey; no plaintext temp files.
+- Search: decrypted in memory on unlock; no plaintext index on disk unless it is separately encrypted.
+- Multiple vaults: vault id becomes the namespace; vault list is metadata-only (opaque ids + encrypted labels); active vault held in memory.
+
+### 4.3 Rich text without bloat
+
+- Store Markdown as the canonical body (portable, plain-text, diffable, no HTML in ciphertext).
+- Editor: lightweight textarea + toolbar + live preview rendered with a small maintained Markdown parser plus strict HTML sanitizer; evaluate size before adding. No CDN.
+- Undo/redo via a bounded in-memory history stack; no new state library.
+- Tables/checklists via Markdown syntax; renderer must handle them or degrade to code blocks honestly.
+- Never render remote images or scripts from entry content.
+
+### 4.4 Backup v2 and migration
+
+- Keep reading v1 backups (header + `records` map + sealed manifest).
+- Add v2: versioned manifest, record kinds, chunked attachments, authenticated tree of record IDs, and streaming-friendly framing. Validate every record and manifest before import.
+- Replace fixed 5 MB validation with a configurable, documented limit (initial default 512 MB total, per-attachment 25 MB) enforced in TS and Rust; never remove limits without replacement.
+- Migration is crash-safe: write new records first, update manifest last, keep v1 records until verification passes; interrupted migration is recoverable.
+- Document that manifests cannot prevent rollback to an older valid vault snapshot.
+
+### 4.5 Server API
+
+- Additive Drizzle migrations: new tables for module records, attachments metadata (ciphertext only), revisions, trash and vault capabilities. No destructive ALTERs.
+- Keep the existing `entries` unique `(user_id, entry_date)` for compatibility; multiple entries/day are represented in new `entry_v2` rows linked to the same date, with v1 entries readable by existing clients.
+- All new payload fields are ciphertext; server never decrypts. Existing 1 MB body limit stays for legacy routes; new chunked upload route has its own bounded limits.
+
+### 4.6 Security/privacy decisions
+
+- Biometrics/hardware keys are **additional unlock methods** only; password and recovery key remain mandatory fallbacks. Use platform-secured storage, never raw passwords or unwrapped keys in config files.
+- Where a platform capability is unavailable (Linux credential store, hardware keys, voice recording, macOS biometric), document the limitation; never simulate support.
+- Lock on sleep/session events where the OS exposes them; otherwise document the gap.
+- Clipboard clearing on lock where supported by the platform API.
+- All analytics computed after decryption in memory; no telemetry, no ads, no external services, no cloud AI by default.
+
+### 4.7 UI architecture
+
+- Desktop-first shell with collapsible sidebar, module registry and user-controlled hide/show.
+- All settings/theme data stored as encrypted vault records (or non-sensitive opaque preferences where strictly non-private).
+- CSS variables for themes (light/dark/system/sepia/AMOLED/accent), font settings, reduced motion, responsive layouts.
+- Dashboard/charts hand-drawn with SVG/CSS to avoid chart-library weight.
+
+### 4.8 AI subsystem (optional, last)
+
+- Separate module, disabled by default, no models in installers, no cloud without explicit consent.
+- Evaluate local runtimes before choosing; encrypt generated text/embeddings; clear AI state on lock; provide model/data deletion controls.
+- Web uses supported browser inference or an explicitly configured local endpoint — never silent cloud fallback.
+
+## 5. Feature dependencies
+
+```text
+Vault v2 schema + opaque IDs + manifest
+  ├── multiple entries/day + titles/tags/moods metadata
+  │     ├── search, filters, word count, stats, dashboard, Wrapped
+  │     ├── templates, favourites, pinned, On This Day
+  │     └── revisions + trash + restore
+  ├── attachments + chunks + encrypted metadata
+  │     ├── galleries, previews, Memory Book PDF, voice notes
+  │     └── larger streaming backup v2
+  ├── modules (mood/habit/food/sleep/goals/expenses/tasks/milestones)
+  │     └── dashboard analytics + custom filters
+  ├── multiple vaults + portable vault
+  └── AI (needs decrypted in-memory data + encrypted generated state)
+UI shell + themes + module registry depends on all above for navigation.
+Import/export formats depend on v2 model + sanitizer + conflict rules.
+```
+
+## 6. Database migrations (server, additive)
+
+1. `0005_feature_records`: `entry_v2`, `entry_revision`, `entry_trash`, `vault_capability`, `module_record` (kind, date, ciphertext, version), indexes on `(user_id, kind, date)`.
+2. `0006_attachments`: `attachment_meta`, `attachment_chunk` (ciphertext only, size bounds, owner record id).
+3. `0007_ai_state`: only if optional AI is enabled by owner later; encrypted generated records.
+No migration deletes existing columns/tables. Every migration has an up/down verification test against a legacy fixture.
+
+## 7. Vault format migrations
+
+- v1 → v2 in memory on unlock, persisted with an authenticated capabilities record; v1 records remain until the manifest confirms v2.
+- Record format v2 is additive; readers must skip unknown fields safely.
+- Fixed test vectors for both v1 and v2; migration tests with real v1 fixtures; interrupted-migration tests; downgrade refusal with clear message.
+
+## 8. Security and privacy implications
+
+- New metadata encrypted; visible disk metadata remains: record count, sizes, modification times, vault folder name.
+- Rich text sanitized on render; imported HTML sanitized and never executed.
+- Attachments encrypted before disk/network; filenames/MIME/thumbnails encrypted where feasible; no remote image loading without permission.
+- Search index memory-only by default; on-disk index must be encrypted.
+- Lock clears decrypted state, search index, AI state and clipboard where supported.
+- New dependencies reviewed for size and supply-chain risk; no ads/telemetry/cloud requirements.
+
+## 9. Testing requirements per phase
+
+Unit tests, vault contract tests, schema/migration tests, security regressions, server + local Playwright E2E, both web builds, bundle separation, Rust fmt/clippy/test, installer build, size checks, and explicit tests for: wrong password, recovery unlock, password change/regeneration, corrupted backup, interrupted migration/write, disk-full, malformed import, large attachment, concurrent editing, offline mode, conflicts, restore, lock during background work, upgrade compatibility, platform-unsupported fallbacks.
+
+Never mark an unexecuted test as passed. Installed-app testing stays pending until the owner pastes Diagnostics.
+
+## 10. Acceptance criteria and feature status matrix
+
+Statuses: **NOT STARTED / IN PROGRESS / IMPLEMENTED / AUTOMATED TESTS PASSED / MANUAL VERIFICATION PENDING / FULLY VERIFIED / BLOCKED**.
+
+Every phase updates this matrix in `docs/FEATURE_EXPANSION_PLAN.md` with the actual status and evidence. A feature is not "done" until automated tests pass; "fully verified" requires owner/tester confirmation where manual checks exist.
+
+## 11. Rollback strategies
+
+- Each phase is one or more small commits; revert a commit if regressions appear.
+- Vault v2 migration is forward-only for data safety, but v1 records are retained so a prior build can still read them.
+- Server migrations are additive; rollback = revert application code while leaving additive tables harmlessly unused.
+- Backup v2 importer always accepts v1; no format is removed.
+- No Git history rewriting.
+
+## 12. Platform compatibility notes
+
+- Windows/macOS/Linux binary features are gated behind capability detection with documented limitations.
+- 30 MB installer gate remains; AI models and large assets are never bundled.
+- Responsive web layouts preserved; phone-browser/PWA checks remain manual and separate from native apps.
+
+## 13. Implementation order
+
+0. This plan (current commit).
+1. **Phase 1:** vault v2 foundations + advanced journaling (multiple entries, titles, tags, search, templates, revisions/trash groundwork).
+2. **Phase 2:** security and reliability (auto backups, integrity, trash, lock events, password strength, clipboard, multiple vaults; platform unlock where supported; document gaps).
+3. **Phase 3:** life modules.
+4. **Phase 4:** attachments and memory features.
+5. **Phase 5:** dashboard/analytics.
+6. **Phase 6:** UI/customization.
+7. **Phase 7:** import/export formats.
+8. **Phase 8:** optional offline AI (only after explicit evaluation and owner confirmation of runtime).
+
+Each phase: inspect → implement → tests → verify → docs → commit.
+
+## 14. Blockers and safe alternatives (known now)
+
+- Hardware security keys, macOS biometric and Linux credential storage may be unsupported by available Tauri APIs; document blockers and provide password/recovery fallback rather than simulate.
+- Voice recording needs platform permissions; expose only where supported.
+- AI depends on a runtime evaluation; do not promise model availability on low-memory systems.
+- PDF generation will use the browser/OS print pipeline or a small reviewed library; no large bundled renderer.
