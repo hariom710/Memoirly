@@ -4,7 +4,7 @@
 
 > **A privacy-first diary: encrypted on your device, with a server-based web app and local-only desktop apps.**
 
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-104%2F104-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-17%2F17-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![Jest](https://img.shields.io/badge/Jest-13%2F13%20parked-C21325?logo=jest&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-104%2F104-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-17%2F17-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
 
 <p align="center">
   <a href="#introduction">Introduction</a> •
@@ -29,9 +29,9 @@
 - **Web:** React SPA + Fastify API, OPAQUE login, PostgreSQL, deployed later by the owner only.
 - **Desktop:** Windows, macOS and Linux installers built with Tauri 2. Local-only, password-only, no account, no sync.
 - **Shared:** `packages/crypto` (Argon2id, HKDF-SHA-256, AES-256-GCM, recovery keys) and `packages/vault` (framework-free local vault).
-- **Parked:** `apps/mobile` remains in the repository but is not part of the current objective. Its old CI check still runs on dormant code; no mobile app is built or submitted.
+- **Parked:** nothing. Mobile native apps have been permanently removed; only web and three desktop installers remain.
 
-**What it is not:** no cloud note editor, no AI, no sync to third parties, no phone app in the current plan, no app stores, no code signing. Web metadata (which dates have entries, sizes, timestamps) remains visible by design; local desktop disk metadata (record count, approximate sizes, file modification times) is likewise visible.
+**What it is not:** no cloud note editor, no AI, no sync to third parties, no native mobile app, no app stores, no code signing. Web metadata (which dates have entries, sizes, timestamps) remains visible by design; local desktop disk metadata (record count, approximate sizes, file modification times) is likewise visible.
 
 ---
 
@@ -65,7 +65,7 @@ Desktop builds are proven by GitHub Actions run #4 on commit `954984e` (all four
 
 ### Web (server mode)
 
-- OPAQUE login, recovery-key login, change password, bearer/native sessions (parked with mobile), HttpOnly cookies + CSRF.
+- OPAQUE login, recovery-key login, change password, native bearer API sessions (server feature), HttpOnly cookies + CSRF.
 - Calendar, diary + food autosave (0.8 s), lavender written-day marks.
 - Ciphertext-only IndexedDB outbox; reconnect flushes with `If-Match` conflicts. A conflict shows both versions with **Keep mine / Use server version / Keep both**; reconnect refetch never wipes a dirty draft.
 - Encrypted backup export/import with preview and newer-entry protection; readable export is an explicit warned option.
@@ -88,9 +88,9 @@ Desktop builds are proven by GitHub Actions run #4 on commit `954984e` (all four
 - No network requests in local mode; no service worker; no OPAQUE/API/sync code in the desktop bundle.
 - Tauri 2 shell: Rust stores opaque bytes only; commands for read/write/delete/list/batch/clear and backup save/open; atomic temp→fsync→rename writes; user-only permissions; single-instance plugin; minimal capability; updater disabled.
 
-### Mobile (`apps/mobile`, parked)
+### Native API clients (server feature, retained)
 
-Expo Router screens, native crypto provider, SecureStore, SQLite outbox, biometrics and Maestro flow remain in the repo but are untouched. Jest 13/13 still runs on this dormant code; nothing is built or submitted.
+The API still supports `clientType: "native"` bearer sessions, refresh rotation and revocation for non-browser clients. This is server functionality, kept intact; no native mobile client ships from this repository.
 
 ---
 
@@ -99,7 +99,6 @@ Expo Router screens, native crypto provider, SecureStore, SQLite outbox, biometr
 ```text
 apps/web      React SPA: server entry (OPAQUE + API) | desktop entry (local vault)
 apps/api      Fastify API, OPAQUE server, Postgres state store, migrations
-apps/mobile   Parked Expo app
 apps/desktop  Tauri 2 shell, Rust blob store, capabilities, placeholder icons
 packages/crypto  CryptoProvider: Argon2id, HKDF, AES-GCM, recovery keys
 packages/shared  Shared zod schemas
@@ -170,7 +169,6 @@ Latest local runs (Windows x64) plus user-confirmed CI:
 | Check | Result | Count / note |
 |---|---|---|
 | Vitest crypto / API / web / vault | PASS | 14 / 51 / 20 / 19 (**104 total**) |
-| Jest mobile (parked) | PASS | 13/13, 7 suites |
 | Playwright server E2E | PASS | 16/16 |
 | Playwright local E2E | PASS | 1/1 |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | PASS | all packages |
@@ -178,7 +176,7 @@ Latest local runs (Windows x64) plus user-confirmed CI:
 | Backup/restore drill (local) | PASS | RESTORED_LOGIN=PASS DECRYPT=PASS |
 | Local Windows NSIS bundle | PASS | 2,325,003 bytes (2.22 MiB) |
 | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` | PASS | 4 Rust tests |
-| CI / check, Mobile / check, Docker smoke | PASS (user-confirmed) | on commit `954984e` |
+| CI / check and Docker smoke | PASS (user-confirmed) | on commit `954984e` |
 | Desktop build #4 | PASS (user-confirmed) | four artifacts, sizes in table above |
 
 Run locally:
@@ -197,7 +195,7 @@ Verification status is always separated in `docs/READY_GATE.md`: verified by rea
 ## Limitations and known issues
 
 1. **Installed desktop apps are untested** — CI built four installers; no Diagnostics output from a real Windows/macOS/Linux install has been pasted.
-2. **Mobile is parked** — no phone verification, EAS build, Maestro run or store submission is part of this objective. Its CI check still runs on dormant code.
+2. **Mobile is gone** — no native client, EAS build or store submission remains in the repository or CI.
 3. **No deployment** — the web app and Neon/Railway are not deployed by this repository.
 4. **Docker not built locally** — Docker is absent on this laptop; the Dockerfile/compose remain for CI smoke tests only.
 5. **Redis state store exists but was not exercised locally** (no Redis server); Postgres is the production default.
@@ -214,7 +212,7 @@ Verification status is always separated in `docs/READY_GATE.md`: verified by rea
 - [ ] macOS arm64/x64 and Linux testers report real behavior.
 - [ ] Push `v1.0.0` tag, verify the draft release has exactly five assets and sizes, publish manually.
 - [ ] Later, if requested: deploy the web app to Neon + a container host with `STATE_STORE=postgres`.
-- [ ] Mobile remains held/parked; no store submissions.
+- [ ] Mobile remains permanently removed; no store submissions.
 
 ---
 
@@ -236,7 +234,6 @@ Verification status is always separated in `docs/READY_GATE.md`: verified by rea
 | [.env.example](.env.example) | Required environment variables and stability warnings |
 | [apps/api/drizzle](apps/api/drizzle) | Generated SQL migrations |
 | [apps/desktop/src-tauri](apps/desktop/src-tauri) | Tauri config, capabilities, Rust blob store |
-| [apps/mobile](apps/mobile) | Parked Expo app — not part of current objective |
 
 ---
 
@@ -248,4 +245,4 @@ No license file has been published yet — rights are reserved by the author. Op
 
 ## Acknowledgments
 
-Built on the work of many open-source projects — no affiliation or endorsement is implied: OPAQUE, hash-wasm, Web Crypto, Fastify, Drizzle, PostgreSQL, React, Vite, TanStack, Zustand, Tailwind, Tauri, Expo (parked), Vitest, Playwright and Jest.
+Built on the work of many open-source projects — no affiliation or endorsement is implied: OPAQUE, hash-wasm, Web Crypto, Fastify, Drizzle, PostgreSQL, React, Vite, TanStack, Zustand, Tailwind, Tauri, Vitest and Playwright.

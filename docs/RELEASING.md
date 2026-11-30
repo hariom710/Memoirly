@@ -3,7 +3,7 @@
 Nothing here is done automatically. The `Desktop build` workflow only creates a **draft** release.
 
 1. Bump `version` in `apps/desktop/src-tauri/tauri.conf.json` and `apps/desktop/package.json` to the release version, and update the expected asset names in `.github/workflows/desktop.yml` and `docs/RELEASE_NOTES_TEMPLATE.md` if the version changed. Commit and push to `main`.
-2. Confirm CI, Mobile and Docker smoke are green on that push.
+2. Confirm **CI / check** and **Docker smoke** are green on that push. There is no Mobile workflow.
 3. Run the desktop workflow manually: https://github.com/hariom710/Memoirly/actions/workflows/desktop.yml → **Run workflow** → branch `main`.
 4. Wait for all four jobs (Windows, Linux, macOS arm64, macOS x64). Each log prints the real installer size; the job fails above 30 MB.
 5. Tag the tested commit: `git tag v<version> && git push origin v<version>`. This triggers the workflow again and creates a **draft pre-release**.

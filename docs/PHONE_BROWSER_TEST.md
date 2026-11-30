@@ -36,7 +36,7 @@ Repeat at **http://localhost:3000** for the production-style single origin (star
    ```powershell
    Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -like '192.168.*' -or $_.IPAddress -like '10.*' } | Select-Object -ExpandProperty IPAddress
    ```
-2. Start Vite with `--host 0.0.0.0` (already default in `apps/mobile` / `apps/web` scripts), allow TCP 5173 in Windows Firewall **for Private networks only** (same rule pattern as for 3000 in [LOCAL_VERIFICATION.md](../apps/mobile/LOCAL_VERIFICATION.md)).
+2. Start Vite with `--host 0.0.0.0` (already default in the `apps/web` script), allow TCP 5173 in Windows Firewall **for Private networks only**. This tests the responsive **web app in a phone browser** — there is no native mobile app and no `apps/mobile` directory.
 3. Open `http://<PC-IP>:5173` on the phone. Expect layout/navigation to load but **crypto to fail**. This proves only reachability, not correctness.
 
 ## What to report back

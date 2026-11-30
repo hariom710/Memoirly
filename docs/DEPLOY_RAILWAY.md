@@ -54,16 +54,9 @@ railway run -- pnpm db:migrate
 railway up --ci
 ```
 
-## 5. Point the mobile app at it
+## 5. Native mobile app — permanently removed
 
-Edit `apps/mobile/eas.json`, replacing the blocking sentinel `SET_EXPO_PUBLIC_API_URL_BEFORE_BUILD` in `preview` and `production` with your Railway HTTPS domain. The sentinel is deliberate: a release build against it points at an invalid URL and cannot ship by accident. `eas.json` has no comment field in the EAS config schema, so this explanation lives here rather than in that file. Then:
-
-```powershell
-cd apps/mobile
-eas build --profile production --platform android
-```
-
-The mobile app throws at startup if `EXPO_PUBLIC_ENV` is not `development` and the URL is not HTTPS, so a cleartext production build cannot ship.
+There is no native mobile client. Web deployment needs no `EXPO_*` variables and no EAS profile. The API's native bearer session feature remains for non-browser clients, but no mobile app ships from this repository.
 
 ## 5b. Proxy trust and the OPAQUE setup
 

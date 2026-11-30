@@ -8,7 +8,7 @@ Evidence for each item is the automated test named below; run `pnpm test` in `ap
 | Rate limits + lockout in production; DISABLE_RATE_LIMIT refused in production | PASS | `production configuration guards` (`refuses DISABLE_RATE_LIMIT in production…`) | Confirm the deployed service has no `DISABLE_RATE_LIMIT=1` |
 | Account + client throttling (1 s → 15 min per username/IP), per-account delay only, generic 429 + Retry-After | PASS | `account + client throttling` (3 tests), `StateStore interface` (backoff caps) | Verify a real 429 from two IPs on staging |
 | Atomic Postgres rate limiter; 50 concurrent requests cannot exceed 10 | PASS | `StateStore interface` (`caps 50 concurrent Postgres requests at 10…`) | None |
-| CSRF on cookie sessions; bearer/native skip only without a cookie | PASS | `web security on the real API` (2 CSRF tests) | None |
+| CSRF on cookie sessions; bearer clients (API feature, no mobile app) skip only without a cookie | PASS | `web security on the real API` (2 CSRF tests) | None |
 | Logs contain no request bodies, tokens, passwords, wrapped keys or ciphertext | PASS | full-run log scan + real-logger fingerprint test (both use isolated log files) | Spot-check your production log destination |
 | Security headers on all responses incl. errors, static files and E2E mode | PASS | `security headers everywhere` (5 tests) | Check `/health` and a 404 in the deployed origin |
 | Error responses never leak stack traces or SQL | PASS | `never leaks stack traces or SQL in error responses` | None |

@@ -22,13 +22,12 @@ GitHub shows a SHA-256 digest per asset and adds source archives automatically; 
 ```
 apps/api        Fastify API, OPAQUE server, Postgres state/rate store — web only, unchanged
 apps/web        React UI with two build modes (server default, local for desktop)
-apps/mobile     PARKED. Untouched by this plan.
 packages/crypto EXISTING primitives: Argon2id, HKDF-SHA-256, AES-256-GCM, wrap/unwrap, recovery key
 packages/shared EXISTING zod schemas and wire types — web only
 packages/vault  NEW (Part A Phase 1): framework-free local vault, stores, backup format, contract tests
 apps/desktop    NEW (Part B, CI-built only): Tauri 2 shell, Rust blob store, capabilities
 docs/           existing docs stay intact; new desktop/threat/release docs added in Part A/B
-.github/workflows/ ci.yml, mobile.yml, docker-smoke.yml, eas-build.yml stay green; desktop workflow added in Part B
+.github/workflows/ ci.yml, docker-smoke.yml, desktop.yml; mobile/EAS workflows permanently removed
 ```
 
 Reuse: all cryptography comes from `packages/crypto` through its `CryptoProvider` interface (`argon2id`, `hkdfSha256`, `encrypt`/`decrypt` with AAD, `importAesGcmKey`), plus `generateRecoveryKey`/`encodeRecoveryKey`/`decodeRecoveryKey`. No new primitive is invented. `CryptoProvider` has no standalone HMAC method; the date-to-record-id mapping will use **HKDF-SHA-256 with the date as `info` under a dedicated id subkey** — HKDF is HMAC-based, so this is a keyed pseudorandom derivation using an existing primitive, not a new one. This choice is recorded here and must be applied consistently.
@@ -72,19 +71,19 @@ Storage choice between SQLite and plain files with atomic write (temp → fsync 
 
 ## 6. Release workflow and gates (Part B)
 
-New `Desktop build` workflow: `workflow_dispatch` plus `v*` tag triggers; matrix Windows x64, Ubuntu amd64, macOS arm64 and x64 (runner/target approach and minute cost to be verified live). Steps: frozen-lockfile install, local-mode build, bundle-separation check, `cargo fmt/clippy/test`, installer build, rename to exactly the five names, print sizes, fail above 30 MB, fail if any unexpected file type would be uploaded. On a tag: create a **draft, Pre-release** only, with notes stating Windows tested by author, macOS/Linux not tested, which Mac file to pick, and unsigned-app warnings. Final step asserts exactly five assets. Existing CI/Mobile/Docker workflows stay green.
+New `Desktop build` workflow: `workflow_dispatch` plus `v*` tag triggers; matrix Windows x64, Ubuntu amd64, macOS arm64 and x64 (runner/target approach and minute cost to be verified live). Steps: frozen-lockfile install, local-mode build, bundle-separation check, `cargo fmt/clippy/test`, installer build, rename to exactly the five names, print sizes, fail above 30 MB, fail if any unexpected file type would be uploaded. On a tag: create a **draft, Pre-release** only, with notes stating Windows tested by author, macOS/Linux not tested, which Mac file to pick, and unsigned-app warnings. Final step asserts exactly five assets. Existing CI and Docker smoke workflows stay green; the mobile workflow was permanently removed.
 
 ## 7. Verification and checkpoints
 
-After each Part A phase: run typecheck, lint, build (both modes once they exist), Vitest across packages, Jest, and Playwright (ports 3000/5173 checked and reported before E2E), then commit. Phase 4 runs the suites twice more for stability, pushes to main, and stops. Part B starts only after the owner replies with GitHub CI results.
+After each Part A phase: run typecheck, lint, build (both modes once they exist), Vitest across packages, and Playwright (ports 3000/5173 checked and reported before E2E), then commit. Phase 4 runs the suites twice more for stability, pushes to main, and stops. Part B starts only after the owner replies with GitHub CI results.
 
-Verified-by-real-run, waiting-for-manual-check, and not-tested-anywhere are kept separate in every report. No deploy, no Docker locally, no paid services, no signing keys, no phone work, no deletion of files or code.
+Verified-by-real-run, waiting-for-manual-check, and not-tested-anywhere are kept separate in every report. No deploy, no Docker locally, no paid services, no signing keys, no phone work. Mobile-exclusive code was permanently removed only after the owner explicitly overrode the earlier no-deletion rule.
 
 ## Status after Part A (Phases 0–4)
 
 Built and verified locally: `packages/vault` (19 tests), the dev/test local mode in `apps/web`, both bundle entries, the bundle-separation check, local-mode E2E, and all pre-existing server-mode suites. Measured: 3,650-record decrypt-all 316 ms; desktop-mode bundle 327 KB (98 KB gzip JS); Argon2id browser median ~526 ms.
 
-Still unverified or not built: real Tauri shell, Rust blob store, installers, real WebView2/WKWebView/WebKitGTK behaviour, macOS/Linux installers, GitHub desktop release workflow, phone app, real device diagnostics, production deployment. Part B starts only after the owner confirms CI results for the Phase 4 push.
+Still unverified or not built: installed-app behavior on WebView2/WKWebView/WebKitGTK, macOS/Linux installers, release publication, production deployment. The native mobile app no longer exists.
 
 ## Status after Part B implementation (CI builds not yet confirmed)
 
