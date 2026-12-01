@@ -3,6 +3,7 @@ import type { NewEntryInput } from '@memoirly/vault';
 import type { JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
 import { CONTENT_FORMAT } from '../lib/markdown.js';
+import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
 import { Button, Card, Input, Label } from './ui.js';
 import { RichTextEditor } from './RichTextEditor.js';
 
@@ -27,12 +28,21 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [revisions, setRevisions] = useState<JournalRevision[]>([]);
   const [trash, setTrash] = useState<JournalRecord[]>([]);
+  const [templates, setTemplates] = useState<JournalTemplate[]>([]);
+  const [templateEditor, setTemplateEditor] = useState<{ id?: string; name: string; body: string; updatedAt?: string } | null>(null);
+  const [previewTemplate, setPreviewTemplate] = useState<string | null>(null);
 
   const refresh = () => {
     source.listEntries().then(setJournal).catch((error) => setMessage(String(error)));
   };
 
-  useEffect(() => { refresh(); }, [source]);
+  const refreshTemplates = () => {
+    source.templates.list()
+      .then((custom) => setTemplates([...BUILT_IN_TEMPLATES, ...custom]))
+      .catch((error) => setMessage(String(error)));
+  };
+
+  useEffect(() => { refresh(); refreshTemplates(); }, [source]);
 
   const startNew = () => setEditor({
     title: '', content: '', food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false,
@@ -77,6 +87,26 @@ export function JournalScreen({ source }: { source: JournalSource }) {
     source.searchEntries(search).then(setJournal).catch((error) => setMessage(String(error)));
   };
 
+  const useTemplate = (template: JournalTemplate) => {
+    setEditor({
+      title: template.name,
+      content: template.body,
+      food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false,
+    });
+    setPreviewTemplate(null);
+    setMessage(`Template “${template.name}” loaded. Edit it before saving.`);
+  };
+
+  const saveTemplate = async () => {
+    if (!templateEditor) return;
+    try {
+      await source.templates.save(templateEditor);
+      setTemplateEditor(null);
+      setMessage('Template saved encrypted.');
+      refreshTemplates();
+    } catch (error) { setMessage(String(error)); }
+  };
+
   return (
     <div className="space-y-6">
       {message && <p role="status" className="rounded-xl bg-lavender p-3 text-sm">{message}</p>}
@@ -90,6 +120,42 @@ export function JournalScreen({ source }: { source: JournalSource }) {
           <Input aria-label="Search entries" placeholder="Search decrypted entries…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <Button onClick={runSearch}>Search</Button>
         </div>
+      </Card>
+
+      <Card>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold">Templates</h2>
+          <Button onClick={() => setTemplateEditor({ name: '', body: '' })}>New template</Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {templates.map((template) => (
+            <div key={template.id} className="flex flex-wrap items-center gap-2 rounded-xl border p-2 text-sm">
+              <span className="font-medium">{template.name}</span>
+              <Button className="px-2 py-1 text-xs" onClick={() => setPreviewTemplate(previewTemplate === template.id ? null : template.id)}>Preview template</Button>
+              <Button className="px-2 py-1 text-xs" onClick={() => useTemplate(template)}>Use template</Button>
+              {!template.builtIn && (
+                <>
+                  <Button className="px-2 py-1 text-xs" onClick={() => setTemplateEditor({ id: template.id, name: template.name, body: template.body, updatedAt: template.updatedAt })}>Edit template</Button>
+                  <Button className="px-2 py-1 text-xs" onClick={() => setTemplateEditor({ name: `${template.name} copy`, body: template.body })}>Duplicate</Button>
+                  <Button className="px-2 py-1 text-xs bg-lavender text-ink" onClick={() => { void source.templates.remove(template.id).then(() => { setMessage('Template deleted.'); refreshTemplates(); }).catch((e) => setMessage(String(e))); }}>Delete template</Button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+        {previewTemplate && (
+          <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-lavender p-3 text-xs">{templates.find((t) => t.id === previewTemplate)?.body}</pre>
+        )}
+        {templateEditor && (
+          <div className="mt-3 space-y-3 rounded-xl border p-3">
+            <div><Label htmlFor="template-name">Template name</Label><Input id="template-name" value={templateEditor.name} onChange={(e) => setTemplateEditor({ ...templateEditor, name: e.target.value })} /></div>
+            <div><Label htmlFor="template-body">Template body</Label><textarea id="template-body" className="h-32 w-full rounded-xl border p-3 font-mono text-xs" value={templateEditor.body} onChange={(e) => setTemplateEditor({ ...templateEditor, body: e.target.value })} /></div>
+            <div className="flex gap-2">
+              <Button onClick={() => void saveTemplate()}>Save template</Button>
+              <Button className="bg-lavender text-ink" onClick={() => setTemplateEditor(null)}>Cancel</Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       {editor && (

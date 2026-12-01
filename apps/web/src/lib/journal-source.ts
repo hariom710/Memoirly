@@ -1,5 +1,6 @@
 import type { Entry, NewEntryInput } from '@memoirly/vault';
 import type { LocalDataSource } from './data-source.js';
+import type { JournalTemplate } from './templates.js';
 
 /** One logical entry, regardless of whether it lives in the local vault or the server API. */
 export interface JournalRecord extends Entry {
@@ -15,7 +16,14 @@ export interface JournalRevision {
   entry: JournalRecord;
 }
 
+export interface TemplateSource {
+  list(): Promise<JournalTemplate[]>;
+  save(template: { id?: string; name: string; body: string; updatedAt?: string }): Promise<JournalTemplate>;
+  remove(id: string): Promise<void>;
+}
+
 export interface JournalSource {
+  templates: TemplateSource;
   listEntries(date?: string): Promise<JournalRecord[]>;
   listDrafts(date?: string): Promise<JournalRecord[]>;
   listTrash(): Promise<JournalRecord[]>;
@@ -39,6 +47,11 @@ function asRecord(entry: Entry, fallbackId?: string): JournalRecord {
 
 export function localJournalSource(ds: LocalDataSource): JournalSource {
   return {
+    templates: {
+      list: async () => (await ds.listTemplates()).map((template) => ({ ...template, builtIn: false })),
+      save: async (template) => ({ ...(await ds.saveTemplate(template)), builtIn: false }),
+      remove: (id) => ds.deleteTemplate(id),
+    },
     listEntries: async (date) => (await ds.listEntries(date)).filter((entry) => entry.id).map((entry) => asRecord(entry)),
     listDrafts: async (date) => (await ds.listDrafts(date)).map((entry) => asRecord(entry)),
     listTrash: async () => (await ds.listTrash()).map((item) => asRecord(item.entry, item.id)),

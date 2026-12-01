@@ -91,6 +91,24 @@ describe('v2 journal records', () => {
     ]);
   });
 
+  it('stores custom templates encrypted and round-trips them through backup', async () => {
+    const { store, vault } = await seeded();
+    const saved = await vault.saveTemplate({ name: 'Private template', body: 'a personal prompt' });
+    expect(saved.id).toBeTruthy();
+    expect((await vault.listTemplates())[0]).toMatchObject({ name: 'Private template', body: 'a personal prompt' });
+    const raw = store.rawSnapshot();
+    const dump = [...raw.records.values()].map((bytes) => new TextDecoder().decode(bytes)).join('');
+    expect(dump).not.toContain('Private template');
+    expect(dump).not.toContain('a personal prompt');
+
+    const backup = parseBackup(await vault.exportBackup(), MAX_BACKUP_BYTES);
+    const fresh = await createVault(new MemoryVaultStore(), 'another-strong-password-456');
+    await importBackup(backup, fresh.vault, password);
+    expect((await fresh.vault.listTemplates())[0]).toMatchObject({ name: 'Private template' });
+    await vault.deleteTemplate(saved.id);
+    expect(await vault.listTemplates()).toHaveLength(0);
+  });
+
   it('stores no plaintext metadata in v2 record bytes', async () => {
     const { store, vault } = await seeded();
     await vault.createEntry(date, { title: 'Hidden title', content: 'Hidden body', tags: ['secret-tag'] });

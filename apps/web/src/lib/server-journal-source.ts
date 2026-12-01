@@ -3,6 +3,7 @@ import type { NewEntryInput } from '@memoirly/vault';
 import { api, put } from './api.js';
 import { decryptString, encryptString } from './crypto-client.js';
 import type { JournalRecord, JournalRevision, JournalSource } from './journal-source.js';
+import type { JournalTemplate } from './templates.js';
 import { CONTENT_FORMAT } from './markdown.js';
 
 interface WireEntry {
@@ -22,6 +23,15 @@ interface WireRevision {
   recordCt: string;
   formatVersion: number;
   savedAt: string;
+}
+
+interface WireTemplate {
+  id: string;
+  nameCt: string;
+  bodyCt: string;
+  formatVersion: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 const FORMAT_VERSION = 2;
@@ -85,7 +95,46 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
     return remember(await decrypt(saved.data.recordCt), saved.data.version);
   };
 
+  const decryptTemplate = async (row: WireTemplate): Promise<JournalTemplate> => ({
+    id: row.id,
+    name: await decryptString(keys.content, row.nameCt),
+    body: await decryptString(keys.content, row.bodyCt),
+    builtIn: false,
+    updatedAt: row.updatedAt,
+  });
+
   return {
+    templates: {
+      list: async () => {
+        const { templates } = await api<{ templates: WireTemplate[] }>('/journal/templates');
+        const result: JournalTemplate[] = [];
+        for (const row of templates) result.push(await decryptTemplate(row));
+        return result;
+      },
+      save: async (template) => {
+        const payload = {
+          id: template.id ?? crypto.randomUUID(),
+          nameCt: await encryptString(keys.content, template.name),
+          bodyCt: await encryptString(keys.content, template.body),
+          formatVersion: FORMAT_VERSION,
+        };
+        if (template.updatedAt) {
+          const row = await api<WireTemplate>(`/journal/templates/${template.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'If-Match': template.updatedAt },
+            body: JSON.stringify(payload),
+          });
+          return decryptTemplate(row);
+        }
+        const row = await api<WireTemplate>('/journal/templates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        return decryptTemplate(row);
+      },
+      remove: async (id) => { await api(`/journal/templates/${id}`, { method: 'DELETE' }); },
+    },
     listEntries: (date) => list(date ? `?from=${date}&to=${date}` : ''),
     listDrafts: async (date) =>
       (await list(`${date ? `?from=${date}&to=${date}&` : '?'}includeDrafts=true`)).filter((record) => record.kind === 'draft'),

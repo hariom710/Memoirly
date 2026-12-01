@@ -12,12 +12,15 @@ import {
   journalRevisionListSchema,
   journalRevisionSchema,
   journalRevisionUpsertSchema,
+  journalTemplateListSchema,
+  journalTemplateSchema,
+  journalTemplateUpsertSchema,
   okSchema,
 } from '@memoirly/shared';
 import { fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
 import { z } from 'zod/v4';
 import { db } from '../db/index.js';
-import { journalEntries, journalRevisions } from '../db/schema.js';
+import { journalEntries, journalRevisions, journalTemplates } from '../db/schema.js';
 import { HttpError, notFound } from '../errors.js';
 import { requireUser } from '../plugins/require-user.js';
 import { csrfUnlessBearer } from '../plugins/csrf.js';
@@ -315,6 +318,117 @@ export async function journalRoutes(app: FastifyInstance): Promise<void> {
         .returning();
       if (!saved) throw new HttpError(409, 'A revision with this id already exists');
       return toRevisionWire(saved);
+    },
+  );
+
+  const toTemplateWire = (row: typeof journalTemplates.$inferSelect) => ({
+    id: row.id,
+    nameCt: toBase64Url(row.nameCt),
+    bodyCt: toBase64Url(row.bodyCt),
+    formatVersion: row.formatVersion,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  });
+
+  r.get(
+    '/api/journal/templates',
+    {
+      schema: { response: { 200: journalTemplateListSchema } },
+      preHandler: requireUser,
+    },
+    async (request) => {
+      const rows = await db
+        .select()
+        .from(journalTemplates)
+        .where(eq(journalTemplates.userId, request.userId!))
+        .orderBy(asc(journalTemplates.createdAt));
+      return { templates: rows.map(toTemplateWire) };
+    },
+  );
+
+  r.post(
+    '/api/journal/templates',
+    {
+      schema: {
+        body: journalTemplateUpsertSchema,
+        response: { 200: journalTemplateSchema, 409: errorSchema },
+      },
+      preHandler: requireUser,
+      onRequest: csrf,
+    },
+    async (request) => {
+      const [saved] = await db
+        .insert(journalTemplates)
+        .values({
+          id: request.body.id,
+          userId: request.userId!,
+          nameCt: fromBase64Url(request.body.nameCt),
+          bodyCt: fromBase64Url(request.body.bodyCt),
+          formatVersion: request.body.formatVersion,
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (!saved) throw new HttpError(409, 'A template with this id already exists');
+      return toTemplateWire(saved);
+    },
+  );
+
+  r.put(
+    '/api/journal/templates/:id',
+    {
+      schema: {
+        params: z.object({ id: journalIdSchema }),
+        body: journalTemplateUpsertSchema,
+        response: { 200: journalTemplateSchema, 400: errorSchema, 404: errorSchema, 409: errorSchema },
+      },
+      preHandler: requireUser,
+      onRequest: csrf,
+    },
+    async (request) => {
+      const match = Array.isArray(request.headers['if-match'])
+        ? request.headers['if-match'][0]
+        : request.headers['if-match'];
+      if (!match) throw new HttpError(400, 'If-Match with the template timestamp is required');
+      const [saved] = await db
+        .update(journalTemplates)
+        .set({
+          nameCt: fromBase64Url(request.body.nameCt),
+          bodyCt: fromBase64Url(request.body.bodyCt),
+          formatVersion: request.body.formatVersion,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(journalTemplates.id, request.params.id), eq(journalTemplates.userId, request.userId!), eq(journalTemplates.updatedAt, new Date(match))))
+        .returning();
+      if (!saved) {
+        const [existing] = await db
+          .select({ id: journalTemplates.id })
+          .from(journalTemplates)
+          .where(and(eq(journalTemplates.id, request.params.id), eq(journalTemplates.userId, request.userId!)))
+          .limit(1);
+        if (!existing) throw notFound();
+        throw new HttpError(409, 'Template changed since it was loaded');
+      }
+      return toTemplateWire(saved);
+    },
+  );
+
+  r.delete(
+    '/api/journal/templates/:id',
+    {
+      schema: {
+        params: z.object({ id: journalIdSchema }),
+        response: { 204: z.null(), 404: errorSchema },
+      },
+      preHandler: requireUser,
+      onRequest: csrf,
+    },
+    async (request, reply) => {
+      const rows = await db
+        .delete(journalTemplates)
+        .where(and(eq(journalTemplates.id, request.params.id), eq(journalTemplates.userId, request.userId!)))
+        .returning({ id: journalTemplates.id });
+      if (!rows.length) throw notFound();
+      return reply.code(204).send(null);
     },
   );
 }

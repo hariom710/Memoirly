@@ -16,6 +16,7 @@ import {
   ENTRY_KIND,
   REVISION_KIND,
   TRASH_KIND,
+  TEMPLATE_KIND,
   type Entry,
   type NewEntryInput,
   type UnlockedKeys,
@@ -354,6 +355,23 @@ export class Vault {
 
   async permanentlyDeleteTrash(trashId: string): Promise<void> {
     await this.store.deleteRecord(trashId);
+  }
+
+  /** Custom templates may contain personal text, so they are stored as encrypted records. */
+  async saveTemplate(template: { id?: string; name: string; body: string }): Promise<{ id: string; name: string; body: string }> {
+    const id = template.id ?? await this.v2Id(TEMPLATE_KIND);
+    const saved = { id, kind: TEMPLATE_KIND, name: template.name, body: template.body, updatedAt: new Date().toISOString() };
+    await this.putV2(id, TEMPLATE_KIND, saved);
+    return { id, name: saved.name, body: saved.body };
+  }
+
+  async listTemplates(): Promise<Array<{ id: string; name: string; body: string }>> {
+    const rows = await this.allOfKind<{ name: string; body: string }>(TEMPLATE_KIND);
+    return rows.map((row) => ({ id: row.id, name: row.value.name, body: row.value.body }));
+  }
+
+  async deleteTemplate(id: string): Promise<void> {
+    await this.store.deleteRecord(id);
   }
 
   async changePassword(currentPassword: string, nextPassword: string): Promise<void> {

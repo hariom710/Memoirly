@@ -128,6 +128,27 @@ export const journalRevisionListSchema = z.object({
   revisions: z.array(journalRevisionSchema),
 });
 
+/** Custom templates: name and body are both ciphertext. */
+export const journalTemplateUpsertSchema = z.object({
+  id: journalIdSchema,
+  nameCt: b64urlSchema.min(1).max(MAX_CONTENT_CT_CHARS),
+  bodyCt: b64urlSchema.min(1).max(MAX_CONTENT_CT_CHARS),
+  formatVersion: z.number().int().min(2),
+});
+
+export const journalTemplateSchema = z.object({
+  id: journalIdSchema,
+  nameCt: b64urlSchema,
+  bodyCt: b64urlSchema,
+  formatVersion: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const journalTemplateListSchema = z.object({
+  templates: z.array(journalTemplateSchema),
+});
+
 export const vaultSchema = z.object({
   username: usernameSchema,
   envelope: envelopeSchema,

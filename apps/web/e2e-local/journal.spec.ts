@@ -11,7 +11,7 @@ test('advanced journal: multiple entries, search, revisions and trash', async ({
   await page.getByRole('button', { name: 'Create vault' }).click();
   const key = (await page.getByTestId('recovery-key').innerText()).trim();
   await page.getByLabel('Type the key again to continue').fill(key);
-  await page.getByRole('button', { name: 'I saved it — continue' }).click();
+  await page.getByRole('button', { name: /I saved it/ }).click();
 
   await page.getByRole('button', { name: 'Journal' }).click();
   await page.locator('#journal-date').fill(date);
@@ -47,4 +47,27 @@ test('advanced journal: multiple entries, search, revisions and trash', async ({
   await expect(page.getByText('Morning pages')).toBeVisible();
   await page.getByRole('button', { name: 'Restore' }).first().click();
   await expect(page.getByText('Morning pages')).toBeVisible();
+});
+
+test('custom templates are encrypted and reusable offline', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await page.getByLabel('Password (12+ characters)').fill('template-password-123');
+  await page.getByLabel('Confirm password').fill('template-password-123');
+  await page.getByRole('button', { name: 'Create vault' }).click();
+  const key = (await page.getByTestId('recovery-key').innerText()).trim();
+  await page.getByLabel('Type the key again to continue').fill(key);
+  await page.getByRole('button', { name: /I saved it/ }).click();
+  await page.getByRole('button', { name: 'Journal' }).click();
+
+  await expect(page.getByText('Daily reflection')).toBeVisible();
+  await page.getByRole('button', { name: 'New template' }).click();
+  await page.getByLabel('Template name').fill('My private template');
+  await page.getByLabel('Template body').fill('## Private\n\nremember this detail');
+  await page.getByRole('button', { name: 'Save template' }).click();
+  await expect(page.getByText('My private template')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Use template' }).last().click();
+  await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
+  await expect(page.getByLabel('Journal content')).toContainText('remember this detail');
 });

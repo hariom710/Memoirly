@@ -68,3 +68,27 @@ test('server journal: parity, ciphertext-only transport, revisions and trash', a
   await page.getByRole('button', { name: 'Restore' }).first().click();
   await expect(page.getByText('Server morning')).toBeVisible();
 });
+
+test('server templates are ciphertext-only and reusable', async ({ page }) => {
+  test.setTimeout(120_000);
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/journal/templates') && request.method() === 'POST') {
+      posts.push(request.postData() ?? '');
+    }
+  });
+  await registerAndLogin(page);
+  await page.getByRole('link', { name: 'Journal' }).click();
+  await expect(page.getByText('Gratitude')).toBeVisible();
+
+  await page.getByRole('button', { name: 'New template' }).click();
+  await page.getByLabel('Template name').fill('Server private template');
+  await page.getByLabel('Template body').fill('## Server private\n\nremember this detail');
+  await page.getByRole('button', { name: 'Save template' }).click();
+  await expect(page.getByText('Server private template')).toBeVisible();
+  expect(posts.join('\n')).not.toContain('remember this detail');
+  expect(posts.join('\n')).not.toContain('Server private template');
+
+  await page.getByRole('button', { name: 'Use template' }).last().click();
+  await expect(page.getByLabel('Journal content')).toContainText('remember this detail');
+});

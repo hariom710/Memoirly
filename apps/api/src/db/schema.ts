@@ -74,6 +74,23 @@ export const journalEntries = pgTable(
   ],
 );
 
+/** Custom templates may contain personal text; only their ciphertext is stored. */
+export const journalTemplates = pgTable(
+  'journal_templates',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    nameCt: bytea('name_ct').notNull(),
+    bodyCt: bytea('body_ct').notNull(),
+    formatVersion: smallint('format_version').notNull().default(2),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('journal_templates_user').on(table.userId)],
+);
+
 /** Previous ciphertext versions of a journal record, created by the client. */
 export const journalRevisions = pgTable(
   'journal_revisions',

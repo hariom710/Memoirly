@@ -64,6 +64,9 @@ export interface DataSource {
   restoreFromTrash(trashId: string): Promise<Entry>;
   permanentlyDeleteTrash(trashId: string): Promise<void>;
   wordCount(entry: Entry): number;
+  saveTemplate(template: { id?: string; name: string; body: string }): Promise<{ id: string; name: string; body: string }>;
+  listTemplates(): Promise<Array<{ id: string; name: string; body: string }>>;
+  deleteTemplate(id: string): Promise<void>;
 }
 
 /** Local-only data source. No network, no account, no OPAQUE, no sync. */
@@ -140,4 +143,7 @@ export class LocalDataSource implements DataSource {
   restoreFromTrash(trashId: string): Promise<Entry> { return this.require().restoreFromTrash(trashId); }
   permanentlyDeleteTrash(trashId: string): Promise<void> { return this.require().permanentlyDeleteTrash(trashId); }
   wordCount(entry: Entry): number { return this.require().wordCount(entry); }
+  saveTemplate(template: { id?: string; name: string; body: string }): Promise<{ id: string; name: string; body: string }> { return this.require().saveTemplate(template); }
+  listTemplates(): Promise<Array<{ id: string; name: string; body: string }>> { return this.require().listTemplates(); }
+  deleteTemplate(id: string): Promise<void> { return this.require().deleteTemplate(id); }
 }

@@ -61,8 +61,9 @@ export const ENTRY_KIND = 'entry';
 export const DRAFT_KIND = 'draft';
 export const REVISION_KIND = 'revision';
 export const TRASH_KIND = 'trash';
+export const TEMPLATE_KIND = 'template';
 /** All v2 record kinds the backup importer knows how to re-encrypt. */
-export const ALL_RECORD_KINDS = [ENTRY_KIND, DRAFT_KIND, REVISION_KIND, TRASH_KIND] as const;
+export const ALL_RECORD_KINDS = [ENTRY_KIND, DRAFT_KIND, REVISION_KIND, TRASH_KIND, TEMPLATE_KIND] as const;
 export const MAX_ENTRY_BODY_BYTES = 1_048_576;
 
 export interface UnlockedKeys {

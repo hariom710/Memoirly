@@ -174,6 +174,28 @@ describe('v2 journal API', () => {
     })).status).toBe(400);
   });
 
+  it('stores custom templates as ciphertext with ownership checks', async () => {
+    const { client, keys } = await signedIn();
+    const id = randomUUID();
+    const nameCt = await encryptString(keys.content, 'Private template');
+    const bodyCt = await encryptString(keys.content, 'a personal prompt');
+    const created = await client.request<{ id: string; nameCt: string }>('POST', '/api/journal/templates', {
+      id, nameCt, bodyCt, formatVersion: 2,
+    });
+    expect(created.status).toBe(200);
+    expect(created.body.nameCt).toBe(nameCt);
+    const list = await client.request<{ templates: Array<{ nameCt: string; bodyCt: string; updatedAt: string }> }>('GET', '/api/journal/templates');
+    expect(list.body.templates).toHaveLength(1);
+    expect(await decryptString(keys.content, list.body.templates[0]!.nameCt)).toBe('Private template');
+
+    const other = await signedIn();
+    expect((await other.client.request('PUT', `/api/journal/templates/${id}`, {
+      id, nameCt, bodyCt, formatVersion: 2,
+    }, { 'if-match': list.body.templates[0]!.updatedAt })).status).toBe(404);
+    expect((await other.client.request('DELETE', `/api/journal/templates/${id}`)).status).toBe(404);
+    expect((await client.request('DELETE', `/api/journal/templates/${id}`)).status).toBe(204);
+  });
+
   it('coexists with legacy one-per-day diary records', async () => {
     const { client, keys } = await signedIn();
     const legacyDate = '2026-04-13';
