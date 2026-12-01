@@ -5,6 +5,7 @@ import {
   BACKUP_FORMAT_VERSION,
   ENTRY_KIND,
   MAX_BACKUP_BYTES,
+  MAX_BACKUP_RECORDS,
   MAX_RECORD_BYTES,
   type Entry,
   type VaultHeader,
@@ -47,9 +48,15 @@ export function parseBackup(text: string, sizeBytes: number, limit = MAX_BACKUP_
   }
   const header = validateHeader(backup.header);
   if (typeof backup.records !== 'object' || backup.records === null) throw new Error('Invalid backup records');
-  for (const [id, blob] of Object.entries(backup.records)) {
+  const ids = Object.keys(backup.records);
+  if (ids.length > MAX_BACKUP_RECORDS) throw new Error(`Backup has too many records (limit ${MAX_BACKUP_RECORDS})`);
+  let decodedBytes = 0;
+  for (const id of ids) {
+    const blob = backup.records[id]!;
     if (!b64url.test(id) || typeof blob !== 'string' || !b64url.test(blob)) throw new Error('Invalid backup record');
     if (blob.length > MAX_RECORD_BYTES) throw new Error(`Backup record exceeds the ${Math.floor(MAX_RECORD_BYTES / (1024 * 1024))} MB record limit`);
+    decodedBytes += Math.ceil((blob.length * 3) / 4);
+    if (decodedBytes > limit) throw new Error(`Backup records exceed the ${Math.floor(limit / (1024 * 1024))} MB limit`);
   }
   if (typeof backup.integrity !== 'string' || !b64url.test(backup.integrity)) throw new Error('Invalid backup integrity');
   return { ...backup, header, records: backup.records, integrity: backup.integrity } as BackupFile;

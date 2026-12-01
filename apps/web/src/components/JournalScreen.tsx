@@ -4,8 +4,9 @@ import type { JournalFilters, JournalRecord, JournalRevision, JournalSource } fr
 import { todayKey } from '../lib/date.js';
 import { CONTENT_FORMAT } from '../lib/markdown.js';
 import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
-import { Button, Card, Input, Label } from './ui.js';
+import { Button, Card, ErrorText, Input, Label } from './ui.js';
 import { RichTextEditor } from './RichTextEditor.js';
+import { AttachmentUpload } from './AttachmentUpload.js';
 
 interface EditorState {
   id?: string;
@@ -17,6 +18,7 @@ interface EditorState {
   mood: string;
   favourite: boolean;
   pinned: boolean;
+  attachments: string[];
 }
 
 /** Shared by server-mode web and local/desktop mode; all work happens through JournalSource. */
@@ -80,7 +82,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   };
 
   const startNew = () => setEditor({
-    title: '', content: '', food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false,
+    title: '', content: '', food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false, attachments: [],
   });
 
   const startEdit = (entry: JournalRecord) => setEditor({
@@ -93,6 +95,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
     mood: entry.mood ?? '',
     favourite: entry.favourite ?? false,
     pinned: entry.pinned ?? false,
+    attachments: entry.attachments ?? [],
   });
 
   const saveEditor = async () => {
@@ -132,7 +135,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
     setEditor({
       title: template.name,
       content: template.body,
-      food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false,
+      food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false, attachments: [],
     });
     setPreviewTemplate(null);
     setMessage(`Template “${template.name}” loaded. Edit it before saving.`);
@@ -250,40 +253,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
           </div>
         )}
       </Card>
-      </>
-      )}
 
-      {editor && (
-        <Card className={focus ? (width === 'narrow' ? 'mx-auto max-w-2xl' : width === 'wide' ? 'max-w-none' : 'mx-auto max-w-4xl') : ''}>
-          <div style={focus ? { fontSize } : undefined}>
-          <h2 className="mb-3 text-xl font-semibold">{editor.id ? 'Edit entry' : 'New entry'}</h2>
-          <div className="space-y-3">
-            <div><Label htmlFor="entry-title">Title</Label><Input id="entry-title" value={editor.title} onChange={(e) => setEditor({ ...editor, title: e.target.value })} /></div>
-            <RichTextEditor value={editor.content} onChange={(content) => setEditor({ ...editor, content })} />
-            <div><Label htmlFor="entry-tags">Tags (comma separated)</Label><Input id="entry-tags" value={editor.tagsText} onChange={(e) => setEditor({ ...editor, tagsText: e.target.value })} /></div>
-            <div className="flex flex-wrap gap-3">
-              <div><Label htmlFor="entry-category">Category</Label><Input id="entry-category" value={editor.category} onChange={(e) => setEditor({ ...editor, category: e.target.value })} /></div>
-              <div><Label htmlFor="entry-mood">Mood</Label><Input id="entry-mood" value={editor.mood} onChange={(e) => setEditor({ ...editor, mood: e.target.value })} /></div>
-            </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.favourite} onChange={(e) => setEditor({ ...editor, favourite: e.target.checked })} /> Favourite</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.pinned} onChange={(e) => setEditor({ ...editor, pinned: e.target.checked })} /> Pinned</label>
-            {showWords && (
-              <p className="text-xs text-muted">
-                {source.wordCount({ date, content: editor.content, food: editor.food, updatedAt: '' })} words
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => void saveEditor()}>Save entry</Button>
-              {editor.id && <Button onClick={() => { void source.saveDraft(date, { content: editor.content, title: editor.title }).then(() => setMessage('Draft saved encrypted.')).catch((e) => setMessage(String(e))); }}>Save draft</Button>}
-              <Button className="bg-lavender text-ink" onClick={() => setEditor(null)}>Cancel</Button>
-            </div>
-          </div>
-          </div>
-        </Card>
-      )}
-
-      {!focus && (
-      <>
       <Card>
         <h2 className="mb-3 text-xl font-semibold">Entries</h2>
         {journal.length === 0 && <p className="text-sm text-muted">No entries yet.</p>}
@@ -300,8 +270,11 @@ export function JournalScreen({ source }: { source: JournalSource }) {
               {(entry.tags?.length ?? 0) > 0 && <p className="mt-1 text-xs text-muted">{entry.tags!.join(', ')}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button onClick={() => startEdit(entry)}>Edit</Button>
-                <Button onClick={() => { setRevisions([]); void source.listRevisions(entry.id).then(setRevisions).catch((e) => setMessage(String(e))); }}>History</Button>
+                <Button onClick={() => { void source.listRevisions(entry.id).then(setRevisions).catch((e) => setMessage(String(e))); }}>History</Button>
                 <Button onClick={() => { void source.moveToTrash(entry.id).then(() => { setMessage('Entry moved to trash.'); refresh(); }).catch((e) => setMessage(String(e))); }}>Move to trash</Button>
+                {((entry.attachments ?? []).length > 0) && (
+                  <Button className="text-brand" onClick={() => { setMessage(`Attachment count: ${(entry.attachments ?? []).length}`); }}>View attachments</Button>
+                )}
               </div>
             </div>
           ))}
@@ -337,6 +310,47 @@ export function JournalScreen({ source }: { source: JournalSource }) {
         </div>
       </Card>
       </>
+      )}
+
+      {editor && (
+        <Card className={focus ? (width === 'narrow' ? 'mx-auto max-w-2xl' : width === 'wide' ? 'max-w-none' : 'mx-auto max-w-4xl') : ''}>
+          <div style={focus ? { fontSize } : undefined}>
+          <h2 className="mb-3 text-xl font-semibold">{editor.id ? 'Edit entry' : 'New entry'}</h2>
+          <div className="space-y-3">
+            <div><Label htmlFor="entry-title">Title</Label><Input id="entry-title" value={editor.title} onChange={(e) => setEditor({ ...editor, title: e.target.value })} /></div>
+            <RichTextEditor value={editor.content} onChange={(content) => setEditor({ ...editor, content })} />
+            <div><Label htmlFor="entry-tags">Tags (comma separated)</Label><Input id="entry-tags" value={editor.tagsText} onChange={(e) => setEditor({ ...editor, tagsText: e.target.value })} /></div>
+            <div className="flex flex-wrap gap-3">
+              <div><Label htmlFor="entry-category">Category</Label><Input id="entry-category" value={editor.category} onChange={(e) => setEditor({ ...editor, category: e.target.value })} /></div>
+              <div><Label htmlFor="entry-mood">Mood</Label><Input id="entry-mood" value={editor.mood} onChange={(e) => setEditor({ ...editor, mood: e.target.value })} /></div>
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.favourite} onChange={(e) => setEditor({ ...editor, favourite: e.target.checked })} /> Favourite</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.pinned} onChange={(e) => setEditor({ ...editor, pinned: e.target.checked })} /> Pinned</label>
+            {editor.attachments?.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {editor.attachments.map((attId) => (
+                  <span key={attId} className="text-xs text-brand font-medium">Attachment</span>
+                ))}
+                <AttachmentUpload
+                  dataSource={source as any}
+                  onAttach={(id) => setEditor({ ...editor, attachments: [...(editor.attachments ?? []), id] })}
+                  onError={(msg) => setMessage(msg)}
+                />
+              </div>
+            )}
+            {showWords && (
+              <p className="text-xs text-muted">
+                {source.wordCount({ date, content: editor.content, food: editor.food, updatedAt: '' })} words
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void saveEditor()}>Save entry</Button>
+              {editor.id && <Button onClick={() => { void source.saveDraft(date, { content: editor.content, title: editor.title }).then(() => setMessage('Draft saved encrypted.')).catch((e) => setMessage(String(e))); }}>Save draft</Button>}
+              <Button className="bg-lavender text-ink" onClick={() => setEditor(null)}>Cancel</Button>
+            </div>
+          </div>
+          </div>
+        </Card>
       )}
     </div>
   );

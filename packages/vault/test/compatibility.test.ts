@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ENTRY_KIND,
   MAX_BACKUP_BYTES,
+  MAX_BACKUP_RECORDS,
   MAX_RECORD_BYTES,
   MemoryVaultStore,
   createVault,
@@ -101,6 +102,14 @@ describe('backup compatibility', () => {
     expect(() => parseBackup(text, MAX_BACKUP_BYTES + 1)).toThrow(/too large/);
     expect(() => parseBackup(text, text.length, 10)).toThrow(/too large/);
     expect(MAX_RECORD_BYTES).toBe(25 * 1024 * 1024);
+  });
+
+  it('bounds record count during parsing', async () => {
+    const text = await (await fullVault()).exportBackup();
+    const parsed = JSON.parse(text) as { records: Record<string, string> };
+    for (let i = 0; i < MAX_BACKUP_RECORDS; i += 1) parsed.records[`extra-${i}`] = 'AA';
+    const oversized = JSON.stringify(parsed);
+    expect(() => parseBackup(oversized, oversized.length)).toThrow(/too many records/);
   });
 
   it('audits all records and reports corruption', async () => {

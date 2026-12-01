@@ -17,6 +17,8 @@ export const LEGACY_MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 export const MAX_RECORD_BYTES = 25 * 1024 * 1024;
 /** Streaming framing unit for large records and backups. */
 export const BACKUP_CHUNK_BYTES = 1024 * 1024;
+/** Bounds work even when the total byte cap is raised. */
+export const MAX_BACKUP_RECORDS = 20_000;
 
 export const KDF_BOUNDS = {
   m: { min: 8192, max: 262144 },
@@ -50,6 +52,8 @@ export interface Entry {
   /** Canonical body format; absent means legacy plain text. */
   contentFormat?: string;
   createdAt?: string;
+  /** Optional list of attached attachment IDs. */
+  attachments?: string[];
 }
 
 export interface NewEntryInput {
@@ -69,8 +73,21 @@ export const DRAFT_KIND = 'draft';
 export const REVISION_KIND = 'revision';
 export const TRASH_KIND = 'trash';
 export const TEMPLATE_KIND = 'template';
+export const MOOD_KIND = 'mood';
+export const HABIT_KIND = 'habit';
+export const MEAL_KIND = 'meal';
+export const SLEEP_KIND = 'sleep';
+export const GOAL_KIND = 'goal';
+export const GRATITUDE_KIND = 'gratitude';
+export const DREAM_KIND = 'dream';
+export const EXPENSE_KIND = 'expense';
+export const TASK_KIND = 'task';
+export const MILESTONE_KIND = 'milestone';
+export const TIMELINE_KIND = 'timeline';
+export const ATTACHMENT_KIND = 'attachment';
+export const ATTACHMENT_CHUNK_KIND = 'attachment-chunk';
 /** All v2 record kinds the backup importer knows how to re-encrypt. */
-export const ALL_RECORD_KINDS = [ENTRY_KIND, DRAFT_KIND, REVISION_KIND, TRASH_KIND, TEMPLATE_KIND] as const;
+export const ALL_RECORD_KINDS = [ENTRY_KIND, DRAFT_KIND, REVISION_KIND, TRASH_KIND, TEMPLATE_KIND, MOOD_KIND, HABIT_KIND, MEAL_KIND, SLEEP_KIND, GOAL_KIND, GRATITUDE_KIND, DREAM_KIND, EXPENSE_KIND, TASK_KIND, MILESTONE_KIND, TIMELINE_KIND, ATTACHMENT_KIND, ATTACHMENT_CHUNK_KIND] as const;
 export const MAX_ENTRY_BODY_BYTES = 1_048_576;
 
 export interface UnlockedKeys {
@@ -80,3 +97,133 @@ export interface UnlockedKeys {
   metadata: Awaited<ReturnType<CryptoProvider['importAesGcmKey']>>;
   idSubkey: Uint8Array;
 }
+
+/** Value type for a mood record. */
+export interface MoodValue {
+  date: string;
+  mood: string;
+  intensity?: number;
+  notes?: string;
+  createdAt: string;
+}
+
+/** Value type for a habit record. */
+export interface HabitValue {
+  date: string;
+  name: string;
+  recurrence?: string;
+  completed?: boolean;
+  createdAt: string;
+}
+
+/** Value type for a meal record. */
+export interface MealValue {
+  date: string;
+  name: string;
+  category?: string;
+  timeOfDay?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+/** Value type for a sleep record. */
+export interface SleepValue {
+  date: string;
+  bedtime: string;
+  wakeTime: string;
+  durationMinutes: number;
+  quality?: string;
+  createdAt: string;
+}
+
+/** Value type for a goal record. */
+export interface GoalValue {
+  date: string;
+  target: string;
+  deadline: string;
+  progress?: number;
+  milestones?: string[];
+  createdAt: string;
+}
+
+/** Value type for a gratitude record. */
+export interface GratitudeValue {
+  date: string;
+  text: string;
+  createdAt: string;
+}
+
+/** Value type for a dream record. */
+export interface DreamValue {
+  date: string;
+  recall?: string;
+  fragments?: string;
+  lucid?: boolean;
+  createdAt: string;
+}
+
+/** Value type for an expense record. */
+export interface ExpenseValue {
+  date: string;
+  amount: number;
+  currency: string;
+  category?: string;
+  vendor?: string;
+  createdAt: string;
+}
+
+/** Value type for a task record. */
+export interface TaskValue {
+  date: string;
+  priority?: string;
+  completed?: boolean;
+  deadline?: string;
+  recurrence?: string;
+  createdAt: string;
+}
+
+/** Value type for a milestone record. */
+export interface MilestoneValue {
+  date: string;
+  title: string;
+  achieved?: boolean;
+  achievedAt?: string;
+  createdAt: string;
+}
+
+/** Value type for a timeline record. */
+export interface TimelineValue {
+  date: string;
+  event: string;
+  description?: string;
+  createdAt: string;
+}
+
+/** Value type for an attachment record. */
+export interface AttachmentValue {
+  date: string;
+  name: string;
+  sizeBytes: number;
+  mimeType: string;
+  thumbnailBase64?: string;
+  createdAt: string;
+}
+
+/** Value type for an attachment chunk record. */
+export interface AttachmentChunkValue {
+  chunkIndex: number;
+  totalChunks: number;
+  contentHash: string; // hex-encoded SHA-256 hash of original content
+  encryptedChunk: string; // base64-encoded encrypted chunk
+  iv: string; // base64-encoded IV
+  aad: string; // base64-encoded AAD
+  name: string;
+  sizeBytes: number;
+}
+
+/** Maximum bytes per chunk (1 MiB, tuned for bounded-memory processing). */
+export const MAX_CHUNK_BYTES = 1_048_576;
+/** Maximum total attachment size (50 MiB). */
+export const MAX_ATTACHMENT_BYTES = 52_428_800;
+/** Maximum number of chunks per attachment (capped at 50 for bounded memory). */
+export const MAX_CHUNKS_PER_ATTACHMENT = 50;

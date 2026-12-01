@@ -15,6 +15,21 @@ import {
 import { getBackupLimitBytes } from './backup-limit.js';
 import { IndexedDbVaultStore } from './local-store.js';
 import type { VaultStore } from '@memoirly/vault/store';
+import type {
+  AttachmentValue,
+  AttachmentChunkValue,
+  MoodValue,
+  HabitValue,
+  MealValue,
+  SleepValue,
+  GoalValue,
+  GratitudeValue,
+  DreamValue,
+  ExpenseValue,
+  TaskValue,
+  MilestoneValue,
+  TimelineValue,
+} from '@memoirly/vault';
 
 /** A local store also supports wiping the whole vault. */
 export interface LocalStore extends VaultStore {
@@ -71,6 +86,33 @@ export interface DataSource {
   saveTemplate(template: { id?: string; name: string; body: string }): Promise<{ id: string; name: string; body: string }>;
   listTemplates(): Promise<Array<{ id: string; name: string; body: string }>>;
   deleteTemplate(id: string): Promise<void>;
+
+  /** Phase 3: life module accessors. */
+  createMood(date: string, mood: string, intensity?: number, notes?: string): Promise<{ id: string; kind: 'mood'; value: MoodValue }>;
+  listMoods(date?: string): Promise<Array<{ id: string; value: MoodValue }>>;
+  createHabit(date: string, name: string, recurrence?: string, completed?: boolean): Promise<{ id: string; kind: 'habit'; value: HabitValue }>;
+  listHabits(date?: string): Promise<Array<{ id: string; value: HabitValue }>>;
+  createMeal(date: string, name: string, category?: string, timeOfDay?: string, notes?: string): Promise<{ id: string; kind: 'meal'; value: MealValue }>;
+  listMeals(date?: string): Promise<Array<{ id: string; value: MealValue }>>;
+  createSleep(date: string, bedtime: string, wakeTime: string, durationMinutes: number, quality?: string): Promise<{ id: string; kind: 'sleep'; value: SleepValue }>;
+  listSleeps(date?: string): Promise<Array<{ id: string; value: SleepValue }>>;
+  createGoal(date: string, target: string, deadline: string, progress?: number, milestones?: string[]): Promise<{ id: string; kind: 'goal'; value: GoalValue }>;
+  listGoals(date?: string): Promise<Array<{ id: string; value: GoalValue }>>;
+  createGratitude(date: string, text: string): Promise<{ id: string; kind: 'gratitude'; value: GratitudeValue }>;
+  listGratitudes(date?: string): Promise<Array<{ id: string; value: GratitudeValue }>>;
+  createDream(date: string, recall?: string, fragments?: string, lucid?: boolean): Promise<{ id: string; kind: 'dream'; value: DreamValue }>;
+  listDreams(date?: string): Promise<Array<{ id: string; value: DreamValue }>>;
+  createExpense(date: string, amount: number, currency: string, category?: string, vendor?: string): Promise<{ id: string; kind: 'expense'; value: ExpenseValue }>;
+  listExpenses(date?: string): Promise<Array<{ id: string; value: ExpenseValue }>>;
+  createTask(date: string, priority?: string, completed?: boolean, deadline?: string, recurrence?: string): Promise<{ id: string; kind: 'task'; value: TaskValue }>;
+  listTasks(date?: string): Promise<Array<{ id: string; value: TaskValue }>>;
+  createMilestone(date: string, title: string, achieved?: boolean, achievedAt?: string): Promise<{ id: string; kind: 'milestone'; value: MilestoneValue }>;
+  listMilestones(date?: string): Promise<Array<{ id: string; value: MilestoneValue }>>;
+  createTimeline(date: string, event: string, description?: string): Promise<{ id: string; kind: 'timeline'; value: TimelineValue }>;
+  listTimelines(date?: string): Promise<Array<{ id: string; value: TimelineValue }>>;
+  /** Phase 4: attachment accessors. */
+  createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: AttachmentValue }>;
+  listAttachments(date?: string): Promise<Array<{ id: string; value: AttachmentValue }>>;
 }
 
 /** Local-only data source. No network, no account, no OPAQUE, no sync. */
@@ -157,4 +199,37 @@ export class LocalDataSource implements DataSource {
   saveTemplate(template: { id?: string; name: string; body: string }): Promise<{ id: string; name: string; body: string }> { return this.require().saveTemplate(template); }
   listTemplates(): Promise<Array<{ id: string; name: string; body: string }>> { return this.require().listTemplates(); }
   deleteTemplate(id: string): Promise<void> { return this.require().deleteTemplate(id); }
+
+  /** Phase 3: life module accessors. */
+  createMood(date: string, mood: string, intensity?: number, notes?: string): Promise<{ id: string; kind: 'mood'; value: MoodValue }> { return this.require().createMood(date, mood, intensity, notes); }
+  listMoods(date?: string): Promise<Array<{ id: string; value: MoodValue }>> { return this.require().listMoods(date); }
+  createHabit(date: string, name: string, recurrence?: string, completed?: boolean): Promise<{ id: string; kind: 'habit'; value: HabitValue }> { return this.require().createHabit(date, name, recurrence, completed); }
+  listHabits(date?: string): Promise<Array<{ id: string; value: HabitValue }>> { return this.require().listHabits(date); }
+  createMeal(date: string, name: string, category?: string, timeOfDay?: string, notes?: string): Promise<{ id: string; kind: 'meal'; value: MealValue }> { return this.require().createMeal(date, name, category, timeOfDay, notes); }
+  listMeals(date?: string): Promise<Array<{ id: string; value: MealValue }>> { return this.require().listMeals(date); }
+  createSleep(date: string, bedtime: string, wakeTime: string, durationMinutes: number, quality?: string): Promise<{ id: string; kind: 'sleep'; value: SleepValue }> { return this.require().createSleep(date, bedtime, wakeTime, durationMinutes, quality); }
+  listSleeps(date?: string): Promise<Array<{ id: string; value: SleepValue }>> { return this.require().listSleeps(date); }
+  createGoal(date: string, target: string, deadline: string, progress?: number, milestones?: string[]): Promise<{ id: string; kind: 'goal'; value: GoalValue }> { return this.require().createGoal(date, target, deadline, progress, milestones); }
+  listGoals(date?: string): Promise<Array<{ id: string; value: GoalValue }>> { return this.require().listGoals(date); }
+  createGratitude(date: string, text: string): Promise<{ id: string; kind: 'gratitude'; value: GratitudeValue }> { return this.require().createGratitude(date, text); }
+  listGratitudes(date?: string): Promise<Array<{ id: string; value: GratitudeValue }>> { return this.require().listGratitudes(date); }
+  createDream(date: string, recall?: string, fragments?: string, lucid?: boolean): Promise<{ id: string; kind: 'dream'; value: DreamValue }> { return this.require().createDream(date, recall, fragments, lucid); }
+  listDreams(date?: string): Promise<Array<{ id: string; value: DreamValue }>> { return this.require().listDreams(date); }
+  createExpense(date: string, amount: number, currency: string, category?: string, vendor?: string): Promise<{ id: string; kind: 'expense'; value: ExpenseValue }> { return this.require().createExpense(date, amount, currency, category, vendor); }
+  listExpenses(date?: string): Promise<Array<{ id: string; value: ExpenseValue }>> { return this.require().listExpenses(date); }
+  createTask(date: string, priority?: string, completed?: boolean, deadline?: string, recurrence?: string): Promise<{ id: string; kind: 'task'; value: TaskValue }> { return this.require().createTask(date, priority, completed, deadline, recurrence); }
+  listTasks(date?: string): Promise<Array<{ id: string; value: TaskValue }>> { return this.require().listTasks(date); }
+  createMilestone(date: string, title: string, achieved?: boolean, achievedAt?: string): Promise<{ id: string; kind: 'milestone'; value: MilestoneValue }> { return this.require().createMilestone(date, title, achieved, achievedAt); }
+  listMilestones(date?: string): Promise<Array<{ id: string; value: MilestoneValue }>> { return this.require().listMilestones(date); }
+  createTimeline(date: string, event: string, description?: string): Promise<{ id: string; kind: 'timeline'; value: TimelineValue }> { return this.require().createTimeline(date, event, description); }
+  listTimelines(date?: string): Promise<Array<{ id: string; value: TimelineValue }>> { return this.require().listTimelines(date); }
+
+  /** Phase 4: attachment accessors. */
+  createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: AttachmentValue }> { return this.require().createAttachment(date, name, sizeBytes, mimeType, thumbnailBase64); }
+  listAttachments(date?: string): Promise<Array<{ id: string; value: AttachmentValue }>> { return this.require().listAttachments(date); }
+
+  /** Phase 4A: attachment chunk accessors. */
+  createChunk(attachmentId: string, chunkIndex: number, totalChunks: number, plaintext: Uint8Array, chunkName: string): Promise<{ id: string; kind: 'attachment-chunk'; value: AttachmentChunkValue }> { return this.require().createChunk(attachmentId, chunkIndex, totalChunks, plaintext, chunkName); }
+  listChunks(attachmentId: string): Promise<Array<{ id: string; value: AttachmentChunkValue }>> { return this.require().listChunks(attachmentId); }
+  reconstructAttachment(attachmentId: string): Promise<Uint8Array> { return this.require().reconstructAttachment(attachmentId); }
 }

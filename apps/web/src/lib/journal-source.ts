@@ -90,6 +90,9 @@ export interface JournalSource {
   restoreFromTrash(id: string): Promise<JournalRecord>;
   permanentlyDeleteTrash(id: string): Promise<void>;
   wordCount(entry: Entry): number;
+  /** Phase 4: attachment accessors. */
+  createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: import('@memoirly/vault').AttachmentValue }>;
+  listAttachments(date?: string): Promise<Array<{ id: string; value: import('@memoirly/vault').AttachmentValue }>>;
 }
 
 function asRecord(entry: Entry, fallbackId?: string): JournalRecord {
@@ -129,5 +132,12 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
     restoreFromTrash: async (id) => asRecord(await ds.restoreFromTrash(id)),
     permanentlyDeleteTrash: async (id) => ds.permanentlyDeleteTrash(id),
     wordCount: (entry) => ds.wordCount(entry),
+    /** Phase 4: attachment accessors. */
+    createAttachment: async (date, name, sizeBytes, mimeType, thumbnailBase64?) => {
+      return await ds.createAttachment(date, name, sizeBytes, mimeType, thumbnailBase64);
+    },
+    listAttachments: async (date?) => {
+      return await ds.listAttachments(date);
+    },
   };
 }

@@ -266,5 +266,12 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       versions.delete(id);
     },
     wordCount: (entry) => (entry.content ?? '').trim().split(/\s+/).filter(Boolean).length,
+    /** Phase 4: attachment accessors - stubbed for server mode; actual implementation in LocalDataSource. */
+    createAttachment: async (_date: string, _name: string, _sizeBytes: number, _mimeType: string, _thumbnailBase64?: string) => {
+      throw new Error('Attachment not supported in server mode without vault integration');
+    },
+    listAttachments: async (_date?: string) => {
+      return [];
+    },
   };
 }

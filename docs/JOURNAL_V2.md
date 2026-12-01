@@ -39,3 +39,9 @@ Verified in `packages/vault/test/compatibility.test.ts` (legacy + v2 + draft + r
 - Trash records carry no top-level date, so they are carried by backups but not counted in preview totals.
 - Client-generated UUIDs are opaque identifiers, not derived from private content.
 - Interrupted imports are protected by batch atomicity in the local vault and by per-record `If-Match` writes on the server; a partially applied server import can be retried and will skip records that are already present and newer.
+
+## Phase 2 preflight corrections
+
+- Phase 2 did **not** implement a true streaming JSON parser. It raised the cap to 512 MB and added per-record and record-count bounds. A bounded streaming **file reader** now rejects oversized files before accumulating them, and parsing additionally enforces a 20,000-record cap and a total-decoded-byte cap. `JSON.parse` still holds the accepted text in memory, so the configured cap remains the effective memory bound; constrained devices should lower `memoirly-max-backup-bytes`. Chunked attachment framing remains a Phase 4 task.
+- Multiple independent vaults are implemented only in **local/desktop mode** (namespaced IndexedDB/Tauri stores). Server-mode web still has one account vault; there is no server-side multi-vault API. This asymmetry is deliberate and documented, not claimed as parity.
+- Biometric and hardware-key unlock remain BLOCKED (`docs/PLATFORM_UNLOCK.md`).

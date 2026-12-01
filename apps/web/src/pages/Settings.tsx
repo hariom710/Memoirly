@@ -8,6 +8,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod/v4';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
 import { ApiError, api, post, put } from '../lib/api.js';
+import { readBackupText } from '../lib/backup-file.js';
 import {
   downloadJson,
   fetchEncryptedBackup,
@@ -146,7 +147,8 @@ export default function Settings() {
     setImportMessage('');
     if (!file) return;
     try {
-      const backup = parseBackup(await file.text(), file.size, getBackupLimitBytes());
+      const { text, size } = await readBackupText(file, getBackupLimitBytes());
+      const backup = parseBackup(text, size, getBackupLimitBytes());
       const destination: DestinationEntry[] = [];
       for (const entry of backup.entries) {
         try {

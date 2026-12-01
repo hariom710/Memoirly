@@ -3,6 +3,8 @@ import { createWebProvider } from '@memoirly/crypto/web-provider';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
 import { JournalScreen } from '../components/JournalScreen.js';
+import { getBackupLimitBytes } from '../lib/backup-limit.js';
+import { readBackupText } from '../lib/backup-file.js';
 import { todayKey } from '../lib/date.js';
 import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
 import { passwordStrength } from '../lib/password-strength.js';
@@ -205,7 +207,7 @@ export function LocalApp({
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
+      const { text } = await readBackupText(file, getBackupLimitBytes());
       setImportText(text);
       setPreview(null);
       setMessage('File loaded. Enter the password used to create that backup to preview it.');

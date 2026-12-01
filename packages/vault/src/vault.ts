@@ -11,6 +11,35 @@ import {
   ALL_RECORD_KINDS,
   KEY_BYTES,
   MAX_ENTRY_BODY_BYTES,
+  type MoodValue,
+  type HabitValue,
+  type MealValue,
+  type SleepValue,
+  type GoalValue,
+  type GratitudeValue,
+  type DreamValue,
+  type ExpenseValue,
+  type TaskValue,
+  type MilestoneValue,
+  type TimelineValue,
+  type AttachmentValue,
+  type AttachmentChunkValue,
+  MAX_CHUNK_BYTES,
+  MAX_ATTACHMENT_BYTES,
+  MAX_CHUNKS_PER_ATTACHMENT,
+  ATTACHMENT_KIND,
+  ATTACHMENT_CHUNK_KIND,
+  MOOD_KIND,
+  HABIT_KIND,
+  MEAL_KIND,
+  SLEEP_KIND,
+  GOAL_KIND,
+  GRATITUDE_KIND,
+  DREAM_KIND,
+  EXPENSE_KIND,
+  TASK_KIND,
+  MILESTONE_KIND,
+  TIMELINE_KIND,
   SALT_BYTES,
   VAULT_ID_BYTES,
   DRAFT_KIND,
@@ -225,6 +254,17 @@ export class Vault {
     return out;
   }
 
+  private async _base64encode(data: Uint8Array): Promise<string> {
+    return btoa(String.fromCharCode(...new Uint8Array(data))).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '+');
+  }
+
+  private async _base64decode(encoded: string): Promise<Uint8Array> {
+    const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64.padEnd(b64.length + (4 - b64.length % 4) % 4, '=');
+    const raw = atob(padded);
+    return new Uint8Array(Array.from(raw).map((c) => c.charCodeAt(0)));
+  }
+
   async createEntry(date: string, input: NewEntryInput, updatedAt = new Date().toISOString()): Promise<Entry> {
     if (!isValidDate(date)) throw new Error('Invalid date');
     const entry: Entry = {
@@ -375,6 +415,300 @@ export class Vault {
 
   async deleteTemplate(id: string): Promise<void> {
     await this.store.deleteRecord(id);
+  }
+
+  // ---- Phase 3: life module record kinds ----
+
+  async createMood(date: string, mood: string, intensity?: number, notes?: string): Promise<{ id: string; kind: 'mood'; value: MoodValue }> {
+    const entry: { id: string; kind: 'mood'; value: MoodValue } = {
+      id: await this.v2Id(MOOD_KIND),
+      kind: MOOD_KIND,
+      value: { date, mood, intensity, notes, createdAt: new Date().toISOString() } as MoodValue,
+    };
+    await this.putV2(entry.id!, MOOD_KIND, entry.value);
+    return entry;
+  }
+
+  async listMoods(date?: string): Promise<Array<{ id: string; value: MoodValue }>> {
+    const all = await this.allOfKind<MoodValue>(MOOD_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createHabit(date: string, name: string, recurrence?: string, completed?: boolean): Promise<{ id: string; kind: 'habit'; value: HabitValue }> {
+    const entry: { id: string; kind: 'habit'; value: HabitValue } = {
+      id: await this.v2Id(HABIT_KIND),
+      kind: HABIT_KIND,
+      value: { date, name, recurrence, completed, createdAt: new Date().toISOString() } as HabitValue,
+    };
+    await this.putV2(entry.id!, HABIT_KIND, entry.value);
+    return entry;
+  }
+
+  async listHabits(date?: string): Promise<Array<{ id: string; value: HabitValue }>> {
+    const all = await this.allOfKind<HabitValue>(HABIT_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createMeal(date: string, name: string, category?: string, timeOfDay?: string, notes?: string): Promise<{ id: string; kind: 'meal'; value: MealValue }> {
+    const entry: { id: string; kind: 'meal'; value: MealValue } = {
+      id: await this.v2Id(MEAL_KIND),
+      kind: MEAL_KIND,
+      value: { date, name, category, timeOfDay, notes, createdAt: new Date().toISOString() } as MealValue,
+    };
+    await this.putV2(entry.id!, MEAL_KIND, entry.value);
+    return entry;
+  }
+
+  async listMeals(date?: string): Promise<Array<{ id: string; value: MealValue }>> {
+    const all = await this.allOfKind<MealValue>(MEAL_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createSleep(date: string, bedtime: string, wakeTime: string, durationMinutes: number, quality?: string): Promise<{ id: string; kind: 'sleep'; value: SleepValue }> {
+    const entry: { id: string; kind: 'sleep'; value: SleepValue } = {
+      id: await this.v2Id(SLEEP_KIND),
+      kind: SLEEP_KIND,
+      value: { date, bedtime, wakeTime, durationMinutes, quality, createdAt: new Date().toISOString() } as SleepValue,
+    };
+    await this.putV2(entry.id!, SLEEP_KIND, entry.value);
+    return entry;
+  }
+
+  async listSleeps(date?: string): Promise<Array<{ id: string; value: SleepValue }>> {
+    const all = await this.allOfKind<SleepValue>(SLEEP_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createGoal(date: string, target: string, deadline: string, progress?: number, milestones?: string[]): Promise<{ id: string; kind: 'goal'; value: GoalValue }> {
+    const entry: { id: string; kind: 'goal'; value: GoalValue } = {
+      id: await this.v2Id(GOAL_KIND),
+      kind: GOAL_KIND,
+      value: { date, target, deadline, progress, milestones, createdAt: new Date().toISOString() } as GoalValue,
+    };
+    await this.putV2(entry.id!, GOAL_KIND, entry.value);
+    return entry;
+  }
+
+  async listGoals(date?: string): Promise<Array<{ id: string; value: GoalValue }>> {
+    const all = await this.allOfKind<GoalValue>(GOAL_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createGratitude(date: string, text: string): Promise<{ id: string; kind: 'gratitude'; value: GratitudeValue }> {
+    const entry: { id: string; kind: 'gratitude'; value: GratitudeValue } = {
+      id: await this.v2Id(GRATITUDE_KIND),
+      kind: GRATITUDE_KIND,
+      value: { date, text, createdAt: new Date().toISOString() } as GratitudeValue,
+    };
+    await this.putV2(entry.id!, GRATITUDE_KIND, entry.value);
+    return entry;
+  }
+
+  async listGratitudes(date?: string): Promise<Array<{ id: string; value: GratitudeValue }>> {
+    const all = await this.allOfKind<GratitudeValue>(GRATITUDE_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createDream(date: string, recall?: string, fragments?: string, lucid?: boolean): Promise<{ id: string; kind: 'dream'; value: DreamValue }> {
+    const entry: { id: string; kind: 'dream'; value: DreamValue } = {
+      id: await this.v2Id(DREAM_KIND),
+      kind: DREAM_KIND,
+      value: { date, recall, fragments, lucid, createdAt: new Date().toISOString() } as DreamValue,
+    };
+    await this.putV2(entry.id!, DREAM_KIND, entry.value);
+    return entry;
+  }
+
+  async listDreams(date?: string): Promise<Array<{ id: string; value: DreamValue }>> {
+    const all = await this.allOfKind<DreamValue>(DREAM_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createExpense(date: string, amount: number, currency: string, category?: string, vendor?: string): Promise<{ id: string; kind: 'expense'; value: ExpenseValue }> {
+    const entry: { id: string; kind: 'expense'; value: ExpenseValue } = {
+      id: await this.v2Id(EXPENSE_KIND),
+      kind: EXPENSE_KIND,
+      value: { date, amount, currency, category, vendor, createdAt: new Date().toISOString() } as ExpenseValue,
+    };
+    await this.putV2(entry.id!, EXPENSE_KIND, entry.value);
+    return entry;
+  }
+
+  async listExpenses(date?: string): Promise<Array<{ id: string; value: ExpenseValue }>> {
+    const all = await this.allOfKind<ExpenseValue>(EXPENSE_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createTask(date: string, priority?: string, completed?: boolean, deadline?: string, recurrence?: string): Promise<{ id: string; kind: 'task'; value: TaskValue }> {
+    const entry: { id: string; kind: 'task'; value: TaskValue } = {
+      id: await this.v2Id(TASK_KIND),
+      kind: TASK_KIND,
+      value: { date, priority, completed, deadline, recurrence, createdAt: new Date().toISOString() } as TaskValue,
+    };
+    await this.putV2(entry.id!, TASK_KIND, entry.value);
+    return entry;
+  }
+
+  async listTasks(date?: string): Promise<Array<{ id: string; value: TaskValue }>> {
+    const all = await this.allOfKind<TaskValue>(TASK_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createMilestone(date: string, title: string, achieved?: boolean, achievedAt?: string): Promise<{ id: string; kind: 'milestone'; value: MilestoneValue }> {
+    const entry: { id: string; kind: 'milestone'; value: MilestoneValue } = {
+      id: await this.v2Id(MILESTONE_KIND),
+      kind: MILESTONE_KIND,
+      value: { date, title, achieved, achievedAt, createdAt: new Date().toISOString() } as MilestoneValue,
+    };
+    await this.putV2(entry.id!, MILESTONE_KIND, entry.value);
+    return entry;
+  }
+
+  async listMilestones(date?: string): Promise<Array<{ id: string; value: MilestoneValue }>> {
+    const all = await this.allOfKind<MilestoneValue>(MILESTONE_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createTimeline(date: string, event: string, description?: string): Promise<{ id: string; kind: 'timeline'; value: TimelineValue }> {
+    const entry: { id: string; kind: 'timeline'; value: TimelineValue } = {
+      id: await this.v2Id(TIMELINE_KIND),
+      kind: TIMELINE_KIND,
+      value: { date, event, description, createdAt: new Date().toISOString() } as TimelineValue,
+    };
+    await this.putV2(entry.id!, TIMELINE_KIND, entry.value);
+    return entry;
+  }
+
+  async listTimelines(date?: string): Promise<Array<{ id: string; value: TimelineValue }>> {
+    const all = await this.allOfKind<TimelineValue>(TIMELINE_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: AttachmentValue }> {
+    const id = await this.v2Id(ATTACHMENT_KIND);
+    const value: AttachmentValue = {
+      date,
+      name,
+      sizeBytes,
+      mimeType,
+      thumbnailBase64,
+      createdAt: new Date().toISOString(),
+    };
+    await this.putV2(id, ATTACHMENT_KIND, value);
+    return { id, kind: ATTACHMENT_KIND, value };
+  }
+
+  async listAttachments(date?: string): Promise<Array<{ id: string; value: AttachmentValue }>> {
+    const all = await this.allOfKind<AttachmentValue>(ATTACHMENT_KIND);
+    return all
+      .filter((item) => !date || item.value.date === date)
+      .map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async createChunk(
+    attachmentId: string,
+    chunkIndex: number,
+    totalChunks: number,
+    plaintext: Uint8Array,
+    chunkName: string,
+  ): Promise<{ id: string; kind: 'attachment-chunk'; value: AttachmentChunkValue }> {
+    if (chunkIndex < 0 || chunkIndex >= totalChunks) throw new Error('Invalid chunk index');
+    if (totalChunks > MAX_CHUNKS_PER_ATTACHMENT) throw new Error('Too many chunks');
+    if (plaintext.byteLength > MAX_CHUNK_BYTES) throw new Error('Chunk too large');
+    if (plaintext.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('Attachment exceeds maximum size');
+
+    const keys = await this.unlocked();
+    const crypto = getCryptoProvider();
+    const iv = crypto.randomBytes(12); // 96-bit IV for AES-GCM
+    const aad = new TextEncoder().encode(`${ATTACHMENT_CHUNK_KIND}/${attachmentId}/${chunkIndex}`);
+
+    const encrypted = await crypto.encrypt(keys.content, iv, plaintext, aad);
+
+    // Compute content hash of the original plaintext using Web Crypto API
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const hashBuffer = await (crypto as any).subtle.digest('SHA-256', plaintext);
+    const contentHash = Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    const id = await this.v2Id(ATTACHMENT_CHUNK_KIND);
+    const value: AttachmentChunkValue = {
+      chunkIndex,
+      totalChunks,
+      contentHash,
+      encryptedChunk: await this._base64encode(encrypted),
+      iv: await this._base64encode(iv),
+      aad: await this._base64encode(aad),
+      name: chunkName,
+      sizeBytes: plaintext.byteLength,
+    };
+    await this.putV2(id, ATTACHMENT_CHUNK_KIND, value);
+    return { id, kind: ATTACHMENT_CHUNK_KIND, value };
+  }
+
+  async listChunks(_attachmentId: string): Promise<Array<{ id: string; value: AttachmentChunkValue }>> {
+    const all = await this.allOfKind<AttachmentChunkValue>(ATTACHMENT_CHUNK_KIND);
+    return all.filter((item) => item.value.contentHash !== undefined).map((item) => ({ id: item.id, value: item.value }));
+  }
+
+  async reconstructAttachment(attachmentId: string): Promise<Uint8Array> {
+    const chunks = await this.listChunks(attachmentId);
+    if (chunks.length === 0) throw new Error('No chunks found for attachment');
+
+    // Sort by chunk index
+    chunks.sort((a, b) => a.value.chunkIndex - b.value.chunkIndex);
+
+    // Verify content hash on first chunk (guaranteed non-empty by earlier check)
+    // Use type assertion on array index; length check above guarantees chunks[0] exists.
+    const firstChunk: AttachmentChunkValue = chunks[0]!.value as AttachmentChunkValue;
+    const expectedHash = firstChunk.contentHash;
+
+    // Decrypt each chunk and concatenate
+    const keys = (await this.unlocked())!;
+    const crypto = getCryptoProvider();
+    let plaintext = new Uint8Array(0);
+
+    for (const chunk of chunks) {
+      const iv = new Uint8Array(await this._base64decode(chunk.value.iv));
+      const encryptedChunk = new Uint8Array(await this._base64decode(chunk.value.encryptedChunk));
+      const aad = new TextEncoder().encode(`${ATTACHMENT_CHUNK_KIND}/${attachmentId}/${chunk.value.chunkIndex}`);
+
+      const decrypted = await crypto.decrypt(keys.content, iv, encryptedChunk, aad);
+      plaintext = new Uint8Array([...plaintext, ...decrypted]);
+    }
+
+    // Verify content hash
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const hashBuffer = await (crypto as any).subtle.digest('SHA-256', plaintext);
+    const actualHash = Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    if (actualHash !== expectedHash) throw new Error('Content hash mismatch - tampered or corrupted chunks');
+
+    return plaintext;
   }
 
   /** Permanently removes trash records older than the configured retention window. */
