@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Lock, LogOut, Settings } from 'lucide-react';
+import { BookOpen, Lock, LogOut, Settings } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { post } from '../lib/api.js';
 import { useSession } from '../lib/session.js';
@@ -47,6 +47,9 @@ export function Layout() {
           <p className="mt-1 text-xs text-muted">Your memories. Your privacy. · {username}</p>
         </div>
         <nav className="flex items-center gap-1 rounded-2xl border border-black/5 bg-white p-1">
+          <Link to="/journal" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Journal" title="Journal">
+            <BookOpen size={19} />
+          </Link>
           <Link to="/settings" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Settings">
             <Settings size={19} />
           </Link>

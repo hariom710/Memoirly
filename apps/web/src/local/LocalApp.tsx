@@ -1,26 +1,16 @@
 import { argon2Kat, fromHex, toHex, vector } from '@memoirly/crypto/fixtures';
 import { createWebProvider } from '@memoirly/crypto/web-provider';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
+import { JournalScreen } from '../components/JournalScreen.js';
 import { todayKey } from '../lib/date.js';
-import { LocalDataSource, type LocalStore, type RevisionInfo, type TrashInfo } from '../lib/data-source.js';
-import type { BackupPreview, Entry, NewEntryInput } from '@memoirly/vault';
+import { LocalDataSource, type LocalStore } from '../lib/data-source.js';
+import { localJournalSource } from '../lib/journal-source.js';
+import type { BackupPreview, Entry } from '@memoirly/vault';
 import { runStoreContract } from '@memoirly/vault';
 
 type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'diary' | 'journal' | 'settings' | 'diagnostics';
 type SaveStatus = 'Saved' | 'Saving…' | 'Error';
-
-interface EditorState {
-  id?: string;
-  title: string;
-  content: string;
-  food: string;
-  tagsText: string;
-  category: string;
-  mood: string;
-  favourite: boolean;
-  pinned: boolean;
-}
 
 const RELEASES_URL = 'https://github.com/hariom710/Memoirly/releases';
 
@@ -57,12 +47,7 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [diagnostics, setDiagnostics] = useState('');
-  const [journal, setJournal] = useState<Entry[]>([]);
-  const [journalDate, setJournalDate] = useState(todayKey());
-  const [search, setSearch] = useState('');
-  const [editor, setEditor] = useState<EditorState | null>(null);
-  const [revisions, setRevisions] = useState<RevisionInfo[]>([]);
-  const [trash, setTrash] = useState<TrashInfo[]>([]);
+  const journalSource = useMemo(() => localJournalSource(ds), [ds]);
   const pressTimer = useRef<number | null>(null);
   const skipNextSave = useRef(false);
 
@@ -97,11 +82,6 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
   }, [ds, screen, autoLockMinutes]);
 
   useEffect(() => {
-    if (screen !== 'journal' || !ds.isUnlocked()) return;
-    ds.listEntries().then(setJournal).catch((error) => setMessage(String(error)));
-  }, [ds, screen]);
-
-  useEffect(() => {
     if (screen !== 'diary' || !ds.isUnlocked()) return;
     let active = true;
     ds.readEntry(date).then((entry) => {
@@ -128,52 +108,6 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
     }, 800);
     return () => window.clearTimeout(timer);
   }, [ds, date, content, food, screen]);
-
-  const refreshJournal = () => {
-    ds.listEntries().then(setJournal).catch((error) => setMessage(String(error)));
-  };
-
-  const startNewEntry = () => setEditor({
-    title: '', content: '', food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false,
-  });
-
-  const startEditEntry = (entry: Entry) => setEditor({
-    id: entry.id,
-    title: entry.title ?? '',
-    content: entry.content,
-    food: entry.food ?? '',
-    tagsText: (entry.tags ?? []).join(', '),
-    category: entry.category ?? '',
-    mood: entry.mood ?? '',
-    favourite: entry.favourite ?? false,
-    pinned: entry.pinned ?? false,
-  });
-
-  const saveEditor = async () => {
-    if (!editor) return;
-    const input: NewEntryInput = {
-      title: editor.title,
-      content: editor.content,
-      food: editor.food,
-      tags: editor.tagsText.split(',').map((tag) => tag.trim()).filter(Boolean),
-      category: editor.category,
-      mood: editor.mood,
-      favourite: editor.favourite,
-      pinned: editor.pinned,
-    };
-    try {
-      if (editor.id) await ds.updateEntry(editor.id, input);
-      else await ds.createEntry(journalDate, input);
-      setEditor(null);
-      setMessage('Entry saved.');
-      refreshJournal();
-    } catch (error) { setMessage(String(error)); }
-  };
-
-  const runSearch = () => {
-    if (!search.trim()) { refreshJournal(); return; }
-    ds.searchEntries(search).then(setJournal).catch((error) => setMessage(String(error)));
-  };
 
   const create = async () => {
     try {
@@ -333,97 +267,7 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
               <textarea aria-label="Diary entry" className="h-64 w-full rounded-xl border p-4" placeholder="Capture a thought…" value={content} onChange={(e) => setContent(e.target.value)} />
             </Card>
           )}
-          {screen === 'journal' && (
-            <div className="space-y-6">
-              <Card>
-                <div className="mb-4 flex flex-wrap items-center gap-3">
-                  <Label htmlFor="journal-date">Date</Label>
-                  <input id="journal-date" type="date" value={journalDate} onChange={(e) => setJournalDate(e.target.value)} className="rounded-xl border p-2" />
-                  <Button onClick={startNewEntry}>New entry</Button>
-                </div>
-                <div className="flex gap-2">
-                  <Input aria-label="Search entries" placeholder="Search decrypted entries…" value={search} onChange={(e) => setSearch(e.target.value)} />
-                  <Button onClick={runSearch}>Search</Button>
-                </div>
-              </Card>
-
-              {editor && (
-                <Card>
-                  <h2 className="mb-3 text-xl font-semibold">{editor.id ? 'Edit entry' : 'New entry'}</h2>
-                  <div className="space-y-3">
-                    <div><Label htmlFor="entry-title">Title</Label><Input id="entry-title" value={editor.title} onChange={(e) => setEditor({ ...editor, title: e.target.value })} /></div>
-                    <textarea aria-label="Journal content" className="h-56 w-full rounded-xl border p-4" placeholder="Write with Markdown…" value={editor.content} onChange={(e) => setEditor({ ...editor, content: e.target.value })} />
-                    <div><Label htmlFor="entry-tags">Tags (comma separated)</Label><Input id="entry-tags" value={editor.tagsText} onChange={(e) => setEditor({ ...editor, tagsText: e.target.value })} /></div>
-                    <div className="flex flex-wrap gap-3">
-                      <div><Label htmlFor="entry-category">Category</Label><Input id="entry-category" value={editor.category} onChange={(e) => setEditor({ ...editor, category: e.target.value })} /></div>
-                      <div><Label htmlFor="entry-mood">Mood</Label><Input id="entry-mood" value={editor.mood} onChange={(e) => setEditor({ ...editor, mood: e.target.value })} /></div>
-                    </div>
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.favourite} onChange={(e) => setEditor({ ...editor, favourite: e.target.checked })} /> Favourite</label>
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.pinned} onChange={(e) => setEditor({ ...editor, pinned: e.target.checked })} /> Pinned</label>
-                    <p className="text-xs text-muted">{ds.wordCount({ date: journalDate, content: editor.content, food: editor.food, updatedAt: '' })} words</p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button onClick={() => void saveEditor()}>Save entry</Button>
-                      {editor.id && <Button onClick={() => { void ds.saveDraft(journalDate, { content: editor.content, title: editor.title }).then(() => setMessage('Draft saved encrypted.')).catch((e) => setMessage(String(e))); }}>Save draft</Button>}
-                      <Button className="bg-lavender text-ink" onClick={() => setEditor(null)}>Cancel</Button>
-                    </div>
-                  </div>
-                </Card>
-              )}
-
-              <Card>
-                <h2 className="mb-3 text-xl font-semibold">Entries</h2>
-                {journal.length === 0 && <p className="text-sm text-muted">No entries yet.</p>}
-                <div className="space-y-3">
-                  {journal.map((entry) => (
-                    <div key={entry.id ?? entry.date} className="rounded-xl border p-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong className="text-sm">{entry.title || 'Untitled'}</strong>
-                        <span className="text-xs text-muted">{entry.date}</span>
-                        {entry.favourite && <span aria-label="Favourite">★</span>}
-                        {entry.pinned && <span aria-label="Pinned">↑</span>}
-                      </div>
-                      <p className="mt-1 whitespace-pre-wrap break-words text-sm">{entry.content.slice(0, 200)}</p>
-                      {(entry.tags?.length ?? 0) > 0 && <p className="mt-1 text-xs text-muted">{entry.tags!.join(', ')}</p>}
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <Button disabled={!entry.id} onClick={() => startEditEntry(entry)}>Edit</Button>
-                        <Button disabled={!entry.id} onClick={() => { setRevisions([]); void ds.listRevisions(entry.id!).then(setRevisions).catch((e) => setMessage(String(e))); }}>History</Button>
-                        <Button disabled={!entry.id} onClick={() => { void ds.moveToTrash(entry.id!).then(() => { setMessage('Entry moved to trash.'); refreshJournal(); }).catch((e) => setMessage(String(e))); }}>Move to trash</Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              {revisions.length > 0 && (
-                <Card>
-                  <h2 className="mb-3 text-xl font-semibold">Revision history</h2>
-                  <div className="space-y-2">
-                    {revisions.map((revision) => (
-                      <div key={revision.id} className="flex items-center gap-3 rounded-xl border p-2 text-sm">
-                        <span className="text-muted">{new Date(revision.savedAt).toLocaleString()}</span>
-                        <span className="truncate">{revision.entry.content.slice(0, 60)}</span>
-                        <Button onClick={() => { void ds.restoreRevision(revision.entry.id!, revision.id).then(() => { setMessage('Revision restored.'); setRevisions([]); refreshJournal(); }).catch((e) => setMessage(String(e))); }}>Restore</Button>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
-
-              <Card>
-                <h2 className="mb-3 text-xl font-semibold">Encrypted trash</h2>
-                <Button onClick={() => { void ds.listTrash().then(setTrash).catch((e) => setMessage(String(e))); }}>Refresh trash</Button>
-                <div className="mt-2 space-y-2">
-                  {trash.map((item) => (
-                    <div key={item.id} className="flex items-center gap-3 rounded-xl border p-2 text-sm">
-                      <span className="truncate">{item.entry.title || item.entry.content.slice(0, 40)}</span>
-                      <Button onClick={() => { void ds.restoreFromTrash(item.id).then(() => { setMessage('Entry restored.'); setTrash([]); refreshJournal(); }).catch((e) => setMessage(String(e))); }}>Restore</Button>
-                      <Button className="bg-lavender text-ink" onClick={() => { void ds.permanentlyDeleteTrash(item.id).then(() => { setMessage('Deleted permanently.'); setTrash([]); }).catch((e) => setMessage(String(e))); }}>Delete forever</Button>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            </div>
-          )}
+          {screen === 'journal' && <JournalScreen source={journalSource} />}
           {screen === 'settings' && (
             <div className="space-y-6">
               <Card>

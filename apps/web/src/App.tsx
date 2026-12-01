@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute.js';
 import Diary from './pages/Diary.js';
+import Journal from './pages/Journal.js';
 import Login from './pages/Login.js';
 import Recovery from './pages/Recovery.js';
 import Register from './pages/Register.js';
@@ -14,6 +15,7 @@ export default function App() {
       <Route path="/recovery" element={<Recovery />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<Diary />} />
+        <Route path="/journal" element={<Journal />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
