@@ -55,6 +55,10 @@ export class TauriVaultStore implements LocalStore {
     if (path) await invoke('backup_save', { path, bytes: [...bytes] });
   }
 
+  async autoBackup(bytes: Uint8Array, retention: number): Promise<void> {
+    await invoke('backup_auto_save', { bytes: [...bytes], retention });
+  }
+
   async openBackup(): Promise<Uint8Array | null> {
     const { open } = await import('@tauri-apps/plugin-dialog');
     const path = await open({ title: 'Open encrypted backup', multiple: false, filters: [{ name: 'JSON', extensions: ['json'] }] });

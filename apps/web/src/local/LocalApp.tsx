@@ -23,7 +23,7 @@ function download(name: string, text: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function LocalApp({ store }: { store?: LocalStore } = {}) {
+export function LocalApp({ store, autoBackup }: { store?: LocalStore; autoBackup?: (bytes: Uint8Array, retention: number) => Promise<void> } = {}) {
   const dsRef = useRef<LocalDataSource | null>(null);
   if (!dsRef.current) dsRef.current = new LocalDataSource(store);
   const ds = dsRef.current;
@@ -41,6 +41,10 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
   const [autoLockMinutes, setAutoLockMinutes] = useState(
     Number(localStorage.getItem('memoirly-auto-lock-minutes') ?? '15'),
   );
+  const [autoBackupEnabled, setAutoBackupEnabled] = useState(localStorage.getItem('memoirly-auto-backup') === '1');
+  const [autoBackupMinutes, setAutoBackupMinutes] = useState(Number(localStorage.getItem('memoirly-auto-backup-minutes') ?? '60'));
+  const [backupRetention, setBackupRetention] = useState(Number(localStorage.getItem('memoirly-backup-retention') ?? '7'));
+  const [trashRetention, setTrashRetention] = useState(Number(localStorage.getItem('memoirly-trash-retention-days') ?? '30'));
   const [importText, setImportText] = useState('');
   const [importPassword, setImportPassword] = useState('');
   const [preview, setPreview] = useState<BackupPreview | null>(null);
@@ -56,7 +60,7 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
   }, [ds]);
 
   useEffect(() => {
-    if (screen !== 'diary' && screen !== 'settings') return;
+    if (screen !== 'diary' && screen !== 'journal' && screen !== 'settings') return;
     let timer: number;
     const reset = () => {
       window.clearTimeout(timer);
@@ -80,6 +84,25 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
       document.removeEventListener('visibilitychange', hidden);
     };
   }, [ds, screen, autoLockMinutes]);
+
+  useEffect(() => {
+    if (screen !== 'diary' && screen !== 'journal' && screen !== 'settings') return;
+    if (!ds.isUnlocked()) return;
+    void ds.pruneTrash(trashRetention).catch((error) => setMessage(String(error)));
+  }, [ds, screen, trashRetention]);
+
+  useEffect(() => {
+    if (!autoBackup || !autoBackupEnabled || !ds.isUnlocked()) return;
+    if (screen !== 'diary' && screen !== 'journal' && screen !== 'settings') return;
+    const run = () => {
+      void ds.exportBackup()
+        .then((text) => autoBackup(new TextEncoder().encode(text), backupRetention))
+        .catch((error) => setMessage(String(error)));
+    };
+    run();
+    const timer = window.setInterval(run, autoBackupMinutes * 60_000);
+    return () => window.clearInterval(timer);
+  }, [ds, screen, autoBackup, autoBackupEnabled, autoBackupMinutes, backupRetention]);
 
   useEffect(() => {
     if (screen !== 'diary' || !ds.isUnlocked()) return;
@@ -286,6 +309,30 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
               </Card>
               <Card>
                 <h2 className="mb-3 text-xl font-semibold">Backup</h2>
+                <div className="mb-3 space-y-2 rounded-xl bg-lavender p-3 text-sm">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={autoBackupEnabled && !!autoBackup} disabled={!autoBackup}
+                      onChange={(e) => { setAutoBackupEnabled(e.target.checked); localStorage.setItem('memoirly-auto-backup', e.target.checked ? '1' : '0'); }} />
+                    Automatic encrypted backups
+                  </label>
+                  {!autoBackup && <p className="text-xs text-muted">Unavailable in the plain browser build; desktop apps only.</p>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Label htmlFor="auto-backup-frequency">Every</Label>
+                    <select id="auto-backup-frequency" value={autoBackupMinutes} onChange={(e) => { const n = Number(e.target.value); setAutoBackupMinutes(n); localStorage.setItem('memoirly-auto-backup-minutes', String(n)); }} className="rounded-xl border p-1">
+                      {[15, 30, 60, 240].map((n) => <option key={n} value={n}>{n} min</option>)}
+                    </select>
+                    <Label htmlFor="backup-retention">Keep</Label>
+                    <select id="backup-retention" value={backupRetention} onChange={(e) => { const n = Number(e.target.value); setBackupRetention(n); localStorage.setItem('memoirly-backup-retention', String(n)); }} className="rounded-xl border p-1">
+                      {[1, 3, 7, 14, 30].map((n) => <option key={n} value={n}>{n} backups</option>)}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="trash-retention">Encrypted trash retention</Label>
+                    <select id="trash-retention" value={trashRetention} onChange={(e) => { const n = Number(e.target.value); setTrashRetention(n); localStorage.setItem('memoirly-trash-retention-days', String(n)); }} className="rounded-xl border p-1">
+                      {[7, 30, 90, 365].map((n) => <option key={n} value={n}>{n} days</option>)}
+                    </select>
+                  </div>
+                </div>
                 <Button onClick={() => { void ds.exportBackup().then((text) => download('memoirly-local-backup.json', text)).catch((e) => setMessage(String(e))); }}>Export encrypted backup</Button>
                 <div className="mt-3"><Label htmlFor="backup-file">Import backup</Label><input id="backup-file" type="file" accept="application/json" onChange={(e) => void importFile(e)} /></div>
                 <div className="mt-2"><Label htmlFor="backup-password">Backup password</Label><Input id="backup-password" type="password" value={importPassword} onChange={(e) => setImportPassword(e.target.value)} /></div>

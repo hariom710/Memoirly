@@ -82,6 +82,16 @@ describe('backup compatibility', () => {
     expect((await target.listEntries('2026-01-02'))[0]?.content).toBe('newer saved version');
   });
 
+  it('prunes expired trash with configurable retention', async () => {
+    const vault = (await createVault(new MemoryVaultStore(), password)).vault;
+    const entry = await vault.createEntry('2026-07-01', { content: 'discardable' });
+    await vault.moveToTrash(entry.id!);
+    expect(await vault.pruneTrash(365)).toBe(0);
+    expect(await vault.listTrash()).toHaveLength(1);
+    expect(await vault.pruneTrash(0)).toBe(1);
+    expect(await vault.listTrash()).toHaveLength(0);
+  });
+
   it('verifies a backup without importing and honours configurable limits', async () => {
     const source = await fullVault();
     const text = await source.exportBackup();

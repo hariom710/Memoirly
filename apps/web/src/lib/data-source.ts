@@ -66,6 +66,7 @@ export interface DataSource {
   listTrash(): Promise<TrashInfo[]>;
   restoreFromTrash(trashId: string): Promise<Entry>;
   permanentlyDeleteTrash(trashId: string): Promise<void>;
+  pruneTrash(retentionDays: number): Promise<number>;
   wordCount(entry: Entry): number;
   saveTemplate(template: { id?: string; name: string; body: string }): Promise<{ id: string; name: string; body: string }>;
   listTemplates(): Promise<Array<{ id: string; name: string; body: string }>>;
@@ -151,6 +152,7 @@ export class LocalDataSource implements DataSource {
   listTrash(): Promise<TrashInfo[]> { return this.require().listTrash(); }
   restoreFromTrash(trashId: string): Promise<Entry> { return this.require().restoreFromTrash(trashId); }
   permanentlyDeleteTrash(trashId: string): Promise<void> { return this.require().permanentlyDeleteTrash(trashId); }
+  pruneTrash(retentionDays: number): Promise<number> { return this.require().pruneTrash(retentionDays); }
   wordCount(entry: Entry): number { return this.require().wordCount(entry); }
   saveTemplate(template: { id?: string; name: string; body: string }): Promise<{ id: string; name: string; body: string }> { return this.require().saveTemplate(template); }
   listTemplates(): Promise<Array<{ id: string; name: string; body: string }>> { return this.require().listTemplates(); }

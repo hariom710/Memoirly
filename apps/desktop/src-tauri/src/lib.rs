@@ -2,6 +2,7 @@ mod blob;
 
 use blob::{BlobOp, BlobStore};
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
 /// Bounded replacement for the old 5 MB gate: 512 MB total, still enforced on file I/O.
@@ -65,6 +66,34 @@ fn backup_open(path: String) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// Automatic encrypted backups: atomic writes via the existing BlobStore, bounded retention.
+#[tauri::command]
+fn backup_auto_save(app: tauri::AppHandle, bytes: Vec<u8>, retention: usize) -> Result<(), String> {
+    if bytes.len() > MAX_BACKUP_BYTES {
+        return Err("Backup file is too large".to_string());
+    }
+    let retention = retention.clamp(1, 50);
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("backups");
+    let store = BlobStore::new(dir);
+    store.init()?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    store.write(&format!("memoirly-{stamp}.json"), bytes)?;
+    let mut names = store.list()?;
+    names.sort();
+    while names.len() > retention {
+        let oldest = names.remove(0);
+        store.delete(&oldest)?;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -78,7 +107,8 @@ pub fn run() {
             blob_batch,
             vault_clear,
             backup_save,
-            backup_open
+            backup_open,
+            backup_auto_save
         ])
         .run(tauri::generate_context!())
         .expect("error while running Memoirly");

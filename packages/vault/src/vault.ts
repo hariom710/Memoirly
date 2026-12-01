@@ -377,6 +377,22 @@ export class Vault {
     await this.store.deleteRecord(id);
   }
 
+  /** Permanently removes trash records older than the configured retention window. */
+  async pruneTrash(retentionDays: number): Promise<number> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 0) throw new Error('Invalid trash retention');
+    const cutoff = Date.now() - retentionDays * 86_400_000;
+    const rows = await this.allOfKind<{ deletedAt: string }>(TRASH_KIND);
+    let removed = 0;
+    for (const row of rows) {
+      const deletedAt = Date.parse(row.value.deletedAt ?? '');
+      if (Number.isFinite(deletedAt) && deletedAt < cutoff) {
+        await this.store.deleteRecord(row.id);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
   /**
    * Decrypt and parse every stored record to detect corruption or tampering.
    * It cannot detect a whole-vault rollback or a record deletion (no global manifest yet).
