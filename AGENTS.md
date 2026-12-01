@@ -25,6 +25,44 @@
 - Update existing documentation and status matrices as work progresses.
 - Never fabricate test results.
 
+## UI/UX Design Standard
+
+All existing and future UI must follow a premium, original Apple-inspired design philosophy.
+
+Use Apple Human Interface Guidelines, fluid interface principles and modern accessible frontend engineering as design references.
+
+Requirements:
+
+- Desktop-first, macOS-inspired application interface.
+- Responsive web layouts for smaller screens.
+- Clean visual hierarchy and intentional whitespace.
+- Shared design tokens for colours, typography, spacing, radii, shadows and motion.
+- System font stack; no unlicensed proprietary fonts.
+- Consistent rounded components.
+- Refined neutral colours and customizable accents.
+- Selective gradients and translucent glass materials.
+- Collapsible sidebar and contextual toolbars.
+- Elegant dialogs, menus, forms and settings.
+- Light, dark, system, sepia and AMOLED themes.
+- Immediate interaction feedback.
+- Natural, interruptible animations.
+- Spring motion where genuinely useful.
+- Accessible keyboard navigation and focus states.
+- Reduced-motion and reduced-transparency support.
+- Consistent loading, empty, error and success states.
+- No decorative or nonfunctional controls.
+- No excessive gradients, shadows, animations or glass effects.
+- No generic template-generated appearance.
+- No copying Apple's branding, proprietary assets or exact layouts.
+
+Prefer existing components, CSS and dependencies. Use CSS for simple animations. Introduce animation libraries only when justified.
+
+Preserve all functionality, encryption, offline operation and the 30 MB installer gate.
+
+Apply these principles to all new UI immediately. Reserve the comprehensive redesign and visual consistency audit for Phase 6.
+
+Do not introduce native mobile code.
+
 ## Mandatory final report
 
 Every task must end with a full report covering:
