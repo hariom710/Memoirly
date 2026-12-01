@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { NewEntryInput } from '@memoirly/vault';
-import type { JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
+import type { JournalFilters, JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
 import { CONTENT_FORMAT } from '../lib/markdown.js';
 import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
@@ -24,7 +24,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   const [message, setMessage] = useState('');
   const [journal, setJournal] = useState<JournalRecord[]>([]);
   const [date, setDate] = useState(todayKey());
-  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<JournalFilters>({});
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [revisions, setRevisions] = useState<JournalRevision[]>([]);
   const [trash, setTrash] = useState<JournalRecord[]>([]);
@@ -83,8 +83,12 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   };
 
   const runSearch = () => {
-    if (!search.trim()) { refresh(); return; }
-    source.searchEntries(search).then(setJournal).catch((error) => setMessage(String(error)));
+    source.queryEntries(filters).then(setJournal).catch((error) => setMessage(String(error)));
+  };
+
+  const clearFilters = () => {
+    setFilters({});
+    refresh();
   };
 
   const useTemplate = (template: JournalTemplate) => {
@@ -116,9 +120,36 @@ export function JournalScreen({ source }: { source: JournalSource }) {
           <input id="journal-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-xl border p-2" />
           <Button onClick={startNew}>New entry</Button>
         </div>
-        <div className="flex gap-2">
-          <Input aria-label="Search entries" placeholder="Search decrypted entries…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="grid gap-3 md:grid-cols-2">
+          <Input aria-label="Search entries" placeholder="Search decrypted entries…" value={filters.query ?? ''} onChange={(e) => setFilters({ ...filters, query: e.target.value })} />
+          <Input aria-label="Tag filter" placeholder="Tag" value={filters.tag ?? ''} onChange={(e) => setFilters({ ...filters, tag: e.target.value })} />
+          <Input aria-label="Category filter" placeholder="Category" value={filters.category ?? ''} onChange={(e) => setFilters({ ...filters, category: e.target.value })} />
+          <Input aria-label="Mood filter" placeholder="Mood" value={filters.mood ?? ''} onChange={(e) => setFilters({ ...filters, mood: e.target.value })} />
+          <div><Label htmlFor="filter-from">From</Label><input id="filter-from" type="date" value={filters.from ?? ''} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="w-full rounded-xl border p-2" /></div>
+          <div><Label htmlFor="filter-to">To</Label><input id="filter-to" type="date" value={filters.to ?? ''} onChange={(e) => setFilters({ ...filters, to: e.target.value })} className="w-full rounded-xl border p-2" /></div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!filters.favouritesOnly} onChange={(e) => setFilters({ ...filters, favouritesOnly: e.target.checked })} /> Favourites only</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!filters.pinnedOnly} onChange={(e) => setFilters({ ...filters, pinnedOnly: e.target.checked })} /> Pinned only</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!filters.includeTrash} onChange={(e) => setFilters({ ...filters, includeTrash: e.target.checked })} /> Include trash</label>
+          <div>
+            <Label htmlFor="sort-by">Sort by</Label>
+            <select id="sort-by" value={filters.sortBy ?? 'updated'} onChange={(e) => setFilters({ ...filters, sortBy: e.target.value as JournalFilters['sortBy'] })} className="w-full rounded-xl border p-2">
+              <option value="updated">Modification date</option>
+              <option value="created">Creation date</option>
+              <option value="title">Title</option>
+              <option value="words">Word count</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="sort-dir">Direction</Label>
+            <select id="sort-dir" value={filters.sortDir ?? 'desc'} onChange={(e) => setFilters({ ...filters, sortDir: e.target.value as JournalFilters['sortDir'] })} className="w-full rounded-xl border p-2">
+              <option value="desc">Newest / highest first</option>
+              <option value="asc">Oldest / lowest first</option>
+            </select>
+          </div>
+        </div>
+        <div className="mt-3 flex gap-2">
           <Button onClick={runSearch}>Search</Button>
+          <Button className="bg-lavender text-ink" onClick={clearFilters}>Clear all filters</Button>
         </div>
       </Card>
 

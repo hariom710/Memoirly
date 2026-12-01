@@ -2,7 +2,7 @@ import type { SessionKeys } from '@memoirly/crypto';
 import type { NewEntryInput } from '@memoirly/vault';
 import { api, put } from './api.js';
 import { decryptString, encryptString } from './crypto-client.js';
-import type { JournalRecord, JournalRevision, JournalSource } from './journal-source.js';
+import { filterAndSortJournal, type JournalFilters, type JournalRecord, type JournalRevision, type JournalSource } from './journal-source.js';
 import type { JournalTemplate } from './templates.js';
 import { CONTENT_FORMAT } from './markdown.js';
 
@@ -61,7 +61,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
     for (const entry of entries) {
       result.push(remember(await decrypt(entry.recordCt), entry.version));
     }
-    return result;
+    return result.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
   };
 
   const withVersion = async (id: string, patch: Partial<NewEntryInput>): Promise<JournalRecord> => {
@@ -162,6 +162,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
         mood: input.mood ?? '',
         favourite: input.favourite ?? false,
         pinned: input.pinned ?? false,
+        createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
       const saved = await api<WireEntry>('/journal/entries', {
@@ -186,6 +187,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
         mood: input.mood ?? '',
         favourite: false,
         pinned: false,
+        createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
       const saved = await api<WireEntry>('/journal/entries', {
@@ -202,6 +204,18 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       return (await list('')).filter((record) =>
         [record.title, record.content, record.food, ...(record.tags ?? [])].join(' ').toLowerCase().includes(needle),
       );
+    },
+    queryEntries: async (filters: JournalFilters) => {
+      const records = filters.includeTrash ? await (async () => {
+        const { entries } = await api<{ entries: WireEntry[] }>('/journal/entries?includeTrash=true');
+        const result: JournalRecord[] = [];
+        for (const entry of entries) {
+          if (!entry.deletedAt) continue;
+          result.push(remember(await decrypt(entry.recordCt), entry.version));
+        }
+        return result;
+      })() : await list('');
+      return filterAndSortJournal(records, filters, (entry) => (entry.content ?? '').trim().split(/\s+/).filter(Boolean).length);
     },
     listRevisions: async (entryId) => {
       const { revisions } = await api<{ revisions: WireRevision[] }>(`/journal/entries/${entryId}/revisions`);

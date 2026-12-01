@@ -16,6 +16,58 @@ export interface JournalRevision {
   entry: JournalRecord;
 }
 
+export interface JournalFilters {
+  query?: string;
+  tag?: string;
+  category?: string;
+  mood?: string;
+  from?: string;
+  to?: string;
+  favouritesOnly?: boolean;
+  pinnedOnly?: boolean;
+  includeTrash?: boolean;
+  sortBy?: 'created' | 'updated' | 'title' | 'words';
+  sortDir?: 'asc' | 'desc';
+}
+
+const EMPTY_FILTERS: JournalFilters = {};
+
+/** All filtering happens on decrypted records in memory; no plaintext index is written. */
+export function filterAndSortJournal(
+  records: JournalRecord[],
+  filters: JournalFilters,
+  wordCount: (entry: Entry) => number,
+): JournalRecord[] {
+  const f = { ...EMPTY_FILTERS, ...filters };
+  const needle = f.query?.trim().toLowerCase();
+  const result = records.filter((record) => {
+    if (needle && ![record.title, record.content, record.food, ...(record.tags ?? [])].join(' ').toLowerCase().includes(needle)) return false;
+    if (f.tag && !(record.tags ?? []).some((tag) => tag.toLowerCase() === f.tag!.toLowerCase())) return false;
+    if (f.category && (record.category ?? '').toLowerCase() !== f.category.toLowerCase()) return false;
+    if (f.mood && (record.mood ?? '').toLowerCase() !== f.mood.toLowerCase()) return false;
+    if (f.from && record.date < f.from) return false;
+    if (f.to && record.date > f.to) return false;
+    if (f.favouritesOnly && !record.favourite) return false;
+    if (f.pinnedOnly && !record.pinned) return false;
+    return true;
+  });
+  const value = (record: JournalRecord): string | number => {
+    switch (f.sortBy) {
+      case 'title': return (record.title ?? '').toLowerCase();
+      case 'words': return wordCount(record);
+      case 'created': return record.createdAt ?? record.updatedAt ?? '';
+      default: return record.updatedAt ?? '';
+    }
+  };
+  result.sort((a, b) => {
+    const left = value(a);
+    const right = value(b);
+    const order = left < right ? -1 : left > right ? 1 : 0;
+    return f.sortDir === 'asc' ? order : -order;
+  });
+  return result;
+}
+
 export interface TemplateSource {
   list(): Promise<JournalTemplate[]>;
   save(template: { id?: string; name: string; body: string; updatedAt?: string }): Promise<JournalTemplate>;
@@ -31,6 +83,7 @@ export interface JournalSource {
   saveDraft(date: string, input: NewEntryInput): Promise<JournalRecord>;
   updateEntry(id: string, patch: Partial<NewEntryInput>): Promise<JournalRecord>;
   searchEntries(query: string): Promise<JournalRecord[]>;
+  queryEntries(filters: JournalFilters): Promise<JournalRecord[]>;
   listRevisions(entryId: string): Promise<JournalRevision[]>;
   restoreRevision(entryId: string, revisionId: string): Promise<JournalRecord>;
   moveToTrash(id: string): Promise<void>;
@@ -59,6 +112,12 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
     saveDraft: async (date, input) => asRecord(await ds.saveDraft(date, input)),
     updateEntry: async (id, patch) => asRecord(await ds.updateEntry(id, patch)),
     searchEntries: async (query) => (await ds.searchEntries(query)).map((entry) => asRecord(entry)),
+    queryEntries: async (filters) => {
+      const records = filters.includeTrash
+        ? (await ds.listTrash()).map((item) => asRecord(item.entry, item.id))
+        : (await ds.listEntries()).filter((entry) => entry.id).map((entry) => asRecord(entry));
+      return filterAndSortJournal(records, filters, (entry) => ds.wordCount(entry));
+    },
     listRevisions: async (id) =>
       (await ds.listRevisions(id)).map((revision) => ({
         id: revision.id,

@@ -43,6 +43,7 @@ export interface Entry {
   kind?: string;
   /** Canonical body format; absent means legacy plain text. */
   contentFormat?: string;
+  createdAt?: string;
 }
 
 export interface NewEntryInput {

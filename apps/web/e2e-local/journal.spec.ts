@@ -37,6 +37,7 @@ test('advanced journal: multiple entries, search, revisions and trash', async ({
   await page.getByRole('button', { name: 'Edit' }).first().click();
   await page.getByLabel('Journal content').fill('edited first thought');
   await page.getByRole('button', { name: 'Save entry' }).click();
+  await expect(page.getByText('Entry saved.')).toBeVisible();
   await page.getByRole('button', { name: 'History' }).first().click();
   await expect(page.getByText('Revision history')).toBeVisible();
   await page.getByRole('button', { name: 'Restore' }).first().click();

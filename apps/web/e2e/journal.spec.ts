@@ -57,6 +57,7 @@ test('server journal: parity, ciphertext-only transport, revisions and trash', a
   await page.getByRole('button', { name: 'Edit' }).first().click();
   await page.getByLabel('Journal content').fill('an edited private thought');
   await page.getByRole('button', { name: 'Save entry' }).click();
+  await expect(page.getByText('Entry saved.')).toBeVisible();
   await page.getByRole('button', { name: 'History' }).first().click();
   await expect(page.getByText('Revision history')).toBeVisible();
   await page.getByRole('button', { name: 'Restore' }).first().click();
