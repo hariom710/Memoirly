@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BookOpen, Lock, LogOut, Settings } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { post } from '../lib/api.js';
+import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
 import { useSession } from '../lib/session.js';
 import { Wordmark } from './Brand.js';
 
@@ -11,18 +12,21 @@ function useAutoLock() {
   const lock = useSession((state) => state.lock);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
+    const lockNow = () => { lock(); clearSensitiveClipboard(); };
     const reset = () => {
       clearTimeout(timer);
-      timer = setTimeout(lock, IDLE_MS);
+      timer = setTimeout(lockNow, IDLE_MS);
     };
     const events = ['pointerdown', 'keydown', 'focus'] as const;
     events.forEach((event) => window.addEventListener(event, reset));
-    window.addEventListener('beforeunload', lock);
+    window.addEventListener('beforeunload', lockNow);
+    const stopLockEvents = watchLockEvents(lockNow);
     reset();
     return () => {
       clearTimeout(timer);
       events.forEach((event) => window.removeEventListener(event, reset));
-      window.removeEventListener('beforeunload', lock);
+      window.removeEventListener('beforeunload', lockNow);
+      stopLockEvents();
     };
   }, [lock]);
 }
@@ -33,9 +37,10 @@ export function Layout() {
   const navigate = useNavigate();
   useAutoLock();
 
+  const lockNow = () => { lock(); clearSensitiveClipboard(); };
   const logout = async () => {
     await post('/auth/logout', {});
-    lock();
+    lockNow();
     navigate('/login');
   };
 
@@ -53,7 +58,7 @@ export function Layout() {
           <Link to="/settings" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Settings">
             <Settings size={19} />
           </Link>
-          <button onClick={lock} className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Lock vault" title="Lock vault">
+          <button onClick={lockNow} className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Lock vault" title="Lock vault">
             <Lock size={19} />
           </button>
           <button onClick={logout} className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Log out" title="Log out">

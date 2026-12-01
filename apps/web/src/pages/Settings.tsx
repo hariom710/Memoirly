@@ -27,6 +27,7 @@ import {
   unlockWithRecovery,
 } from '../lib/crypto-client.js';
 import { markConflicted, queueWrite } from '../lib/outbox.js';
+import { passwordStrength } from '../lib/password-strength.js';
 import { useSession } from '../lib/session.js';
 
 const passwordSchema = z
@@ -74,7 +75,7 @@ export default function Settings() {
   const [importSecret, setImportSecret] = useState('');
   const [importBusy, setImportBusy] = useState(false);
   const [importMessage, setImportMessage] = useState('');
-  const { register, handleSubmit, reset, setError, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, reset, setError, watch, formState: { errors, isSubmitting } } =
     useForm<PasswordForm>({ resolver: zodResolver(passwordSchema) });
 
   const vault = () => api<{ username: string; envelope: VaultEnvelope }>('/account/vault');
@@ -333,6 +334,7 @@ export default function Settings() {
           <div>
             <Label htmlFor="next-password">New password</Label>
             <Input id="next-password" type="password" autoComplete="new-password" {...register('next')} />
+            <p className="mt-1 text-xs text-muted">Strength: {passwordStrength(watch('next') ?? '').label}</p>
             <ErrorText>{errors.next?.message}</ErrorText>
           </div>
           <div>

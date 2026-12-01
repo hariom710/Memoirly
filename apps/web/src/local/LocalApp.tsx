@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
 import { JournalScreen } from '../components/JournalScreen.js';
 import { todayKey } from '../lib/date.js';
+import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
+import { passwordStrength } from '../lib/password-strength.js';
 import { LocalDataSource, type LocalStore } from '../lib/data-source.js';
 import { localJournalSource } from '../lib/journal-source.js';
 import type { BackupPreview, Entry } from '@memoirly/vault';
@@ -62,26 +64,22 @@ export function LocalApp({ store, autoBackup }: { store?: LocalStore; autoBackup
   useEffect(() => {
     if (screen !== 'diary' && screen !== 'journal' && screen !== 'settings') return;
     let timer: number;
+    const doLock = () => {
+      ds.lock();
+      clearSensitiveClipboard();
+      setScreen('unlock');
+    };
     const reset = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        ds.lock();
-        setScreen('unlock');
-      }, autoLockMinutes * 60_000);
+      timer = window.setTimeout(doLock, autoLockMinutes * 60_000);
     };
-    const hidden = () => {
-      if (document.hidden) {
-        ds.lock();
-        setScreen('unlock');
-      }
-    };
+    const stopLockEvents = watchLockEvents(doLock);
     for (const event of ['pointerdown', 'keydown'] as const) window.addEventListener(event, reset);
-    document.addEventListener('visibilitychange', hidden);
     reset();
     return () => {
       window.clearTimeout(timer);
       for (const event of ['pointerdown', 'keydown'] as const) window.removeEventListener(event, reset);
-      document.removeEventListener('visibilitychange', hidden);
+      stopLockEvents();
     };
   }, [ds, screen, autoLockMinutes]);
 
@@ -229,13 +227,13 @@ export function LocalApp({ store, autoBackup }: { store?: LocalStore; autoBackup
     setDiagnostics(lines.join('\n'));
   };
 
-  const strength = password.length >= 16 ? 'strong' : password.length >= 12 ? 'acceptable' : 'too short';
+  const strength = passwordStrength(password).label;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-brand">Memoirly <span className="text-sm text-muted">(local)</span></h1>
-        {ds.isUnlocked() && <Button onClick={() => { ds.lock(); setScreen('unlock'); }}>Lock vault</Button>}
+        {ds.isUnlocked() && <Button onClick={() => { ds.lock(); clearSensitiveClipboard(); setScreen('unlock'); }}>Lock vault</Button>}
       </header>
       {message && <p role="status" className="rounded-xl bg-lavender p-3 text-sm">{message}</p>}
 
