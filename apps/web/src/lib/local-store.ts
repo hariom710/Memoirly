@@ -10,11 +10,11 @@ const HEADER_KEY = 'v';
  * Production server-mode builds never import this module.
  */
 export class IndexedDbVaultStore implements VaultStore {
-  constructor(private readonly db?: IDBPDatabase) {}
+  constructor(private readonly db?: IDBPDatabase, private readonly namespace = '') {}
 
   private async open(): Promise<IDBPDatabase> {
     if (this.db) return this.db;
-    return openDB(DB_NAME, 1, {
+    return openDB(this.namespace ? `${DB_NAME}-${this.namespace}` : DB_NAME, 1, {
       upgrade(database) {
         if (!database.objectStoreNames.contains('header')) database.createObjectStore('header');
         if (!database.objectStoreNames.contains('records')) database.createObjectStore('records');

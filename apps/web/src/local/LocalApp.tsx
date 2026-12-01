@@ -7,7 +7,9 @@ import { todayKey } from '../lib/date.js';
 import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
 import { passwordStrength } from '../lib/password-strength.js';
 import { LocalDataSource, type LocalStore } from '../lib/data-source.js';
+import { IndexedDbVaultStore } from '../lib/local-store.js';
 import { localJournalSource } from '../lib/journal-source.js';
+import { addVaultId, listVaultIds, removeVaultId } from '../lib/vault-registry.js';
 import type { BackupPreview, Entry } from '@memoirly/vault';
 import { runStoreContract } from '@memoirly/vault';
 
@@ -25,9 +27,22 @@ function download(name: string, text: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function LocalApp({ store, autoBackup }: { store?: LocalStore; autoBackup?: (bytes: Uint8Array, retention: number) => Promise<void> } = {}) {
+export function LocalApp({
+  store,
+  storeFactory,
+  autoBackup,
+}: {
+  store?: LocalStore;
+  storeFactory?: (namespace?: string) => LocalStore;
+  autoBackup?: (bytes: Uint8Array, retention: number) => Promise<void>;
+} = {}) {
+  const defaultFactory = (namespace?: string) => store ?? new IndexedDbVaultStore(undefined, namespace);
+  const factory = storeFactory ?? defaultFactory;
+  const storeFor = (id: string | null) => factory(id && id !== 'default' ? id : undefined);
+  const [vaultIds, setVaultIds] = useState<string[]>(() => listVaultIds());
+  const [activeId, setActiveId] = useState<string | null>(() => listVaultIds()[0] ?? null);
   const dsRef = useRef<LocalDataSource | null>(null);
-  if (!dsRef.current) dsRef.current = new LocalDataSource(store);
+  if (!dsRef.current) dsRef.current = new LocalDataSource(storeFor(activeId));
   const ds = dsRef.current;
   const [screen, setScreen] = useState<Screen>('loading');
   const [message, setMessage] = useState('');
@@ -130,9 +145,42 @@ export function LocalApp({ store, autoBackup }: { store?: LocalStore; autoBackup
     return () => window.clearTimeout(timer);
   }, [ds, date, content, food, screen]);
 
+  const switchVault = (id: string) => {
+    ds.lock();
+    clearSensitiveClipboard();
+    dsRef.current = new LocalDataSource(storeFor(id));
+    setActiveId(id);
+    setScreen('unlock');
+  };
+
+  const createVault = () => {
+    ds.lock();
+    const id = crypto.randomUUID();
+    dsRef.current = new LocalDataSource(storeFor(id));
+    setActiveId(id);
+    setVaultIds(addVaultId(id));
+    setPassword('');
+    setConfirm('');
+    setScreen('create');
+  };
+
+  const deleteCurrentVault = async () => {
+    await ds.wipe();
+    const remaining = removeVaultId(activeId ?? '');
+    setVaultIds(remaining);
+    const next = remaining[0] ?? null;
+    dsRef.current = new LocalDataSource(storeFor(next));
+    setActiveId(next);
+    setScreen(next ? 'unlock' : 'create');
+  };
+
   const create = async () => {
     try {
       const made = await ds.create(password);
+      if (!activeId) {
+        setActiveId('default');
+        setVaultIds(addVaultId('default'));
+      }
       setRecoveryKey(made.recoveryKey);
       setScreen('proof');
       setMessage('');
@@ -233,9 +281,27 @@ export function LocalApp({ store, autoBackup }: { store?: LocalStore; autoBackup
     <div className="mx-auto max-w-3xl space-y-6 p-6">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-brand">Memoirly <span className="text-sm text-muted">(local)</span></h1>
-        {ds.isUnlocked() && <Button onClick={() => { ds.lock(); clearSensitiveClipboard(); setScreen('unlock'); }}>Lock vault</Button>}
+        {ds.isUnlocked() && (
+          <div className="flex gap-2">
+            <Button onClick={createVault}>New vault</Button>
+            <Button onClick={() => { ds.lock(); clearSensitiveClipboard(); setScreen('unlock'); }}>Lock vault</Button>
+          </div>
+        )}
       </header>
       {message && <p role="status" className="rounded-xl bg-lavender p-3 text-sm">{message}</p>}
+
+      {(screen === 'create' || screen === 'unlock') && vaultIds.length > 0 && (
+        <Card>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="vault-select">Vault</Label>
+            <select id="vault-select" value={activeId ?? ''} onChange={(e) => switchVault(e.target.value)} className="rounded-xl border p-2">
+              {vaultIds.map((id) => <option key={id} value={id}>{id.slice(0, 12)}</option>)}
+            </select>
+            <Button onClick={createVault}>New vault</Button>
+          </div>
+          <p className="mt-2 text-xs text-muted">Vaults are independent. Each has its own password, recovery key and encrypted records. Only opaque ids are stored outside the vault.</p>
+        </Card>
+      )}
 
       {screen === 'create' && (
         <Card>
@@ -332,6 +398,7 @@ export function LocalApp({ store, autoBackup }: { store?: LocalStore; autoBackup
                   </div>
                 </div>
                 <Button onClick={() => { void ds.exportBackup().then((text) => download('memoirly-local-backup.json', text)).catch((e) => setMessage(String(e))); }}>Export encrypted backup</Button>
+                <p className="mt-1 text-xs text-muted">Portable vault: this encrypted file can be imported into any desktop install with its password or recovery key. It is re-encrypted under the new vault key.</p>
                 <div className="mt-3"><Label htmlFor="backup-file">Import backup</Label><input id="backup-file" type="file" accept="application/json" onChange={(e) => void importFile(e)} /></div>
                 <div className="mt-2"><Label htmlFor="backup-password">Backup password</Label><Input id="backup-password" type="password" value={importPassword} onChange={(e) => setImportPassword(e.target.value)} /></div>
                 <div className="mt-2 flex gap-2">
@@ -350,7 +417,7 @@ export function LocalApp({ store, autoBackup }: { store?: LocalStore; autoBackup
                   {[1, 5, 15, 30, 60].map((n) => <option key={n} value={n}>{n} min</option>)}
                 </select>
                 <div className="mt-3"><Button onClick={() => window.open(RELEASES_URL, '_blank')}>View releases on GitHub</Button></div>
-                <div className="mt-4"><Label htmlFor="delete-confirm">Delete vault (type DELETE and enter password)</Label><Input id="delete-confirm" value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} /><Input aria-label="Delete password" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} /><Button className="mt-2" disabled={deleteConfirm !== 'DELETE'} onClick={() => { void ds.unlock(deletePassword).then(() => { ds.wipe(); setScreen('create'); setMessage('Vault deleted.'); }).catch((e) => setMessage(String(e))); }}>Delete vault</Button></div>
+                <div className="mt-4"><Label htmlFor="delete-confirm">Delete vault (type DELETE and enter password)</Label><Input id="delete-confirm" value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} /><Input aria-label="Delete password" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} /><Button className="mt-2" disabled={deleteConfirm !== 'DELETE'} onClick={() => { void ds.unlock(deletePassword).then(() => void deleteCurrentVault().then(() => setMessage('Vault deleted.'))).catch((e) => setMessage(String(e))); }}>Delete vault</Button></div>
                 <p
                   className="mt-6 cursor-pointer text-xs text-muted"
                   onPointerDown={() => { pressTimer.current = window.setTimeout(() => void runDiagnostics().then(() => setScreen('diagnostics')), 800); }}

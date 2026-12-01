@@ -73,6 +73,38 @@ test('custom templates are encrypted and reusable offline', async ({ page }) => 
   await expect(page.getByLabel('Journal content')).toContainText('remember this detail');
 });
 
+test('independent vaults keep separate encrypted entries', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await page.getByLabel('Password (12+ characters)').fill('first-vault-password-123');
+  await page.getByLabel('Confirm password').fill('first-vault-password-123');
+  await page.getByRole('button', { name: 'Create vault' }).click();
+  const firstKey = (await page.getByTestId('recovery-key').innerText()).trim();
+  await page.getByLabel('Type the key again to continue').fill(firstKey);
+  await page.getByRole('button', { name: /I saved it/ }).click();
+  await page.getByLabel('Date').fill('2026-08-01');
+  await page.getByLabel('Diary entry').fill('entry in first vault');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+  await page.waitForTimeout(1200);
+
+  await page.getByRole('button', { name: 'New vault' }).click();
+  await page.getByLabel('Password (12+ characters)').fill('second-vault-password-123');
+  await page.getByLabel('Confirm password').fill('second-vault-password-123');
+  await page.getByRole('button', { name: 'Create vault' }).click();
+  const secondKey = (await page.getByTestId('recovery-key').innerText()).trim();
+  await page.getByLabel('Type the key again to continue').fill(secondKey);
+  await page.getByRole('button', { name: /I saved it/ }).click();
+  await page.getByLabel('Date').fill('2026-08-01');
+  await expect(page.getByLabel('Diary entry')).toHaveValue('');
+  await page.getByLabel('Diary entry').fill('entry in second vault');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+  await page.waitForTimeout(1200);
+  await expect(page.getByLabel('Diary entry')).toHaveValue('entry in second vault');
+  await page.getByRole('button', { name: 'Lock vault' }).click();
+  const options = await page.locator('#vault-select option').count();
+  expect(options).toBe(2);
+});
+
 test('focus mode hides controls and restores them on Escape', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/');

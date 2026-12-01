@@ -8,10 +8,11 @@ import '../index.css';
 
 setDefaultCryptoProvider(createWebProvider());
 
-const store = new TauriVaultStore();
+const storeFactory = (namespace?: string) => new TauriVaultStore(namespace);
+const first = storeFactory();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <LocalApp store={store} autoBackup={(bytes, retention) => store.autoBackup(bytes, retention)} />
+    <LocalApp store={first} storeFactory={storeFactory} autoBackup={(bytes, retention) => first.autoBackup(bytes, retention)} />
   </StrictMode>,
 );
