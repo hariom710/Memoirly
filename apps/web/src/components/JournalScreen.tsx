@@ -31,6 +31,11 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   const [templates, setTemplates] = useState<JournalTemplate[]>([]);
   const [templateEditor, setTemplateEditor] = useState<{ id?: string; name: string; body: string; updatedAt?: string } | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<string | null>(null);
+  const [focus, setFocus] = useState(false);
+  const [width, setWidth] = useState<'narrow' | 'normal' | 'wide'>('normal');
+  const [fontSize, setFontSize] = useState(16);
+  const [showWords, setShowWords] = useState(true);
+  const [saveStatus, setSaveStatus] = useState('Saved');
 
   const refresh = () => {
     source.listEntries().then(setJournal).catch((error) => setMessage(String(error)));
@@ -43,6 +48,36 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   };
 
   useEffect(() => { refresh(); refreshTemplates(); }, [source]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        setFocus((current) => !current);
+      } else if (event.key === 'Escape') {
+        setFocus(false);
+      }
+    };
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setFocus(false);
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!focus) return;
+    void document.documentElement.requestFullscreen?.().catch(() => { /* WebView may not support it */ });
+  }, [focus]);
+
+  const exitFocus = () => {
+    setFocus(false);
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+  };
 
   const startNew = () => setEditor({
     title: '', content: '', food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false,
@@ -74,12 +109,14 @@ export function JournalScreen({ source }: { source: JournalSource }) {
       pinned: editor.pinned,
     };
     try {
+      setSaveStatus('Saving…');
       if (editor.id) await source.updateEntry(editor.id, input);
       else await source.createEntry(date, input);
       setEditor(null);
+      setSaveStatus('Saved');
       setMessage('Entry saved.');
       refresh();
-    } catch (error) { setMessage(String(error)); }
+    } catch (error) { setSaveStatus('Error'); setMessage(String(error)); }
   };
 
   const runSearch = () => {
@@ -114,6 +151,31 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   return (
     <div className="space-y-6">
       {message && <p role="status" className="rounded-xl bg-lavender p-3 text-sm">{message}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted" data-testid="journal-save-status">{saveStatus}</span>
+        <Button aria-label={focus ? 'Exit focus mode' : 'Focus mode'} onClick={() => (focus ? exitFocus() : setFocus(true))}>
+          {focus ? 'Exit focus mode (Esc)' : 'Focus mode (Ctrl+Shift+F)'}
+        </Button>
+      </div>
+      {focus && (
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border p-3 text-sm">
+          <label className="flex items-center gap-2">
+            Width
+            <select aria-label="Writing width" value={width} onChange={(e) => setWidth(e.target.value as typeof width)} className="rounded-xl border p-1">
+              <option value="narrow">Narrow</option>
+              <option value="normal">Normal</option>
+              <option value="wide">Wide</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            Font size
+            <input aria-label="Font size" type="number" min={12} max={28} value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))} className="w-20 rounded-xl border p-1" />
+          </label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={showWords} onChange={(e) => setShowWords(e.target.checked)} /> Show word count</label>
+        </div>
+      )}
+      {!focus && (
+      <>
       <Card>
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <Label htmlFor="journal-date">Date</Label>
@@ -188,9 +250,12 @@ export function JournalScreen({ source }: { source: JournalSource }) {
           </div>
         )}
       </Card>
+      </>
+      )}
 
       {editor && (
-        <Card>
+        <Card className={focus ? (width === 'narrow' ? 'mx-auto max-w-2xl' : width === 'wide' ? 'max-w-none' : 'mx-auto max-w-4xl') : ''}>
+          <div style={focus ? { fontSize } : undefined}>
           <h2 className="mb-3 text-xl font-semibold">{editor.id ? 'Edit entry' : 'New entry'}</h2>
           <div className="space-y-3">
             <div><Label htmlFor="entry-title">Title</Label><Input id="entry-title" value={editor.title} onChange={(e) => setEditor({ ...editor, title: e.target.value })} /></div>
@@ -202,18 +267,23 @@ export function JournalScreen({ source }: { source: JournalSource }) {
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.favourite} onChange={(e) => setEditor({ ...editor, favourite: e.target.checked })} /> Favourite</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.pinned} onChange={(e) => setEditor({ ...editor, pinned: e.target.checked })} /> Pinned</label>
-            <p className="text-xs text-muted">
-              {source.wordCount({ date, content: editor.content, food: editor.food, updatedAt: '' })} words
-            </p>
+            {showWords && (
+              <p className="text-xs text-muted">
+                {source.wordCount({ date, content: editor.content, food: editor.food, updatedAt: '' })} words
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => void saveEditor()}>Save entry</Button>
               {editor.id && <Button onClick={() => { void source.saveDraft(date, { content: editor.content, title: editor.title }).then(() => setMessage('Draft saved encrypted.')).catch((e) => setMessage(String(e))); }}>Save draft</Button>}
               <Button className="bg-lavender text-ink" onClick={() => setEditor(null)}>Cancel</Button>
             </div>
           </div>
+          </div>
         </Card>
       )}
 
+      {!focus && (
+      <>
       <Card>
         <h2 className="mb-3 text-xl font-semibold">Entries</h2>
         {journal.length === 0 && <p className="text-sm text-muted">No entries yet.</p>}
@@ -266,6 +336,8 @@ export function JournalScreen({ source }: { source: JournalSource }) {
           ))}
         </div>
       </Card>
+      </>
+      )}
     </div>
   );
 }

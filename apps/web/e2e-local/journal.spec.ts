@@ -72,3 +72,24 @@ test('custom templates are encrypted and reusable offline', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
   await expect(page.getByLabel('Journal content')).toContainText('remember this detail');
 });
+
+test('focus mode hides controls and restores them on Escape', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await page.getByLabel('Password (12+ characters)').fill('focus-password-123');
+  await page.getByLabel('Confirm password').fill('focus-password-123');
+  await page.getByRole('button', { name: 'Create vault' }).click();
+  const key = (await page.getByTestId('recovery-key').innerText()).trim();
+  await page.getByLabel('Type the key again to continue').fill(key);
+  await page.getByRole('button', { name: /I saved it/ }).click();
+  await page.getByRole('button', { name: 'Journal' }).click();
+
+  await page.getByRole('button', { name: 'Focus mode' }).click();
+  await expect(page.getByText('Templates')).toHaveCount(0);
+  await expect(page.getByLabel('Writing width')).toBeVisible();
+  await page.getByLabel('Writing width').selectOption('wide');
+  await expect(page.getByLabel('Font size')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Templates')).toBeVisible();
+  await expect(page.getByTestId('journal-save-status')).toHaveText('Saved');
+});
