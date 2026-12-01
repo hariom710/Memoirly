@@ -41,6 +41,8 @@ interface ImportPreview {
   backup: EncryptedBackup;
   counts: PreviewCounts;
   destination: Map<string, DestinationEntry>;
+  journal: Map<string, { version: number; updatedAt: string }>;
+  templates: Map<string, { version: number; updatedAt: string }>;
 }
 
 async function rotateAuthRecord(
@@ -152,11 +154,31 @@ export default function Settings() {
         }
       }
       const counts = previewImport(backup.entries, destination);
-      setPreview({
-        backup,
-        counts,
-        destination: new Map(destination.map((entry) => [entry.date, entry])),
-      });
+      const journal = new Map<string, { version: number; updatedAt: string }>();
+      for (const record of backup.journalEntries ?? []) {
+        try {
+          const existing = await api<{ version: number; updatedAt: string }>(`/journal/entries/${record.id}`);
+          journal.set(record.id, existing);
+        } catch (error) {
+          if (!(error instanceof ApiError && error.status === 404)) throw error;
+        }
+      }
+      const templates = new Map<string, { version: number; updatedAt: string }>();
+      const remoteTemplates = await api<{ templates: Array<{ id: string; version: number; updatedAt: string }> }>('/journal/templates');
+      for (const template of remoteTemplates.templates) templates.set(template.id, { version: template.version, updatedAt: template.updatedAt });
+      for (const record of backup.journalEntries ?? []) {
+        const existing = journal.get(record.id);
+        if (!existing) counts.added += 1;
+        else if (Date.parse(existing.updatedAt) > Date.parse(record.updatedAt)) counts.skippedNewer += 1;
+        else counts.changed += 1;
+      }
+      for (const template of backup.journalTemplates ?? []) {
+        const existing = templates.get(template.id);
+        if (!existing) counts.added += 1;
+        else if (Date.parse(existing.updatedAt) > Date.parse(template.updatedAt)) counts.skippedNewer += 1;
+        else counts.changed += 1;
+      }
+      setPreview({ backup, counts, destination: new Map(destination.map((entry) => [entry.date, entry])), journal, templates });
       setImportMessage(
         `${counts.added} to add, ${counts.changed} to change, ${counts.skippedNewer} newer saved entries skipped.`,
       );
@@ -227,6 +249,58 @@ export default function Settings() {
           }
         } catch (error) {
           throw new Error(`Could not import ${entry.date}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      for (const record of preview.backup.journalEntries ?? []) {
+        const existing = preview.journal.get(record.id);
+        if (existing && Date.parse(existing.updatedAt) > Date.parse(record.updatedAt)) {
+          skipped += 1;
+          continue;
+        }
+        try {
+          const plain = await decryptString(sourceKeys.content, record.recordCt);
+          const body = { recordCt: await encryptString(keys.content, plain), formatVersion: record.formatVersion };
+          if (existing) {
+            await put(`/journal/entries/${record.id}`, body, `"${existing.version}"`);
+            changed += 1;
+          } else {
+            await api('/journal/entries', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: record.id, date: record.date, kind: record.kind, ...body }),
+            });
+            added += 1;
+            if (record.deletedAt) {
+              await api(`/journal/entries/${record.id}/trash`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
+                body: '{}',
+              });
+            }
+          }
+        } catch (error) {
+          throw new Error(`Could not import journal entry ${record.id}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      for (const template of preview.backup.journalTemplates ?? []) {
+        const existingAt = preview.templates.get(template.id);
+        if (existingAt && Date.parse(existingAt.updatedAt) > Date.parse(template.updatedAt)) {
+          skipped += 1;
+          continue;
+        }
+        const nameCt = await encryptString(keys.content, await decryptString(sourceKeys.content, template.nameCt));
+        const bodyCt = await encryptString(keys.content, await decryptString(sourceKeys.content, template.bodyCt));
+        const payload = { id: template.id, nameCt, bodyCt, formatVersion: template.formatVersion };
+        if (existingAt) {
+          await put(`/journal/templates/${template.id}`, payload, `"${existingAt.version}"`);
+          changed += 1;
+        } else {
+          await api('/journal/templates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          added += 1;
         }
       }
       setPreview(null);

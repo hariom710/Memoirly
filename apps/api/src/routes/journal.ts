@@ -326,6 +326,7 @@ export async function journalRoutes(app: FastifyInstance): Promise<void> {
     nameCt: toBase64Url(row.nameCt),
     bodyCt: toBase64Url(row.bodyCt),
     formatVersion: row.formatVersion,
+    version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   });
@@ -388,16 +389,18 @@ export async function journalRoutes(app: FastifyInstance): Promise<void> {
       const match = Array.isArray(request.headers['if-match'])
         ? request.headers['if-match'][0]
         : request.headers['if-match'];
-      if (!match) throw new HttpError(400, 'If-Match with the template timestamp is required');
+      const expected = Number.parseInt(String(match ?? '').replace(/"/g, ''), 10);
+      if (!Number.isInteger(expected)) throw new HttpError(400, 'If-Match with the template version is required');
       const [saved] = await db
         .update(journalTemplates)
         .set({
           nameCt: fromBase64Url(request.body.nameCt),
           bodyCt: fromBase64Url(request.body.bodyCt),
           formatVersion: request.body.formatVersion,
+          version: sql`${journalTemplates.version} + 1`,
           updatedAt: new Date(),
         })
-        .where(and(eq(journalTemplates.id, request.params.id), eq(journalTemplates.userId, request.userId!), eq(journalTemplates.updatedAt, new Date(match))))
+        .where(and(eq(journalTemplates.id, request.params.id), eq(journalTemplates.userId, request.userId!), eq(journalTemplates.version, expected)))
         .returning();
       if (!saved) {
         const [existing] = await db

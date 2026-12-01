@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const password = 'journal-server-password-123';
 const date = '2026-05-06';
@@ -92,4 +93,39 @@ test('server templates are ciphertext-only and reusable', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Use template' }).last().click();
   await expect(page.getByLabel('Journal content')).toContainText('remember this detail');
+});
+
+test('encrypted backup carries journal records and templates without plaintext', async ({ page }) => {
+  test.setTimeout(120_000);
+  await registerAndLogin(page);
+  await page.getByRole('link', { name: 'Journal' }).click();
+  await page.getByRole('button', { name: 'New entry' }).click();
+  await page.getByLabel('Title').fill('Backup entry');
+  await page.getByLabel('Journal content').fill('backup secret body');
+  await page.getByRole('button', { name: 'Save entry' }).click();
+  await expect(page.getByText('Entry saved.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'New template' }).click();
+  await page.getByLabel('Template name').fill('Backup template');
+  await page.getByLabel('Template body').fill('backup template secret');
+  await page.getByRole('button', { name: 'Save template' }).click();
+  await expect(page.getByText('Template saved encrypted.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export memoir' }).click();
+  const download = await downloadPromise;
+  const backup = await readFile((await download.path())!, 'utf8');
+  expect(backup).toContain('"journalEntries"');
+  expect(backup).toContain('"journalTemplates"');
+  expect(backup).not.toContain('backup secret body');
+  expect(backup).not.toContain('Backup template');
+
+  await page.getByLabel('Backup file').setInputFiles({
+    name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(backup),
+  });
+  await expect(page.getByRole('status')).toContainText('to add');
+  await page.getByLabel('Backup password or recovery key').fill(password);
+  await page.getByRole('button', { name: 'Import entries' }).click();
+  await expect(page.getByRole('status')).toContainText('Imported');
 });

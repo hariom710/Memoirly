@@ -4,6 +4,7 @@ export interface JournalTemplate {
   body: string;
   builtIn: boolean;
   updatedAt?: string;
+  version?: number;
 }
 
 /** Public defaults, deliberately not encrypted — they contain no personal text. */

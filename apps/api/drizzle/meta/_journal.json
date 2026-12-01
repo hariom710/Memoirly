@@ -50,6 +50,13 @@
       "when": 1796089426781,
       "tag": "0006_oval_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796093179414,
+      "tag": "0007_spicy_grandmaster",
+      "breakpoints": true
     }
   ]
 }

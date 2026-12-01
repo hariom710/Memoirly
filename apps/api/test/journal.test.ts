@@ -191,9 +191,31 @@ describe('v2 journal API', () => {
     const other = await signedIn();
     expect((await other.client.request('PUT', `/api/journal/templates/${id}`, {
       id, nameCt, bodyCt, formatVersion: 2,
-    }, { 'if-match': list.body.templates[0]!.updatedAt })).status).toBe(404);
+    }, { 'if-match': '1' })).status).toBe(404);
     expect((await other.client.request('DELETE', `/api/journal/templates/${id}`)).status).toBe(404);
     expect((await client.request('DELETE', `/api/journal/templates/${id}`)).status).toBe(204);
+  });
+
+  it('encrypted account export includes v2 records and templates', async () => {
+    const { client, keys } = await signedIn();
+    await client.request('POST', '/api/journal/entries', {
+      id: randomUUID(), date, kind: 'entry',
+      recordCt: await encrypted(keys, { title: 'Exported title', content: 'exported secret' }),
+      formatVersion: 2,
+    });
+    await client.request('POST', '/api/journal/templates', {
+      id: randomUUID(),
+      nameCt: await encryptString(keys.content, 'Exported template'),
+      bodyCt: await encryptString(keys.content, 'template secret'),
+      formatVersion: 2,
+    });
+    const exported = await client.request<{ journalEntries: unknown[]; journalTemplates: unknown[] }>('GET', '/api/account/export');
+    expect(exported.body.journalEntries).toHaveLength(1);
+    expect(exported.body.journalTemplates).toHaveLength(1);
+    const dump = JSON.stringify(exported.body);
+    expect(dump).not.toContain('exported secret');
+    expect(dump).not.toContain('Exported title');
+    expect(dump).not.toContain('template secret');
   });
 
   it('coexists with legacy one-per-day diary records', async () => {

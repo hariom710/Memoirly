@@ -1,4 +1,5 @@
 import type { VaultEnvelope } from '@memoirly/crypto';
+import { journalEntrySchema, journalTemplateSchema } from '@memoirly/shared';
 import { z } from 'zod/v4';
 import { api } from './api.js';
 
@@ -36,9 +37,13 @@ export const encryptedBackupSchema = z.object({
   username: z.string().min(1),
   envelope: envelopeSchema,
   entries: z.array(entrySchema),
+  journalEntries: z.array(journalEntrySchema).optional(),
+  journalTemplates: z.array(journalTemplateSchema).optional(),
 });
 
 export type BackupEntry = z.infer<typeof entrySchema>;
+export type BackupJournalEntry = NonNullable<EncryptedBackup['journalEntries']>[number];
+export type BackupJournalTemplate = NonNullable<EncryptedBackup['journalTemplates']>[number];
 export type EncryptedBackup = z.infer<typeof encryptedBackupSchema> & { envelope: VaultEnvelope };
 export interface DestinationEntry {
   date: string;
@@ -85,6 +90,8 @@ export async function fetchEncryptedBackup(): Promise<EncryptedBackup> {
     username: string;
     envelope: VaultEnvelope;
     entries: BackupEntry[];
+    journalEntries?: Array<z.infer<typeof journalEntrySchema>>;
+    journalTemplates?: Array<z.infer<typeof journalTemplateSchema>>;
   }>('/account/export');
   return {
     app: 'memoirly',
@@ -94,6 +101,8 @@ export async function fetchEncryptedBackup(): Promise<EncryptedBackup> {
     username: backup.username,
     envelope: backup.envelope,
     entries: backup.entries,
+    journalEntries: backup.journalEntries ?? [],
+    journalTemplates: backup.journalTemplates ?? [],
   };
 }
 

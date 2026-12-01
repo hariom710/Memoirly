@@ -29,7 +29,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   const [revisions, setRevisions] = useState<JournalRevision[]>([]);
   const [trash, setTrash] = useState<JournalRecord[]>([]);
   const [templates, setTemplates] = useState<JournalTemplate[]>([]);
-  const [templateEditor, setTemplateEditor] = useState<{ id?: string; name: string; body: string; updatedAt?: string } | null>(null);
+  const [templateEditor, setTemplateEditor] = useState<{ id?: string; name: string; body: string; version?: number } | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<string | null>(null);
   const [focus, setFocus] = useState(false);
   const [width, setWidth] = useState<'narrow' | 'normal' | 'wide'>('normal');
@@ -228,7 +228,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
               <Button className="px-2 py-1 text-xs" onClick={() => useTemplate(template)}>Use template</Button>
               {!template.builtIn && (
                 <>
-                  <Button className="px-2 py-1 text-xs" onClick={() => setTemplateEditor({ id: template.id, name: template.name, body: template.body, updatedAt: template.updatedAt })}>Edit template</Button>
+                  <Button className="px-2 py-1 text-xs" onClick={() => setTemplateEditor({ id: template.id, name: template.name, body: template.body, version: template.version })}>Edit template</Button>
                   <Button className="px-2 py-1 text-xs" onClick={() => setTemplateEditor({ name: `${template.name} copy`, body: template.body })}>Duplicate</Button>
                   <Button className="px-2 py-1 text-xs bg-lavender text-ink" onClick={() => { void source.templates.remove(template.id).then(() => { setMessage('Template deleted.'); refreshTemplates(); }).catch((e) => setMessage(String(e))); }}>Delete template</Button>
                 </>

@@ -141,6 +141,7 @@ export const journalTemplateSchema = z.object({
   nameCt: b64urlSchema,
   bodyCt: b64urlSchema,
   formatVersion: z.number().int(),
+  version: z.number().int(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -168,6 +169,9 @@ export const exportSchema = z.object({
   username: usernameSchema,
   envelope: envelopeSchema,
   entries: z.array(entrySchema),
+  /** Additive v2 data. Old v1-only readers ignore these fields. */
+  journalEntries: z.array(journalEntrySchema).optional(),
+  journalTemplates: z.array(journalTemplateSchema).optional(),
 });
 
 export const tokenPairSchema = z.object({

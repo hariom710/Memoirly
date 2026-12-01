@@ -11,7 +11,7 @@ import {
 import { fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
 import { z } from 'zod/v4';
 import { db } from '../db/index.js';
-import { entries, sessions, users } from '../db/schema.js';
+import { entries, journalEntries, journalTemplates, sessions, users } from '../db/schema.js';
 import { requireUser } from '../plugins/require-user.js';
 import { csrfUnlessBearer } from '../plugins/csrf.js';
 import { getServerSetup, normalizeUsername, opaqueServer } from '../lib/opaque.js';
@@ -151,6 +151,16 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
         .from(entries)
         .where(eq(entries.userId, request.userId!))
         .orderBy(asc(entries.entryDate));
+      const journalRows = await db
+        .select()
+        .from(journalEntries)
+        .where(eq(journalEntries.userId, request.userId!))
+        .orderBy(asc(journalEntries.entryDate));
+      const templateRows = await db
+        .select()
+        .from(journalTemplates)
+        .where(eq(journalTemplates.userId, request.userId!))
+        .orderBy(asc(journalTemplates.createdAt));
       return {
         username: user.username,
         envelope: {
@@ -165,6 +175,26 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
           formatVersion: entry.formatVersion,
           version: entry.version,
           updatedAt: entry.updatedAt.toISOString(),
+        })),
+        journalEntries: journalRows.map((entry) => ({
+          id: entry.id,
+          date: entry.entryDate,
+          kind: entry.kind as 'entry' | 'draft',
+          recordCt: toBase64Url(entry.recordCt),
+          formatVersion: entry.formatVersion,
+          version: entry.version,
+          createdAt: entry.createdAt.toISOString(),
+          updatedAt: entry.updatedAt.toISOString(),
+          deletedAt: entry.deletedAt ? entry.deletedAt.toISOString() : null,
+        })),
+        journalTemplates: templateRows.map((template) => ({
+          id: template.id,
+          nameCt: toBase64Url(template.nameCt),
+          bodyCt: toBase64Url(template.bodyCt),
+          formatVersion: template.formatVersion,
+          version: template.version,
+          createdAt: template.createdAt.toISOString(),
+          updatedAt: template.updatedAt.toISOString(),
         })),
       };
     },

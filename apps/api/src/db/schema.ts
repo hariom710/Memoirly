@@ -85,6 +85,7 @@ export const journalTemplates = pgTable(
     nameCt: bytea('name_ct').notNull(),
     bodyCt: bytea('body_ct').notNull(),
     formatVersion: smallint('format_version').notNull().default(2),
+    version: integer('version').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

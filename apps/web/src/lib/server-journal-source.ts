@@ -30,6 +30,7 @@ interface WireTemplate {
   nameCt: string;
   bodyCt: string;
   formatVersion: number;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -101,6 +102,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
     body: await decryptString(keys.content, row.bodyCt),
     builtIn: false,
     updatedAt: row.updatedAt,
+    version: row.version,
   });
 
   return {
@@ -118,10 +120,10 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
           bodyCt: await encryptString(keys.content, template.body),
           formatVersion: FORMAT_VERSION,
         };
-        if (template.updatedAt) {
+        if (template.version !== undefined) {
           const row = await api<WireTemplate>(`/journal/templates/${template.id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'If-Match': template.updatedAt },
+            headers: { 'Content-Type': 'application/json', 'If-Match': String(template.version) },
             body: JSON.stringify(payload),
           });
           return decryptTemplate(row);

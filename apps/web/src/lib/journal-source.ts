@@ -70,7 +70,7 @@ export function filterAndSortJournal(
 
 export interface TemplateSource {
   list(): Promise<JournalTemplate[]>;
-  save(template: { id?: string; name: string; body: string; updatedAt?: string }): Promise<JournalTemplate>;
+  save(template: { id?: string; name: string; body: string; version?: number }): Promise<JournalTemplate>;
   remove(id: string): Promise<void>;
 }
 
