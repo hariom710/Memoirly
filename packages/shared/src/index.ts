@@ -76,6 +76,58 @@ export const dateListSchema = z.object({
   dates: z.array(dateSchema),
 });
 
+/** v2 journal records: the whole entry, including metadata, is ciphertext. */
+export const journalKindSchema = z.enum(['entry', 'draft']);
+export const journalIdSchema = z.string().uuid();
+
+export const journalEntryUpsertSchema = z.object({
+  id: journalIdSchema,
+  date: dateSchema,
+  kind: journalKindSchema.default('entry'),
+  recordCt: b64urlSchema.min(1).max(MAX_CONTENT_CT_CHARS),
+  formatVersion: z.number().int().min(2),
+});
+
+export const journalEntryUpdateSchema = z.object({
+  recordCt: b64urlSchema.min(1).max(MAX_CONTENT_CT_CHARS),
+  formatVersion: z.number().int().min(2),
+});
+
+export const journalEntrySchema = z.object({
+  id: journalIdSchema,
+  date: dateSchema,
+  kind: journalKindSchema,
+  recordCt: b64urlSchema,
+  formatVersion: z.number().int(),
+  version: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  deletedAt: z.string().nullable(),
+});
+
+export const journalEntryListSchema = z.object({
+  entries: z.array(journalEntrySchema),
+});
+
+export const journalRevisionUpsertSchema = z.object({
+  id: journalIdSchema,
+  entryId: journalIdSchema,
+  recordCt: b64urlSchema.min(1).max(MAX_CONTENT_CT_CHARS),
+  formatVersion: z.number().int().min(2),
+});
+
+export const journalRevisionSchema = z.object({
+  id: journalIdSchema,
+  entryId: journalIdSchema,
+  recordCt: b64urlSchema,
+  formatVersion: z.number().int(),
+  savedAt: z.string(),
+});
+
+export const journalRevisionListSchema = z.object({
+  revisions: z.array(journalRevisionSchema),
+});
+
 export const vaultSchema = z.object({
   username: usernameSchema,
   envelope: envelopeSchema,
