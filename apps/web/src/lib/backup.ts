@@ -4,7 +4,8 @@ import { z } from 'zod/v4';
 import { api } from './api.js';
 
 export const BACKUP_FORMAT_VERSION = 1;
-export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+export { MAX_BACKUP_BYTES, getBackupLimitBytes } from './backup-limit.js';
+import { MAX_BACKUP_BYTES } from './backup-limit.js';
 
 const b64url = z.string().regex(/^[A-Za-z0-9_-]+$/);
 
@@ -56,8 +57,8 @@ export interface PreviewCounts {
   skippedNewer: number;
 }
 
-export function parseBackup(text: string, sizeBytes: number): EncryptedBackup {
-  if (sizeBytes > MAX_BACKUP_BYTES) {
+export function parseBackup(text: string, sizeBytes: number, limit = MAX_BACKUP_BYTES): EncryptedBackup {
+  if (sizeBytes > limit) {
     throw new Error(`Backup file is too large (limit ${MAX_BACKUP_BYTES / (1024 * 1024)} MB).`);
   }
   let json: unknown;

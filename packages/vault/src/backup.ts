@@ -5,6 +5,7 @@ import {
   BACKUP_FORMAT_VERSION,
   ENTRY_KIND,
   MAX_BACKUP_BYTES,
+  MAX_RECORD_BYTES,
   type Entry,
   type VaultHeader,
 } from './constants.js';
@@ -31,8 +32,8 @@ export const READABLE_EXPORT_WARNING =
 
 const b64url = /^[A-Za-z0-9_-]*$/;
 
-export function parseBackup(text: string, sizeBytes: number): BackupFile {
-  if (sizeBytes > MAX_BACKUP_BYTES) throw new Error(`Backup file is too large (limit ${MAX_BACKUP_BYTES / (1024 * 1024)} MB)`);
+export function parseBackup(text: string, sizeBytes: number, limit = MAX_BACKUP_BYTES): BackupFile {
+  if (sizeBytes > limit) throw new Error(`Backup file is too large (limit ${Math.floor(limit / (1024 * 1024))} MB)`);
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -48,6 +49,7 @@ export function parseBackup(text: string, sizeBytes: number): BackupFile {
   if (typeof backup.records !== 'object' || backup.records === null) throw new Error('Invalid backup records');
   for (const [id, blob] of Object.entries(backup.records)) {
     if (!b64url.test(id) || typeof blob !== 'string' || !b64url.test(blob)) throw new Error('Invalid backup record');
+    if (blob.length > MAX_RECORD_BYTES) throw new Error(`Backup record exceeds the ${Math.floor(MAX_RECORD_BYTES / (1024 * 1024))} MB record limit`);
   }
   if (typeof backup.integrity !== 'string' || !b64url.test(backup.integrity)) throw new Error('Invalid backup integrity');
   return { ...backup, header, records: backup.records, integrity: backup.integrity } as BackupFile;
@@ -147,6 +149,17 @@ export async function previewBackup(
     else result.changed += 1;
   }
   return result;
+}
+
+/** Verify a backup without importing anything: manifest, header and every record. */
+export async function verifyBackup(
+  backup: BackupFile,
+  secret: string,
+  provider: CryptoProvider = getCryptoProvider(),
+  kind: 'password' | 'recovery' = 'password',
+): Promise<{ ok: true; records: number }> {
+  const records = await sourceEntries(backup, secret, kind, provider);
+  return { ok: true, records: records.length };
 }
 
 export async function importBackup(

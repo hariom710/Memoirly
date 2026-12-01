@@ -1,10 +1,10 @@
 import {
-  MAX_BACKUP_BYTES,
   createVault,
   exportReadable as vaultExportReadable,
   importBackup as vaultImportBackup,
   parseBackup,
   previewBackup as vaultPreviewBackup,
+  verifyBackup as vaultVerifyBackup,
   unlockWithPassword,
   unlockWithRecoveryKey,
   type BackupPreview,
@@ -12,6 +12,7 @@ import {
   type NewEntryInput,
   type Vault,
 } from '@memoirly/vault';
+import { getBackupLimitBytes } from './backup-limit.js';
 import { IndexedDbVaultStore } from './local-store.js';
 import type { VaultStore } from '@memoirly/vault/store';
 
@@ -46,6 +47,8 @@ export interface DataSource {
   changePassword(current: string, next: string): Promise<void>;
   regenerateRecoveryKey(): Promise<string>;
   exportBackup(): Promise<string>;
+  audit(): Promise<{ ok: boolean; checked: number; issues: Array<{ id: string; reason: string }> }>;
+  verifyBackup(text: string, password: string): Promise<{ ok: true; records: number }>;
   previewBackup(text: string, password: string): Promise<BackupPreview>;
   importBackup(text: string, password: string): Promise<BackupPreview>;
   exportReadable(): Promise<Entry[]>;
@@ -113,16 +116,22 @@ export class LocalDataSource implements DataSource {
   changePassword(current: string, next: string): Promise<void> { return this.require().changePassword(current, next); }
   regenerateRecoveryKey(): Promise<string> { return this.require().regenerateRecoveryKey(); }
   exportBackup(): Promise<string> { return this.require().exportBackup(); }
+  audit() { return this.require().audit(); }
+
+  async verifyBackup(text: string, password: string): Promise<{ ok: true; records: number }> {
+    const size = new TextEncoder().encode(text).length;
+    return vaultVerifyBackup(parseBackup(text, size), password);
+  }
 
   async previewBackup(text: string, password: string): Promise<BackupPreview> {
     const size = new TextEncoder().encode(text).length;
-    if (size > MAX_BACKUP_BYTES) throw new Error('Backup file is too large');
+    if (size > getBackupLimitBytes()) throw new Error('Backup file is too large');
     return vaultPreviewBackup(parseBackup(text, size), this.require(), password);
   }
 
   async importBackup(text: string, password: string): Promise<BackupPreview> {
     const size = new TextEncoder().encode(text).length;
-    if (size > MAX_BACKUP_BYTES) throw new Error('Backup file is too large');
+    if (size > getBackupLimitBytes()) throw new Error('Backup file is too large');
     const backup = parseBackup(text, size);
     return vaultImportBackup(backup, this.require(), password);
   }

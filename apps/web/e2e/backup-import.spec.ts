@@ -124,10 +124,12 @@ test('rejects a wrong-format file', async ({ page }) => {
 test('rejects an oversized file', async ({ page }) => {
   await registerAndLogin(page);
   await page.getByRole('link', { name: 'Settings' }).click();
+  // Configurable cap keeps the test small while enforcing the same code path.
+  await page.evaluate(() => localStorage.setItem('memoirly-max-backup-bytes', String(6 * 1024 * 1024)));
   await fileInput(page).setInputFiles({
     name: 'huge.json',
     mimeType: 'application/json',
-    buffer: Buffer.alloc(6 * 1024 * 1024, 0x20),
+    buffer: Buffer.alloc(6 * 1024 * 1024 + 1, 0x20),
   });
   await expect(page.getByRole('status')).toContainText(/too large/);
   await expect(page.getByRole('button', { name: 'Import entries' })).toHaveCount(0);

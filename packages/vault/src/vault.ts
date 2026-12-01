@@ -8,6 +8,7 @@ import {
 } from '@memoirly/crypto';
 import { concatBytes, fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
 import {
+  ALL_RECORD_KINDS,
   KEY_BYTES,
   MAX_ENTRY_BODY_BYTES,
   SALT_BYTES,
@@ -374,6 +375,50 @@ export class Vault {
 
   async deleteTemplate(id: string): Promise<void> {
     await this.store.deleteRecord(id);
+  }
+
+  /**
+   * Decrypt and parse every stored record to detect corruption or tampering.
+   * It cannot detect a whole-vault rollback or a record deletion (no global manifest yet).
+   */
+  async audit(): Promise<{ ok: boolean; checked: number; issues: Array<{ id: string; reason: string }> }> {
+    const keys = this.unlocked();
+    const issues: Array<{ id: string; reason: string }> = [];
+    const ids = await this.store.listRecordIds();
+    for (const id of ids) {
+      const bytes = await this.store.getRecord(id);
+      if (!bytes) {
+        issues.push({ id, reason: 'record missing after listing' });
+        continue;
+      }
+      try {
+        const { iv, ciphertext, version } = decodeRecord(bytes);
+        const idBytes = fromBase64Url(id);
+        if (version === 1) {
+          const plain = await this.provider.decrypt(keys.content, iv, ciphertext, recordAad(keys.vaultId, idBytes));
+          JSON.parse(decoder.decode(plain));
+        } else {
+          let readable = false;
+          for (const kind of ALL_RECORD_KINDS) {
+            try {
+              const plain = await this.provider.decrypt(
+                keys.content,
+                iv,
+                ciphertext,
+                recordAadV2(keys.vaultId, idBytes, kind),
+              );
+              JSON.parse(decoder.decode(plain));
+              readable = true;
+              break;
+            } catch { /* try the next known kind */ }
+          }
+          if (!readable) throw new Error('no known kind decrypts this record');
+        }
+      } catch (error) {
+        issues.push({ id, reason: error instanceof Error ? error.message : 'corrupt record' });
+      }
+    }
+    return { ok: issues.length === 0, checked: ids.length, issues };
   }
 
   async changePassword(currentPassword: string, nextPassword: string): Promise<void> {

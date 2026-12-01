@@ -10,7 +10,13 @@ export const TAG_BYTES = 16;
 export const VAULT_ID_BYTES = 16;
 export const SALT_BYTES = 16;
 export const KEY_BYTES = 32;
-export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+/** Replaces the old fixed 5 MB gate. Still bounded: no unlimited imports. */
+export const MAX_BACKUP_BYTES = 512 * 1024 * 1024;
+export const LEGACY_MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+/** Single encrypted record (and future attachment) ceiling. */
+export const MAX_RECORD_BYTES = 25 * 1024 * 1024;
+/** Streaming framing unit for large records and backups. */
+export const BACKUP_CHUNK_BYTES = 1024 * 1024;
 
 export const KDF_BOUNDS = {
   m: { min: 8192, max: 262144 },

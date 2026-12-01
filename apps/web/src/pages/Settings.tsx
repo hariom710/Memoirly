@@ -11,6 +11,7 @@ import { ApiError, api, post, put } from '../lib/api.js';
 import {
   downloadJson,
   fetchEncryptedBackup,
+  getBackupLimitBytes,
   parseBackup,
   previewImport,
   type DestinationEntry,
@@ -144,7 +145,7 @@ export default function Settings() {
     setImportMessage('');
     if (!file) return;
     try {
-      const backup = parseBackup(await file.text(), file.size);
+      const backup = parseBackup(await file.text(), file.size, getBackupLimitBytes());
       const destination: DestinationEntry[] = [];
       for (const entry of backup.entries) {
         try {

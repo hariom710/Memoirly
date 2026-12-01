@@ -4,7 +4,8 @@ use blob::{BlobOp, BlobStore};
 use std::path::PathBuf;
 use tauri::Manager;
 
-const MAX_BACKUP_BYTES: usize = 5 * 1024 * 1024;
+/// Bounded replacement for the old 5 MB gate: 512 MB total, still enforced on file I/O.
+const MAX_BACKUP_BYTES: usize = 512 * 1024 * 1024;
 
 fn store(app: &tauri::AppHandle) -> Result<BlobStore, String> {
     let dir: PathBuf = app

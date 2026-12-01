@@ -196,6 +196,10 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
         lines.push(`VaultStore contract: ${contract.every((c) => c.ok) ? 'PASS' : `FAIL (${contract.filter((c) => !c.ok).map((c) => c.name).join(', ')})`}`);
       } else lines.push('VaultStore contract: SKIP (no vault header)');
     } catch (error) { lines.push(`VaultStore contract: FAIL (${String(error)})`); }
+    try {
+      const audit = await ds.audit();
+      lines.push(`Vault audit: ${audit.ok ? 'PASS' : `FAIL (${audit.issues.length} of ${audit.checked} records)`}`);
+    } catch (error) { lines.push(`Vault audit: FAIL (${String(error)})`); }
     const storage = `${JSON.stringify({ ...localStorage })}${JSON.stringify({ ...sessionStorage })}`;
     lines.push(`Storage plaintext scan: ${storage.includes(password) || storage.includes(date) ? 'FAIL' : 'PASS'}`);
     lines.push(`Platform: ${navigator.userAgent}`);
@@ -285,7 +289,11 @@ export function LocalApp({ store }: { store?: LocalStore } = {}) {
                 <Button onClick={() => { void ds.exportBackup().then((text) => download('memoirly-local-backup.json', text)).catch((e) => setMessage(String(e))); }}>Export encrypted backup</Button>
                 <div className="mt-3"><Label htmlFor="backup-file">Import backup</Label><input id="backup-file" type="file" accept="application/json" onChange={(e) => void importFile(e)} /></div>
                 <div className="mt-2"><Label htmlFor="backup-password">Backup password</Label><Input id="backup-password" type="password" value={importPassword} onChange={(e) => setImportPassword(e.target.value)} /></div>
-                <div className="mt-2 flex gap-2"><Button onClick={() => void previewImport()}>Preview</Button>{preview && <Button onClick={() => void runImport()}>Import now</Button>}</div>
+                <div className="mt-2 flex gap-2">
+                  <Button onClick={() => void previewImport()}>Preview</Button>
+                  <Button onClick={() => { void ds.verifyBackup(importText, importPassword).then((result) => setMessage(`Backup verified: ${result.records} records.`)).catch((error) => setMessage(String(error))); }}>Verify backup</Button>
+                  {preview && <Button onClick={() => void runImport()}>Import now</Button>}
+                </div>
                 {preview && <p className="mt-2 text-sm">Add {preview.added}, change {preview.changed}, skip {preview.skippedNewer} newer entries.</p>}
                 <Button className="mt-3 bg-lavender text-ink" onClick={() => { void ds.exportReadable().then((entries: Entry[]) => download('memoirly-local-readable.json', JSON.stringify(entries, null, 2))).catch((e) => setMessage(String(e))); }}>Export as readable text</Button>
                 <p className="mt-1 text-xs text-red-600">Readable export contains plaintext. Anyone with the file can read your diary.</p>

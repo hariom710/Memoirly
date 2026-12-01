@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   ENTRY_KIND,
   MAX_BACKUP_BYTES,
+  MAX_RECORD_BYTES,
   MemoryVaultStore,
   createVault,
   exportReadable,
   importBackup,
   parseBackup,
   previewBackup,
+  verifyBackup,
 } from '../src/index.js';
 
 const password = 'compatibility-password-123';
@@ -78,6 +80,31 @@ describe('backup compatibility', () => {
     expect(await previewBackup(backup, target, password)).toMatchObject({ skippedNewer: 1 });
     await importBackup(backup, target, password);
     expect((await target.listEntries('2026-01-02'))[0]?.content).toBe('newer saved version');
+  });
+
+  it('verifies a backup without importing and honours configurable limits', async () => {
+    const source = await fullVault();
+    const text = await source.exportBackup();
+    const backup = parseBackup(text, text.length, 512 * 1024 * 1024);
+    expect(await verifyBackup(backup, password)).toEqual({ ok: true, records: 6 });
+    await expect(verifyBackup(backup, 'wrong-password-12345')).rejects.toThrow();
+    expect(() => parseBackup(text, MAX_BACKUP_BYTES + 1)).toThrow(/too large/);
+    expect(() => parseBackup(text, text.length, 10)).toThrow(/too large/);
+    expect(MAX_RECORD_BYTES).toBe(25 * 1024 * 1024);
+  });
+
+  it('audits all records and reports corruption', async () => {
+    const vault = await fullVault();
+    expect(await vault.audit()).toMatchObject({ ok: true });
+    const ids = await vault.store.listRecordIds();
+    const target = ids[0]!;
+    const bytes = (await vault.store.getRecord(target))!;
+    bytes[bytes.length - 1] = bytes[bytes.length - 1]! ^ 1;
+    await vault.store.putRecord(target, bytes);
+    const result = await vault.audit();
+    expect(result.ok).toBe(false);
+    expect(result.issues.some((issue) => issue.id === target)).toBe(true);
+    expect(result.checked).toBe(ids.length);
   });
 
   it('rejects malformed backup records', async () => {
