@@ -41,11 +41,14 @@ export interface Entry {
   pinned?: boolean;
   /** Record kind; absent means legacy `entry`. */
   kind?: string;
+  /** Canonical body format; absent means legacy plain text. */
+  contentFormat?: string;
 }
 
 export interface NewEntryInput {
   title?: string;
   content: string;
+  contentFormat?: string;
   food?: string;
   tags?: string[];
   category?: string;

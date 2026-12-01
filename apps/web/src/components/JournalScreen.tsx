@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { NewEntryInput } from '@memoirly/vault';
 import type { JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
+import { CONTENT_FORMAT } from '../lib/markdown.js';
 import { Button, Card, Input, Label } from './ui.js';
+import { RichTextEditor } from './RichTextEditor.js';
 
 interface EditorState {
   id?: string;
@@ -53,6 +55,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
     const input: NewEntryInput = {
       title: editor.title,
       content: editor.content,
+      contentFormat: CONTENT_FORMAT,
       food: editor.food,
       tags: editor.tagsText.split(',').map((tag) => tag.trim()).filter(Boolean),
       category: editor.category,
@@ -94,7 +97,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
           <h2 className="mb-3 text-xl font-semibold">{editor.id ? 'Edit entry' : 'New entry'}</h2>
           <div className="space-y-3">
             <div><Label htmlFor="entry-title">Title</Label><Input id="entry-title" value={editor.title} onChange={(e) => setEditor({ ...editor, title: e.target.value })} /></div>
-            <textarea aria-label="Journal content" className="h-56 w-full rounded-xl border p-4" placeholder="Write with Markdown…" value={editor.content} onChange={(e) => setEditor({ ...editor, content: e.target.value })} />
+            <RichTextEditor value={editor.content} onChange={(content) => setEditor({ ...editor, content })} />
             <div><Label htmlFor="entry-tags">Tags (comma separated)</Label><Input id="entry-tags" value={editor.tagsText} onChange={(e) => setEditor({ ...editor, tagsText: e.target.value })} /></div>
             <div className="flex flex-wrap gap-3">
               <div><Label htmlFor="entry-category">Category</Label><Input id="entry-category" value={editor.category} onChange={(e) => setEditor({ ...editor, category: e.target.value })} /></div>

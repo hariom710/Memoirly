@@ -3,6 +3,7 @@ import type { NewEntryInput } from '@memoirly/vault';
 import { api, put } from './api.js';
 import { decryptString, encryptString } from './crypto-client.js';
 import type { JournalRecord, JournalRevision, JournalSource } from './journal-source.js';
+import { CONTENT_FORMAT } from './markdown.js';
 
 interface WireEntry {
   id: string;
@@ -105,6 +106,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
         date,
         title: input.title ?? '',
         content: input.content,
+        contentFormat: input.contentFormat ?? CONTENT_FORMAT,
         food: input.food ?? '',
         tags: input.tags ?? [],
         category: input.category ?? '',
@@ -128,6 +130,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
         date,
         title: input.title ?? '',
         content: input.content,
+        contentFormat: input.contentFormat ?? CONTENT_FORMAT,
         food: input.food ?? '',
         tags: input.tags ?? [],
         category: input.category ?? '',

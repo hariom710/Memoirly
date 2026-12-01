@@ -17,3 +17,21 @@
 body {
   @apply bg-canvas text-ink antialiased;
 }
+
+.prose-editor {
+  min-height: 14rem;
+  outline: none;
+}
+.prose-editor > * + * { margin-top: 0.75rem; }
+.prose-editor h1 { @apply text-2xl font-bold; }
+.prose-editor h2 { @apply text-xl font-semibold; }
+.prose-editor h3 { @apply text-lg font-semibold; }
+.prose-editor ul { @apply list-disc pl-6; }
+.prose-editor ol { @apply list-decimal pl-6; }
+.prose-editor ul[data-type="taskList"] { @apply list-none pl-0; }
+.prose-editor blockquote { @apply border-l-4 border-lavender pl-4 italic text-muted; }
+.prose-editor pre { @apply overflow-x-auto rounded-xl bg-lavender p-3 font-mono text-xs; }
+.prose-editor code { @apply rounded bg-lavender px-1 font-mono text-xs; }
+.prose-editor hr { @apply border-black/10; }
+.prose-editor table { @apply w-full border-collapse; }
+.prose-editor th, .prose-editor td { @apply border border-black/10 p-2 text-left; }
