@@ -106,7 +106,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   const startEdit = (entry: JournalRecord) => setEditor({
     id: entry.id,
     title: entry.title ?? '',
-    content: entry.content,
+    content: entry.content ?? '',
     food: entry.food ?? '',
     tagsText: (entry.tags ?? []).join(', '),
     category: entry.category ?? '',
@@ -298,7 +298,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
                     {entry.favourite && <span aria-label="Favourite">★</span>}
                     {entry.pinned && <span aria-label="Pinned">↑</span>}
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm">{entry.content.slice(0, 200)}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm">{entry.content != null ? entry.content.slice(0, 200) : ''}</p>
                   {(entry.tags?.length ?? 0) > 0 && <p className="mt-1 text-xs text-muted">{entry.tags!.join(', ')}</p>}
                   {items.length > 0 && (
                     <div className="mt-3 space-y-2">
@@ -337,7 +337,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
               {revisions.map((revision) => (
                 <div key={revision.id} className="flex items-center gap-3 rounded-xl border p-2 text-sm">
                   <span className="text-muted">{new Date(revision.savedAt).toLocaleString()}</span>
-                  <span className="truncate">{revision.entry.content.slice(0, 60)}</span>
+                  <span className="truncate">{revision.entry.content != null ? revision.entry.content.slice(0, 60) : ''}</span>
                   <Button onClick={() => { void source.restoreRevision(revision.entry.id, revision.id).then(() => { setMessage('Revision restored.'); setRevisions([]); refresh(); }).catch((e) => setMessage(String(e))); }}>Restore</Button>
                 </div>
               ))}
@@ -351,7 +351,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
           <div className="mt-2 space-y-2">
             {trash.map((item) => (
               <div key={item.id} className="flex items-center gap-3 rounded-xl border p-2 text-sm">
-                <span className="truncate">{item.title || item.content.slice(0, 40)}</span>
+                <span className="truncate">{item.title != null ? item.title : ''} {item.content != null ? item.content.slice(0, 40) : ''}</span>
                 <Button onClick={() => { void source.restoreFromTrash(item.id).then(() => { setMessage('Entry restored.'); setTrash([]); refresh(); }).catch((e) => setMessage(String(e))); }}>Restore</Button>
                 <Button className="bg-lavender text-ink" onClick={() => { void source.permanentlyDeleteTrash(item.id).then(() => { setMessage('Deleted permanently.'); setTrash([]); }).catch((e) => setMessage(String(e))); }}>Delete forever</Button>
               </div>

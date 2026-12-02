@@ -36,8 +36,8 @@ export interface VaultHeader {
 
 export interface Entry {
   date: string;
-  content: string;
-  food: string;
+  content?: string;
+  food?: string;
   updatedAt: string;
   /** Stable opaque id for v2 records; absent on legacy one-per-day entries. */
   id?: string;
@@ -54,6 +54,14 @@ export interface Entry {
   createdAt?: string;
   /** Optional list of attached attachment IDs. */
   attachments?: string[];
+  /** Opening date for Time Capsules (yyyy-mm-dd). */
+  openingDate?: string;
+  /** List of entry IDs in this Collection. */
+  entryIds?: string[];
+  /** Description for Collections. */
+  description?: string;
+  /** Cover attachment ID for Collections. */
+  coverAttachmentId?: string;
 }
 
 export interface NewEntryInput {

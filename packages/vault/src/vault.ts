@@ -575,6 +575,117 @@ export class Vault {
       .map((item) => ({ id: item.id, value: item.value }));
   }
 
+  /** Time Capsule operations. Records stored as entry kind with metadata. */
+  async createTimeCapsule(date: string, input: { title: string; content: string; openingDate: string; attachments?: string[]; favourite?: boolean; pinned?: boolean }): Promise<Entry> {
+    const entry: Entry = {
+      id: await this.v2Id(ENTRY_KIND),
+      kind: ENTRY_KIND,
+      date,
+      content: input.content,
+      title: input.title,
+      openingDate: input.openingDate,
+      attachments: input.attachments ?? [],
+      favourite: input.favourite ?? false,
+      pinned: input.pinned ?? false,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.putV2(entry.id!, ENTRY_KIND, entry);
+    return entry;
+  }
+
+  async listTimeCapsules(date?: string): Promise<Entry[]> {
+    return (await this.allOfKind<Entry>(ENTRY_KIND))
+      .map((item) => item.value)
+      .filter((capsule) => !date || capsule.openingDate === date);
+  }
+
+  async listOpenedTimeCapsules(): Promise<Entry[]> {
+    const now = new Date().toISOString().split('T')[0] as string;
+    return (await this.allOfKind<Entry>(ENTRY_KIND))
+      .map((item) => item.value)
+      .filter((capsule) => capsule.openingDate != null && capsule.openingDate <= now);
+  }
+
+  async openTimeCapsule(capsuleId: string): Promise<void> {
+    const capsule = (await this.readAny<Entry>(capsuleId, [ENTRY_KIND])).value;
+    // Move the capsule content to a new entry
+    const entry: Entry = {
+      id: await this.v2Id(ENTRY_KIND),
+      kind: ENTRY_KIND,
+      date: capsule.date,
+      content: capsule.content,
+      title: capsule.title,
+      mood: capsule.mood,
+      favourite: capsule.favourite,
+      pinned: capsule.pinned,
+      attachments: capsule.attachments,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.putV2(entry.id!, ENTRY_KIND, entry);
+    // Mark the original capsule as opened by updating its openingDate to past
+    const now = new Date().toISOString().split('T')[0];
+    await this.putV2(capsuleId, ENTRY_KIND, {
+      ...capsule,
+      openingDate: now,
+    });
+  }
+
+  /** Collection operations. Records stored as entry kind with metadata fields. */
+  async createCollection(date: string, input: { title: string; description?: string; coverAttachmentId?: string; entryIds?: string[]; favourite?: boolean; pinned?: boolean }): Promise<Entry> {
+    const entry: Entry = {
+      id: await this.v2Id(ENTRY_KIND),
+      kind: ENTRY_KIND,
+      date,
+      title: input.title,
+      description: input.description,
+      coverAttachmentId: input.coverAttachmentId,
+      entryIds: input.entryIds ?? [],
+      favourite: input.favourite ?? false,
+      pinned: input.pinned ?? false,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.putV2(entry.id!, ENTRY_KIND, entry);
+    return entry;
+  }
+
+  async listCollections(date?: string): Promise<Entry[]> {
+    return (await this.allOfKind<Entry>(ENTRY_KIND))
+      .map((item) => item.value)
+      .filter((collection) => !date || collection.date === date);
+  }
+
+  async listCollectionEntries(collectionId: string): Promise<Entry[]> {
+    const collection = (await this.readAny<Entry>(collectionId, [ENTRY_KIND])).value;
+    const entryIds = collection.entryIds ?? [];
+    const allEntries = await this.allOfKind<Entry>(ENTRY_KIND);
+    return allEntries
+      .map((item) => item.value)
+      .filter((entry) => entryIds.includes(entry.id ?? ''));
+  }
+
+  async addEntryToCollection(collectionId: string, entryId: string): Promise<void> {
+    const collection = (await this.readAny<Entry>(collectionId, [ENTRY_KIND])).value;
+    const entryIds = [...new Set([...(collection.entryIds ?? []), entryId])];
+    await this.putV2(collectionId, ENTRY_KIND, {
+      ...collection,
+      entryIds,
+    });
+  }
+
+  async removeEntryFromCollection(collectionId: string, entryId: string): Promise<void> {
+    const collection = (await this.readAny<Entry>(collectionId, [ENTRY_KIND])).value;
+    const entryIds = collection.entryIds?.filter((id) => id !== entryId) ?? [];
+    await this.putV2(collectionId, ENTRY_KIND, {
+      ...collection,
+      entryIds,
+    });
+  }
+
+  async deleteCollection(collectionId: string): Promise<void> {
+    // Move collection to trash; entries remain intact
+    await this.moveToTrash(collectionId);
+  }
+
   async createMilestone(date: string, title: string, achieved?: boolean, achievedAt?: string): Promise<{ id: string; kind: 'milestone'; value: MilestoneValue }> {
     const entry: { id: string; kind: 'milestone'; value: MilestoneValue } = {
       id: await this.v2Id(MILESTONE_KIND),
