@@ -9,6 +9,9 @@ import { RichTextEditor } from './RichTextEditor.js';
 import { AttachmentUpload } from './AttachmentUpload.js';
 import { AttachmentGallery, AttachmentPreviewDialog, AudioRecorder, type AttachmentItem } from './AttachmentPreview.js';
 import { AttachmentManager } from './AttachmentManager.js';
+import { AnnualWrapped } from './AnnualWrapped.js';
+import { MemoryBook } from './MemoryBook.js';
+import type { DataSource } from '../lib/data-source.js';
 import { attachmentCategory, downloadAttachment, formatBytes } from '../lib/attachments.js';
 
 interface EditorState {
@@ -250,6 +253,15 @@ export function JournalScreen({ source }: { source: JournalSource }) {
         </Card>
 
         {showManager && <AttachmentManager source={source} />}
+
+        <Card className="p-5">
+          <h2 className="mb-3 text-lg font-semibold">Annual Wrapped</h2>
+          <AnnualWrapped entries={journal} source={source as unknown as DataSource} />
+        </Card>
+        <Card className="p-5">
+          <h2 className="mb-3 text-lg font-semibold">Memory Book</h2>
+          <MemoryBook entries={journal} />
+        </Card>
 
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between gap-2">

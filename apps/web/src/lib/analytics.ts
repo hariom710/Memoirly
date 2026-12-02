@@ -151,11 +151,9 @@ export function computeAnnualWrapped(
   // favorites
   const favoriteMemories = yearEntries.filter((e) => e.favourite);
 
-  // photo memories: entries with ACTUAL image attachments
+  // photo memories: only VERIFIED image attachments qualify (no arbitrary-attachment fallback)
   const photoMemories = yearEntries.filter((e) =>
-    (e.attachments ?? []).some((id) => trackers.imageAttachmentIds.has(id)) ||
-    // fall back to any attachment if image-set not provided
-    (trackers.imageAttachmentIds.size === 0 && (e.attachments ?? []).length > 0)
+    (e.attachments ?? []).some((id) => trackers.imageAttachmentIds.has(id))
   );
 
   return {
