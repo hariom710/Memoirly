@@ -35,7 +35,7 @@ export interface VaultHeader {
 }
 
 export interface Entry {
-  date: string;
+  date?: string;
   content?: string;
   food?: string;
   updatedAt: string;

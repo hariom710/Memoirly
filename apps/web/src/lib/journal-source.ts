@@ -45,8 +45,8 @@ export function filterAndSortJournal(
     if (f.tag && !(record.tags ?? []).some((tag) => tag.toLowerCase() === f.tag!.toLowerCase())) return false;
     if (f.category && (record.category ?? '').toLowerCase() !== f.category.toLowerCase()) return false;
     if (f.mood && (record.mood ?? '').toLowerCase() !== f.mood.toLowerCase()) return false;
-    if (f.from && record.date < f.from) return false;
-    if (f.to && record.date > f.to) return false;
+    if (f.from && record.date && record.date < f.from) return false;
+    if (f.to && record.date && record.date > f.to) return false;
     if (f.favouritesOnly && !record.favourite) return false;
     if (f.pinnedOnly && !record.pinned) return false;
     return true;

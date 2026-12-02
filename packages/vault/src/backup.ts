@@ -135,8 +135,8 @@ async function sourceEntries(
 }
 
 async function existingFor(target: Vault, record: SourceRecord): Promise<Entry | null> {
-  if (record.version === 1) return target.readEntry(record.value.date);
-  return (await target.listEntries(record.value.date)).find((entry) => entry.id === record.id) ?? null;
+  if (record.version === 1) return target.readEntry(record.value.date ?? '');
+  return (await target.listEntries(record.value.date ?? '')).find((entry) => entry.id === record.id) ?? null;
 }
 
 export async function previewBackup(
@@ -188,9 +188,9 @@ export async function importBackup(
     const encrypted =
       record.version === 1
         ? await target.encryptEntryForStore(
-            record.value.date,
-            record.value.content,
-            record.value.food,
+            record.value.date ?? '',
+            record.value.content ?? '',
+            record.value.food ?? '',
             record.value.updatedAt,
           )
         : await target.encryptRecordForStore(record.id, record.kind, record.value);
