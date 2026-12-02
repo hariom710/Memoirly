@@ -17,7 +17,7 @@ export function Button({ asChild, className = '', ...props }: ButtonProps) {
 export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`w-full rounded-xl border border-black/5 bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10 ${className}`}
+      className={`w-full rounded-xl border border-black/5 bg-surface px-4 py-3 outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10 ${className}`}
       {...props}
     />
   );
@@ -33,7 +33,7 @@ export function Label({ children, ...props }: { children: ReactNode; htmlFor?: s
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-3xl border border-black/5 bg-white p-7 shadow-[0_12px_40px_rgba(38,37,42,0.05)] ${className}`}>
+    <div className={`rounded-3xl border border-black/5 bg-surface p-7 shadow-[0_12px_40px_rgba(38,37,42,0.05)] ${className}`}>
       {children}
     </div>
   );

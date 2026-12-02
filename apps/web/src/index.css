@@ -12,10 +12,34 @@
   --color-brand: #7a6ba8;
   --color-brand-dark: #655793;
   --color-lavender: #efeaf8;
+  --color-surface: #ffffff;
 }
 
 body {
   @apply bg-canvas text-ink antialiased;
+}
+
+/* Respect reduced-motion preferences for attachment transitions and previews. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Dark appearance for attachment surfaces. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #1c1b1f;
+    --color-ink: #f4f2f7;
+    --color-muted: #b3afbd;
+    --color-brand: #a694d4;
+    --color-brand-dark: #8e7cbf;
+    --color-lavender: #2c2938;
+    --color-surface: #242329;
+  }
 }
 
 .prose-editor {

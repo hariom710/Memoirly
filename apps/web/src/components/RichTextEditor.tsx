@@ -59,7 +59,7 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
   };
 
   return (
-    <div className="rounded-xl border border-black/5 bg-white">
+    <div className="rounded-xl border border-black/5 bg-surface">
       <div className="flex flex-wrap items-center gap-1 border-b border-black/5 p-2">
         <Button className="px-2 py-1 text-xs" onClick={() => switchMode(mode === 'rich' ? 'markdown' : 'rich')}>
           {mode === 'rich' ? 'Markdown mode' : 'Rich text mode'}
@@ -89,7 +89,7 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
       ) : (
         <textarea
           aria-label={label}
-          className="h-56 w-full rounded-b-xl border-0 bg-white p-4 font-mono text-sm outline-none"
+          className="h-56 w-full rounded-b-xl border-0 bg-surface p-4 font-mono text-sm outline-none"
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />

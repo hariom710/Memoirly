@@ -281,6 +281,7 @@ export class Vault {
       mood: input.mood ?? '',
       favourite: input.favourite ?? false,
       pinned: input.pinned ?? false,
+      attachments: input.attachments ?? [],
       updatedAt,
     };
     await this.putV2(entry.id!, ENTRY_KIND, entry);

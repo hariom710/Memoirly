@@ -51,7 +51,7 @@ export function Layout() {
           <Wordmark compact />
           <p className="mt-1 text-xs text-muted">Your memories. Your privacy. · {username}</p>
         </div>
-        <nav className="flex items-center gap-1 rounded-2xl border border-black/5 bg-white p-1">
+        <nav className="flex items-center gap-1 rounded-2xl border border-black/5 bg-surface p-1">
           <Link to="/journal" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Journal" title="Journal">
             <BookOpen size={19} />
           </Link>

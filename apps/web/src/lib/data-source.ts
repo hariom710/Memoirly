@@ -116,6 +116,12 @@ export interface DataSource {
   createChunk(attachmentId: string, chunkIndex: number, totalChunks: number, plaintext: Uint8Array, chunkName: string): Promise<{ id: string; kind: 'attachment-chunk'; value: AttachmentChunkValue }>;
   listChunks(attachmentId: string): Promise<Array<{ id: string; value: AttachmentChunkValue }>>;
   reconstructAttachment(attachmentId: string): Promise<Uint8Array>;
+  bindAttachmentManifest(attachmentId: string, chunkCount: number, contentHash?: string): Promise<AttachmentValue>;
+  deleteAttachment(attachmentId: string): Promise<number>;
+  moveAttachmentToTrash(attachmentId: string): Promise<string>;
+  listAttachmentTrash(): Promise<Array<{ id: string; deletedAt: string; attachmentId: string; attachment: AttachmentValue }>>;
+  restoreAttachmentFromTrash(trashId: string): Promise<{ id: string; value: AttachmentValue }>;
+  permanentlyDeleteAttachmentTrash(trashId: string): Promise<void>;
 }
 
 /** Local-only data source. No network, no account, no OPAQUE, no sync. */
@@ -235,4 +241,10 @@ export class LocalDataSource implements DataSource {
   createChunk(attachmentId: string, chunkIndex: number, totalChunks: number, plaintext: Uint8Array, chunkName: string): Promise<{ id: string; kind: 'attachment-chunk'; value: AttachmentChunkValue }> { return this.require().createChunk(attachmentId, chunkIndex, totalChunks, plaintext, chunkName); }
   listChunks(attachmentId: string): Promise<Array<{ id: string; value: AttachmentChunkValue }>> { return this.require().listChunks(attachmentId); }
   reconstructAttachment(attachmentId: string): Promise<Uint8Array> { return this.require().reconstructAttachment(attachmentId); }
+  bindAttachmentManifest(attachmentId: string, chunkCount: number, contentHash?: string): Promise<AttachmentValue> { return this.require().bindAttachmentManifest(attachmentId, chunkCount, contentHash); }
+  deleteAttachment(attachmentId: string): Promise<number> { return this.require().deleteAttachment(attachmentId); }
+  moveAttachmentToTrash(attachmentId: string): Promise<string> { return this.require().moveAttachmentToTrash(attachmentId); }
+  listAttachmentTrash(): Promise<Array<{ id: string; deletedAt: string; attachmentId: string; attachment: AttachmentValue }>> { return this.require().listAttachmentTrash(); }
+  restoreAttachmentFromTrash(trashId: string): Promise<{ id: string; value: AttachmentValue }> { return this.require().restoreAttachmentFromTrash(trashId); }
+  permanentlyDeleteAttachmentTrash(trashId: string): Promise<void> { return this.require().permanentlyDeleteAttachmentTrash(trashId); }
 }

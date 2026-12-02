@@ -247,6 +247,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
         mood: input.mood ?? '',
         favourite: input.favourite ?? false,
         pinned: input.pinned ?? false,
+        attachments: input.attachments ?? [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -442,5 +443,40 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       }
       return output;
     },
+    bindAttachmentManifest: async (attachmentId, chunkCount, contentHash?) => {
+      const row = (await listEnvelopes<ServerAttachmentValue>(ATTACHMENT_INNER_KIND)).find((item) => item.id === attachmentId);
+      if (!row) throw new Error('Attachment not found');
+      if (!Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > MAX_CHUNKS_PER_ATTACHMENT) {
+        throw new Error('Invalid chunk count');
+      }
+      const bound: ServerAttachmentValue = { ...row.value, chunkCount, contentHash };
+      const current = await api<WireEntry>(`/journal/entries/${attachmentId}`);
+      await put(`/journal/entries/${attachmentId}`, {
+        recordCt: await encrypt(bound), formatVersion: FORMAT_VERSION,
+      }, String(current.version));
+      return bound;
+    },
+    moveAttachmentToTrash: async (attachmentId) => {
+      // Server-mode trash is entry-level; mark the encrypted envelope as deleted
+      // by moving it to the same journal trash flow (no plaintext is written).
+      const row = (await listEnvelopes<ServerAttachmentValue>(ATTACHMENT_INNER_KIND)).find((item) => item.id === attachmentId);
+      if (!row) throw new Error('Attachment not found');
+      const current = await api<WireEntry>(`/journal/entries/${attachmentId}`);
+      await api(`/journal/entries/${attachmentId}/trash`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version) },
+        body: '{}',
+      });
+      return attachmentId;
+    },
+    deleteAttachment: async (attachmentId) => {
+      const chunks = (await listEnvelopes<ServerChunkValue>(CHUNK_INNER_KIND)).filter((item) => item.value.attachmentId === attachmentId);
+      for (const chunk of chunks) await api(`/journal/entries/${chunk.id}`, { method: 'DELETE' });
+      await api(`/journal/entries/${attachmentId}`, { method: 'DELETE' });
+      return chunks.length;
+    },
+    listAttachmentTrash: async () => [], // server-mode trash uses entry-level restore; attachments follow the entry
+    restoreAttachmentFromTrash: async () => { throw new Error('Attachment trash is not available in server mode'); },
+    permanentlyDeleteAttachmentTrash: async () => { throw new Error('Attachment trash is not available in server mode'); },
   };
 }

@@ -66,6 +66,8 @@ export interface NewEntryInput {
   mood?: string;
   favourite?: boolean;
   pinned?: boolean;
+  /** Opaque attachment ids owned by this entry (ciphertext records elsewhere). */
+  attachments?: string[];
 }
 
 export const ENTRY_KIND = 'entry';

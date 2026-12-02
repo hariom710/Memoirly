@@ -96,6 +96,12 @@ export interface JournalSource {
   createChunk(attachmentId: string, chunkIndex: number, totalChunks: number, plaintext: Uint8Array, chunkName: string): Promise<{ id: string; value: import('@memoirly/vault').AttachmentChunkValue }>;
   listChunks(attachmentId: string): Promise<Array<{ id: string; value: import('@memoirly/vault').AttachmentChunkValue }>>;
   reconstructAttachment(attachmentId: string): Promise<Uint8Array>;
+  bindAttachmentManifest(attachmentId: string, chunkCount: number, contentHash?: string): Promise<import('@memoirly/vault').AttachmentValue>;
+  deleteAttachment(attachmentId: string): Promise<number>;
+  moveAttachmentToTrash(attachmentId: string): Promise<string>;
+  listAttachmentTrash(): Promise<Array<{ id: string; deletedAt: string; attachmentId: string; attachment: import('@memoirly/vault').AttachmentValue }>>;
+  restoreAttachmentFromTrash(trashId: string): Promise<{ id: string; value: import('@memoirly/vault').AttachmentValue }>;
+  permanentlyDeleteAttachmentTrash(trashId: string): Promise<void>;
 }
 
 function asRecord(entry: Entry, fallbackId?: string): JournalRecord {
@@ -146,5 +152,11 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
       ds.createChunk(attachmentId, chunkIndex, totalChunks, plaintext, chunkName),
     listChunks: async (attachmentId) => ds.listChunks(attachmentId),
     reconstructAttachment: async (attachmentId) => ds.reconstructAttachment(attachmentId),
+    bindAttachmentManifest: async (attachmentId, chunkCount, contentHash?) => ds.bindAttachmentManifest(attachmentId, chunkCount, contentHash),
+    deleteAttachment: async (attachmentId) => ds.deleteAttachment(attachmentId),
+    moveAttachmentToTrash: async (attachmentId) => ds.moveAttachmentToTrash(attachmentId),
+    listAttachmentTrash: async () => ds.listAttachmentTrash(),
+    restoreAttachmentFromTrash: async (trashId) => ds.restoreAttachmentFromTrash(trashId),
+    permanentlyDeleteAttachmentTrash: async (trashId) => ds.permanentlyDeleteAttachmentTrash(trashId),
   };
 }
