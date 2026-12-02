@@ -1,29 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Card, Label, Input, Button } from './ui.js';
+import type { GoalValue } from '@memoirly/vault';
 
-/** Goal tracker: shows goals with targets, deadlines and progress. */
-export function GoalTracker() {
+/** Goal tracker: real persisted goals with targets, deadlines, progress. */
+export function GoalTracker({ source }: { source: { listGoals: () => Promise<GoalValue[]>; createGoal: (date: string, target: string, deadline: string, progress?: number, milestones?: string[]) => Promise<unknown> } }) {
   const [message, setMessage] = useState('');
-  const [goals, setGoals] = useState<Array<{ date: string; target: string; deadline: string; progress?: number; milestones?: string[]; createdAt: string }>>([]);
+  const [goals, setGoals] = useState<GoalValue[]>([]);
   const [form, setForm] = useState<{ target: string; deadline: string; progress?: number; milestones?: string[] }>({ target: '', deadline: '' });
 
-  useEffect(() => {
-    // Simulated vault integration; in production: source.listGoals()/source.createGoal()
-    setGoals([
-      { date: new Date().toISOString().slice(0, 10), target: 'Run a marathon', deadline: '2026-12-31', progress: 25, milestones: ['Buy running shoes', 'Complete 5K'], createdAt: new Date().toISOString() },
-    ]);
-  }, []);
+  const refresh = () => { source.listGoals().then(setGoals).catch((error) => setMessage(String(error))); };
+  useEffect(refresh, [source]);
 
   const createGoal = async () => {
     try {
       setMessage('Saving…');
-      // TODO: await source.createGoal(form.target, form.deadline, form.progress, form.milestones);
+      await source.createGoal(new Date().toISOString().slice(0, 10), form.target, form.deadline, form.progress, form.milestones);
       setMessage('Goal saved.');
       setForm({ target: '', deadline: '' });
-      setGoals(prev => [
-        ...prev,
-        { date: new Date().toISOString().slice(0, 10), target: form.target, deadline: form.deadline, progress: form.progress, milestones: form.milestones, createdAt: new Date().toISOString() },
-      ]);
+      refresh();
     } catch (error) { setMessage(String(error)); }
   };
 
@@ -42,15 +36,15 @@ export function GoalTracker() {
           <Label htmlFor="milestones">Milestones (comma separated)</Label>
           <Input id="milestones" value={form.milestones ?? ''} onChange={(e) => setForm({ ...form, milestones: e.target.value.split(',').map((s: string) => s.trim()).filter((s: string) => s.length > 0) })} />
         </div>
-        <Button onClick={createGoal}>{form.target ? 'Update' : 'Save'}</Button>
+        <Button onClick={createGoal}>Save</Button>
       </Card>
 
       <Card>
         <h3 className="mb-2 text-lg font-semibold">Goal history</h3>
         {goals.length === 0 && <p className="text-sm text-muted">No goal entries yet.</p>}
         <div className="space-y-2 max-h-40 overflow-y-auto">
-          {goals.map((g) => (
-            <div key={g.date} className="flex items-center gap-2 rounded-xl border p-2 text-sm">
+          {goals.map((g, i) => (
+            <div key={g.date + i} className="flex items-center gap-2 rounded-xl border p-2 text-sm">
               <span className="font-medium">{g.target}</span>
               <span className="text-xs text-muted">({g.progress ?? 0}%)</span>
               <span className="text-muted">{g.date}</span>
