@@ -28,11 +28,11 @@ const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
 /** Attachment upload component. */
 export function AttachmentUpload({
-  dataSource,
+  source,
   onAttach,
   onError,
 }: {
-  dataSource: import('../lib/data-source.js').LocalDataSource;
+  source: import('../lib/journal-source.js').JournalSource;
   onAttach: (attachmentId: string) => void;
   onError: (message: string) => void;
 }) {
@@ -69,8 +69,8 @@ export function AttachmentUpload({
         const name = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'attachment';
         const mimeType = file.type || 'application/octet-stream';
 
-        // Create the attachment in the vault
-        const result = await dataSource.createAttachment(
+        // Create the attachment in the vault via JournalSource
+        const result = await source.createAttachment(
           '', // date will be set by the caller
           name,
           content.length,
@@ -82,12 +82,12 @@ export function AttachmentUpload({
         // Full chunked storage would require iterating over the content in MAX_CHUNK_BYTES-sized chunks.
         setMessage(`Attachment "${name}" added (ID: ${result.id}).`);
         onAttach(result.id);
-      } catch (error: any) {
+      } catch (error) {
         const msg = error instanceof Error ? error.message : 'Could not add attachment';
         onError(msg);
       }
     },
-    [dataSource, onAttach, onError],
+    [source, onAttach, onError],
   );
 
   const formatBytes = (bytes: number): string => {

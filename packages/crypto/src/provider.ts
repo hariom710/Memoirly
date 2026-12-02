@@ -21,6 +21,8 @@ export interface CryptoProvider {
     aad?: Uint8Array,
   ): Promise<Uint8Array>;
   hkdfSha256(ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array>;
+  /** SHA-256 digest, used for integrity hashes on private content. */
+  sha256(data: Uint8Array): Promise<Uint8Array>;
 }
 
 let defaultProvider: CryptoProvider | undefined;

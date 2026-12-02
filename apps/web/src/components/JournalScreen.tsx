@@ -4,7 +4,7 @@ import type { JournalFilters, JournalRecord, JournalRevision, JournalSource } fr
 import { todayKey } from '../lib/date.js';
 import { CONTENT_FORMAT } from '../lib/markdown.js';
 import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
-import { Button, Card, ErrorText, Input, Label } from './ui.js';
+import { Button, Card, Input, Label } from './ui.js';
 import { RichTextEditor } from './RichTextEditor.js';
 import { AttachmentUpload } from './AttachmentUpload.js';
 
@@ -332,7 +332,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
                   <span key={attId} className="text-xs text-brand font-medium">Attachment</span>
                 ))}
                 <AttachmentUpload
-                  dataSource={source as any}
+                  source={source}
                   onAttach={(id) => setEditor({ ...editor, attachments: [...(editor.attachments ?? []), id] })}
                   onError={(msg) => setMessage(msg)}
                 />

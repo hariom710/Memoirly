@@ -113,6 +113,9 @@ export interface DataSource {
   /** Phase 4: attachment accessors. */
   createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: AttachmentValue }>;
   listAttachments(date?: string): Promise<Array<{ id: string; value: AttachmentValue }>>;
+  createChunk(attachmentId: string, chunkIndex: number, totalChunks: number, plaintext: Uint8Array, chunkName: string): Promise<{ id: string; kind: 'attachment-chunk'; value: AttachmentChunkValue }>;
+  listChunks(attachmentId: string): Promise<Array<{ id: string; value: AttachmentChunkValue }>>;
+  reconstructAttachment(attachmentId: string): Promise<Uint8Array>;
 }
 
 /** Local-only data source. No network, no account, no OPAQUE, no sync. */

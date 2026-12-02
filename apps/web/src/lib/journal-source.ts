@@ -93,6 +93,9 @@ export interface JournalSource {
   /** Phase 4: attachment accessors. */
   createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: import('@memoirly/vault').AttachmentValue }>;
   listAttachments(date?: string): Promise<Array<{ id: string; value: import('@memoirly/vault').AttachmentValue }>>;
+  createChunk(attachmentId: string, chunkIndex: number, totalChunks: number, plaintext: Uint8Array, chunkName: string): Promise<{ id: string; value: import('@memoirly/vault').AttachmentChunkValue }>;
+  listChunks(attachmentId: string): Promise<Array<{ id: string; value: import('@memoirly/vault').AttachmentChunkValue }>>;
+  reconstructAttachment(attachmentId: string): Promise<Uint8Array>;
 }
 
 function asRecord(entry: Entry, fallbackId?: string): JournalRecord {
@@ -139,5 +142,9 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
     listAttachments: async (date?) => {
       return await ds.listAttachments(date);
     },
+    createChunk: async (attachmentId, chunkIndex, totalChunks, plaintext, chunkName) =>
+      ds.createChunk(attachmentId, chunkIndex, totalChunks, plaintext, chunkName),
+    listChunks: async (attachmentId) => ds.listChunks(attachmentId),
+    reconstructAttachment: async (attachmentId) => ds.reconstructAttachment(attachmentId),
   };
 }

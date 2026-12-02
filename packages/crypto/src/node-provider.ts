@@ -53,5 +53,6 @@ export function createNodeProvider(): CryptoProvider {
       );
       return new Uint8Array(bits);
     },
+    sha256: async (data) => new Uint8Array(await crypto.subtle.digest('SHA-256', bufferSource(data))),
   };
 }

@@ -37,6 +37,50 @@ interface WireTemplate {
 
 const FORMAT_VERSION = 2;
 
+const toBase64Url = (bytes: Uint8Array): string => {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const fromBase64Url = (value: string): Uint8Array => {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+};
+
+const ATTACHMENT_INNER_KIND = 'attachment';
+const CHUNK_INNER_KIND = 'attachment-chunk';
+const MAX_CHUNK_BYTES = 1_048_576;
+const MAX_ATTACHMENT_BYTES = 52_428_800;
+const MAX_CHUNKS_PER_ATTACHMENT = 50;
+
+interface ServerAttachmentValue {
+  kind: 'attachment';
+  date: string;
+  name: string;
+  sizeBytes: number;
+  mimeType: string;
+  thumbnailBase64?: string;
+  createdAt: string;
+  chunkCount?: number;
+  contentHash?: string;
+}
+
+interface ServerChunkValue {
+  kind: 'attachment-chunk';
+  attachmentId: string;
+  chunkIndex: number;
+  totalChunks: number;
+  contentHash: string;
+  data: string;
+  aad: string;
+  name: string;
+  sizeBytes: number;
+}
+
+type AttachmentEnvelope = ServerAttachmentValue | ServerChunkValue;
+
+
 /**
  * Server-mode journal. The API stores one opaque ciphertext blob per record;
  * every private field, including metadata, is encrypted with the account's
@@ -60,7 +104,9 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
     const { entries } = await api<{ entries: WireEntry[] }>(`/journal/entries${query}`);
     const result: JournalRecord[] = [];
     for (const entry of entries) {
-      result.push(remember(await decrypt(entry.recordCt), entry.version));
+      const plain = JSON.parse(await decryptString(keys.content, entry.recordCt)) as Omit<JournalRecord, 'kind'> & { kind?: string };
+      if (plain.kind === ATTACHMENT_INNER_KIND || plain.kind === CHUNK_INNER_KIND) continue;
+      result.push(remember(plain as JournalRecord, entry.version));
     }
     return result.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
   };
@@ -104,6 +150,43 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
     updatedAt: row.updatedAt,
     version: row.version,
   });
+
+  // Attachments are stored as ordinary encrypted journal records: the API only
+  // ever sees ciphertext, and the inner kind distinguishes them after decryption.
+  const sha256Hex = async (data: Uint8Array): Promise<string> => {
+    const digest = await crypto.subtle.digest('SHA-256', data as BufferSource);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  };
+
+  const writeEnvelope = async (id: string, date: string, envelope: AttachmentEnvelope): Promise<void> => {
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10);
+    await api('/journal/entries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id,
+        date: safeDate,
+        kind: 'entry',
+        recordCt: await encrypt(envelope),
+        formatVersion: FORMAT_VERSION,
+      }),
+    });
+  };
+
+  const listEnvelopes = async <T extends AttachmentEnvelope>(kind: string): Promise<Array<{ id: string; value: T }>> => {
+    const { entries } = await api<{ entries: WireEntry[] }>('/journal/entries');
+    const out: Array<{ id: string; value: T }> = [];
+    for (const row of entries) {
+      try {
+        const value = JSON.parse(await decryptString(keys.content, row.recordCt)) as T;
+        if (value.kind === kind) out.push({ id: row.id, value });
+      } catch { /* unrelated encrypted record */ }
+    }
+    return out;
+  };
+
+  const chunkIdentity = (attachmentId: string, index: number): string =>
+    toBase64Url(new TextEncoder().encode(`${CHUNK_INNER_KIND}/${attachmentId}/${index}`));
 
   return {
     templates: {
@@ -266,12 +349,98 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       versions.delete(id);
     },
     wordCount: (entry) => (entry.content ?? '').trim().split(/\s+/).filter(Boolean).length,
-    /** Phase 4: attachment accessors - stubbed for server mode; actual implementation in LocalDataSource. */
-    createAttachment: async (_date: string, _name: string, _sizeBytes: number, _mimeType: string, _thumbnailBase64?: string) => {
-      throw new Error('Attachment not supported in server mode without vault integration');
+    /** Phase 4: attachment accessors. Values are ciphertext at rest on the server. */
+    createAttachment: async (date, name, sizeBytes, mimeType, thumbnailBase64?) => {
+      if (!Number.isFinite(sizeBytes) || sizeBytes < 0 || sizeBytes > MAX_ATTACHMENT_BYTES) {
+        throw new Error('Invalid attachment size');
+      }
+      const id = crypto.randomUUID();
+      const value: ServerAttachmentValue = {
+        kind: ATTACHMENT_INNER_KIND,
+        date, name, sizeBytes, mimeType, thumbnailBase64,
+        createdAt: new Date().toISOString(),
+      };
+      await writeEnvelope(id, date, value);
+      return { id, kind: 'attachment' as const, value };
     },
-    listAttachments: async (_date?: string) => {
-      return [];
+    listAttachments: async (date?) => {
+      const rows = await listEnvelopes<ServerAttachmentValue>(ATTACHMENT_INNER_KIND);
+      return rows
+        .filter((row) => !date || row.value.date === date)
+        .map((row) => ({ id: row.id, value: row.value }));
+    },
+    createChunk: async (attachmentId, chunkIndex, totalChunks, plaintext, chunkName) => {
+      const attachments = await listEnvelopes<ServerAttachmentValue>(ATTACHMENT_INNER_KIND);
+      const manifest = attachments.find((row) => row.id === attachmentId);
+      if (!manifest) throw new Error('Attachment not found');
+      if (!Number.isInteger(totalChunks) || totalChunks < 1 || totalChunks > MAX_CHUNKS_PER_ATTACHMENT) {
+        throw new Error('Invalid total chunks');
+      }
+      if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= totalChunks) {
+        throw new Error('Invalid chunk index');
+      }
+      if (manifest.value.chunkCount !== undefined && manifest.value.chunkCount !== totalChunks) {
+        throw new Error('Chunk count mismatch');
+      }
+      if (plaintext.byteLength > MAX_CHUNK_BYTES) throw new Error('Chunk too large');
+      const existing = (await listEnvelopes<ServerChunkValue>(CHUNK_INNER_KIND)).filter(
+        (row) => row.value.attachmentId === attachmentId,
+      );
+      if (existing.some((row) => row.value.chunkIndex === chunkIndex)) throw new Error('Duplicate chunk');
+      const written = existing.reduce((sum, row) => sum + row.value.sizeBytes, 0);
+      if (written + plaintext.byteLength > manifest.value.sizeBytes) throw new Error('Attachment exceeds declared size');
+
+      const id = crypto.randomUUID();
+      const value: ServerChunkValue = {
+        kind: CHUNK_INNER_KIND,
+        attachmentId,
+        chunkIndex,
+        totalChunks,
+        contentHash: await sha256Hex(plaintext),
+        data: toBase64Url(plaintext),
+        aad: chunkIdentity(attachmentId, chunkIndex),
+        name: chunkName,
+        sizeBytes: plaintext.byteLength,
+      };
+      await writeEnvelope(id, manifest.value.date, value);
+      return { id, value };
+    },
+    listChunks: async (attachmentId) => {
+      const rows = await listEnvelopes<ServerChunkValue>(CHUNK_INNER_KIND);
+      return rows
+        .filter((row) => row.value.attachmentId === attachmentId)
+        .map((row) => ({ id: row.id, value: row.value }));
+    },
+    reconstructAttachment: async (attachmentId) => {
+      const attachments = await listEnvelopes<ServerAttachmentValue>(ATTACHMENT_INNER_KIND);
+      const manifest = attachments.find((row) => row.id === attachmentId);
+      if (!manifest) throw new Error('Attachment not found');
+      const chunks = (await listEnvelopes<ServerChunkValue>(CHUNK_INNER_KIND))
+        .filter((row) => row.value.attachmentId === attachmentId);
+      if (chunks.length === 0) throw new Error('No chunks found for attachment');
+      const expected = manifest.value.chunkCount ?? chunks[0]!.value.totalChunks;
+      if (chunks.length !== expected) throw new Error('Missing or extra chunks');
+      chunks.sort((a, b) => a.value.chunkIndex - b.value.chunkIndex);
+      for (let index = 0; index < chunks.length; index += 1) {
+        if (chunks[index]!.value.chunkIndex !== index) throw new Error('Invalid chunk ordering');
+        if (chunks[index]!.value.totalChunks !== expected) throw new Error('Chunk count mismatch');
+      }
+      const totalSize = chunks.reduce((sum, row) => sum + row.value.sizeBytes, 0);
+      if (totalSize !== manifest.value.sizeBytes) throw new Error('Total size mismatch');
+      const output = new Uint8Array(totalSize);
+      let offset = 0;
+      for (const chunk of chunks) {
+        if (chunk.value.aad !== chunkIdentity(attachmentId, chunk.value.chunkIndex)) throw new Error('AAD mismatch');
+        const data = fromBase64Url(chunk.value.data);
+        if (data.byteLength !== chunk.value.sizeBytes) throw new Error('Chunk size mismatch');
+        if (await sha256Hex(data) !== chunk.value.contentHash) throw new Error('Content hash mismatch');
+        output.set(data, offset);
+        offset += data.byteLength;
+      }
+      if (manifest.value.contentHash !== undefined && await sha256Hex(output) !== manifest.value.contentHash) {
+        throw new Error('Manifest content hash mismatch');
+      }
+      return output;
     },
   };
 }

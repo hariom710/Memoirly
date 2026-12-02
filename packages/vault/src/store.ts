@@ -69,6 +69,12 @@ export class MemoryVaultStore implements VaultStore {
     this.records = nextRecords;
   }
 
+  /** Test helper: simulates account/vault deletion. */
+  async wipe(): Promise<void> {
+    this.header = null;
+    this.records.clear();
+  }
+
   /** Test helper: raw bytes for plaintext scans. */
   rawSnapshot(): { header: string | null; records: Map<string, Uint8Array> } {
     return { header: this.header, records: new Map([...this.records].map(([k, v]) => [k, v.slice()])) };

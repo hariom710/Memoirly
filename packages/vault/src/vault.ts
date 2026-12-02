@@ -206,7 +206,8 @@ export class Vault {
     const keys = this.unlocked();
     const iv = this.provider.randomBytes(12);
     const plain = encoder.encode(JSON.stringify(value));
-    if (plain.length > MAX_ENTRY_BODY_BYTES) throw new Error('Record exceeds the size limit');
+    const limit = kind === ATTACHMENT_CHUNK_KIND ? MAX_CHUNK_BYTES * 2 : MAX_ENTRY_BODY_BYTES;
+    if (plain.length > limit) throw new Error('Record exceeds the size limit');
     const ciphertext = await this.provider.encrypt(
       keys.content,
       iv,
@@ -248,21 +249,20 @@ export class Vault {
     for (const id of await this.store.listRecordIds()) {
       try {
         const read = await this.readAny<{ kind?: string }>(id, [kind]);
-        if ((read.value.kind ?? ENTRY_KIND) === kind) out.push({ id, value: read.value as T });
+        // readAny already proved which AAD decrypted this record; value.kind is
+        // absent on attachment and life-module values, so trust the AAD result.
+        if (read.kind === kind) out.push({ id, value: read.value as T });
       } catch { /* skip unrelated or unreadable records */ }
     }
     return out;
   }
 
-  private async _base64encode(data: Uint8Array): Promise<string> {
-    return btoa(String.fromCharCode(...new Uint8Array(data))).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '+');
+  private _base64encode(data: Uint8Array): string {
+    return toBase64Url(data);
   }
 
-  private async _base64decode(encoded: string): Promise<Uint8Array> {
-    const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = b64.padEnd(b64.length + (4 - b64.length % 4) % 4, '=');
-    const raw = atob(padded);
-    return new Uint8Array(Array.from(raw).map((c) => c.charCodeAt(0)));
+  private _base64decode(encoded: string): Uint8Array {
+    return fromBase64Url(encoded);
   }
 
   async createEntry(date: string, input: NewEntryInput, updatedAt = new Date().toISOString()): Promise<Entry> {
@@ -384,8 +384,10 @@ export class Vault {
   }
 
   async listTrash(): Promise<Array<{ id: string; deletedAt: string; entry: Entry }>> {
-    const rows = await this.allOfKind<{ deletedAt: string; entry: Entry }>(TRASH_KIND);
-    return rows.map((row) => ({ id: row.id, deletedAt: row.value.deletedAt, entry: row.value.entry }));
+    const rows = await this.allOfKind<{ deletedAt: string; entry?: Entry }>(TRASH_KIND);
+    return rows
+      .filter((row) => !!row.value.entry)
+      .map((row) => ({ id: row.id, deletedAt: row.value.deletedAt, entry: row.value.entry! }));
   }
 
   async restoreFromTrash(trashId: string): Promise<Entry> {
@@ -606,18 +608,46 @@ export class Vault {
       .map((item) => ({ id: item.id, value: item.value }));
   }
 
-  async createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: AttachmentValue }> {
+  // ---- attachments: bounded, authenticated binary storage ----
+
+  private async sha256Hex(data: Uint8Array): Promise<string> {
+    const digest = await this.provider.sha256(data);
+    return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  private chunkAad(attachmentId: string, chunkIndex: number): Uint8Array {
+    return encoder.encode(`${ATTACHMENT_CHUNK_KIND}/${attachmentId}/${chunkIndex}`);
+  }
+
+  async createAttachment(
+    date: string,
+    name: string,
+    sizeBytes: number,
+    mimeType: string,
+    thumbnailBase64?: string,
+    chunkCount?: number,
+    contentHash?: string,
+  ): Promise<{ id: string; kind: 'attachment'; value: AttachmentValue }> {
+    if (!Number.isFinite(sizeBytes) || sizeBytes < 0 || sizeBytes > MAX_ATTACHMENT_BYTES) {
+      throw new Error('Invalid attachment size');
+    }
+    if (chunkCount !== undefined && (!Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > MAX_CHUNKS_PER_ATTACHMENT)) {
+      throw new Error('Invalid chunk count');
+    }
     const id = await this.v2Id(ATTACHMENT_KIND);
     const value: AttachmentValue = {
-      date,
-      name,
-      sizeBytes,
-      mimeType,
-      thumbnailBase64,
-      createdAt: new Date().toISOString(),
+      date, name, sizeBytes, mimeType, thumbnailBase64,
+      createdAt: new Date().toISOString(), chunkCount, contentHash,
     };
     await this.putV2(id, ATTACHMENT_KIND, value);
     return { id, kind: ATTACHMENT_KIND, value };
+  }
+
+  /** Reads and authenticates the encrypted manifest for one attachment. */
+  async getAttachment(attachmentId: string): Promise<{ id: string; value: AttachmentValue }> {
+    const read = await this.readAny<AttachmentValue>(attachmentId, [ATTACHMENT_KIND]);
+    if (read.kind !== ATTACHMENT_KIND) throw new Error('Not an attachment record');
+    return { id: attachmentId, value: read.value };
   }
 
   async listAttachments(date?: string): Promise<Array<{ id: string; value: AttachmentValue }>> {
@@ -627,6 +657,17 @@ export class Vault {
       .map((item) => ({ id: item.id, value: item.value }));
   }
 
+  /** Binds the expected chunk count and whole-file hash into the encrypted manifest. */
+  async bindAttachmentManifest(attachmentId: string, chunkCount: number, contentHash?: string): Promise<AttachmentValue> {
+    const { value } = await this.getAttachment(attachmentId);
+    if (!Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > MAX_CHUNKS_PER_ATTACHMENT) {
+      throw new Error('Invalid chunk count');
+    }
+    const bound: AttachmentValue = { ...value, chunkCount, contentHash };
+    await this.putV2(attachmentId, ATTACHMENT_KIND, bound);
+    return bound;
+  }
+
   async createChunk(
     attachmentId: string,
     chunkIndex: number,
@@ -634,33 +675,32 @@ export class Vault {
     plaintext: Uint8Array,
     chunkName: string,
   ): Promise<{ id: string; kind: 'attachment-chunk'; value: AttachmentChunkValue }> {
-    if (chunkIndex < 0 || chunkIndex >= totalChunks) throw new Error('Invalid chunk index');
-    if (totalChunks > MAX_CHUNKS_PER_ATTACHMENT) throw new Error('Too many chunks');
+    const manifest = (await this.getAttachment(attachmentId)).value;
+    if (!Number.isInteger(totalChunks) || totalChunks < 1 || totalChunks > MAX_CHUNKS_PER_ATTACHMENT) {
+      throw new Error('Invalid total chunks');
+    }
+    if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= totalChunks) {
+      throw new Error('Invalid chunk index');
+    }
+    if (manifest.chunkCount !== undefined && totalChunks !== manifest.chunkCount) {
+      throw new Error('Chunk count mismatch');
+    }
     if (plaintext.byteLength > MAX_CHUNK_BYTES) throw new Error('Chunk too large');
     if (plaintext.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('Attachment exceeds maximum size');
 
-    const keys = await this.unlocked();
-    const crypto = getCryptoProvider();
-    const iv = crypto.randomBytes(12); // 96-bit IV for AES-GCM
-    const aad = new TextEncoder().encode(`${ATTACHMENT_CHUNK_KIND}/${attachmentId}/${chunkIndex}`);
-
-    const encrypted = await crypto.encrypt(keys.content, iv, plaintext, aad);
-
-    // Compute content hash of the original plaintext using Web Crypto API
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const hashBuffer = await (crypto as any).subtle.digest('SHA-256', plaintext);
-    const contentHash = Array.from(new Uint8Array(hashBuffer))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+    const existing = await this.listChunks(attachmentId);
+    if (existing.some((item) => item.value.chunkIndex === chunkIndex)) throw new Error('Duplicate chunk');
+    const written = existing.reduce((sum, item) => sum + item.value.sizeBytes, 0);
+    if (written + plaintext.byteLength > manifest.sizeBytes) throw new Error('Attachment exceeds declared size');
 
     const id = await this.v2Id(ATTACHMENT_CHUNK_KIND);
     const value: AttachmentChunkValue = {
+      attachmentId,
       chunkIndex,
       totalChunks,
-      contentHash,
-      encryptedChunk: await this._base64encode(encrypted),
-      iv: await this._base64encode(iv),
-      aad: await this._base64encode(aad),
+      contentHash: await this.sha256Hex(plaintext),
+      data: this._base64encode(plaintext),
+      aad: this._base64encode(this.chunkAad(attachmentId, chunkIndex)),
       name: chunkName,
       sizeBytes: plaintext.byteLength,
     };
@@ -668,58 +708,113 @@ export class Vault {
     return { id, kind: ATTACHMENT_CHUNK_KIND, value };
   }
 
-  async listChunks(_attachmentId: string): Promise<Array<{ id: string; value: AttachmentChunkValue }>> {
+  async listChunks(attachmentId: string): Promise<Array<{ id: string; value: AttachmentChunkValue }>> {
     const all = await this.allOfKind<AttachmentChunkValue>(ATTACHMENT_CHUNK_KIND);
-    return all.filter((item) => item.value.contentHash !== undefined).map((item) => ({ id: item.id, value: item.value }));
+    return all.filter((item) => item.value.attachmentId === attachmentId);
   }
 
   async reconstructAttachment(attachmentId: string): Promise<Uint8Array> {
+    const manifest = (await this.getAttachment(attachmentId)).value;
     const chunks = await this.listChunks(attachmentId);
     if (chunks.length === 0) throw new Error('No chunks found for attachment');
 
-    // Sort by chunk index
-    chunks.sort((a, b) => a.value.chunkIndex - b.value.chunkIndex);
-
-    // Verify content hash on first chunk (guaranteed non-empty by earlier check)
-    // Use type assertion on array index; length check above guarantees chunks[0] exists.
-    const firstChunk: AttachmentChunkValue = chunks[0]!.value as AttachmentChunkValue;
-    const expectedHash = firstChunk.contentHash;
-
-    // Decrypt each chunk and concatenate
-    const keys = (await this.unlocked())!;
-    const crypto = getCryptoProvider();
-    let plaintext = new Uint8Array(0);
-
+    const expected = manifest.chunkCount ?? chunks[0]!.value.totalChunks;
+    if (chunks.length !== expected) throw new Error('Missing or extra chunks');
     for (const chunk of chunks) {
-      const iv = new Uint8Array(await this._base64decode(chunk.value.iv));
-      const encryptedChunk = new Uint8Array(await this._base64decode(chunk.value.encryptedChunk));
-      const aad = new TextEncoder().encode(`${ATTACHMENT_CHUNK_KIND}/${attachmentId}/${chunk.value.chunkIndex}`);
-
-      const decrypted = await crypto.decrypt(keys.content, iv, encryptedChunk, aad);
-      plaintext = new Uint8Array([...plaintext, ...decrypted]);
+      if (chunk.value.totalChunks !== expected) throw new Error('Chunk count mismatch');
     }
+    chunks.sort((a, b) => a.value.chunkIndex - b.value.chunkIndex);
+    for (let index = 0; index < chunks.length; index += 1) {
+      if (chunks[index]!.value.chunkIndex !== index) throw new Error('Invalid chunk ordering');
+    }
+    const totalSize = chunks.reduce((sum, chunk) => sum + chunk.value.sizeBytes, 0);
+    if (totalSize !== manifest.sizeBytes) throw new Error('Total size mismatch');
 
-    // Verify content hash
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const hashBuffer = await (crypto as any).subtle.digest('SHA-256', plaintext);
-    const actualHash = Array.from(new Uint8Array(hashBuffer))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+    const output = new Uint8Array(totalSize);
+    let offset = 0;
+    for (const chunk of chunks) {
+      const identity = this._base64encode(this.chunkAad(attachmentId, chunk.value.chunkIndex));
+      if (identity !== chunk.value.aad) throw new Error('AAD mismatch');
+      const data = this._base64decode(chunk.value.data);
+      if (data.byteLength !== chunk.value.sizeBytes) throw new Error('Chunk size mismatch');
+      if (await this.sha256Hex(data) !== chunk.value.contentHash) throw new Error('Content hash mismatch');
+      output.set(data, offset);
+      offset += data.byteLength;
+    }
+    if (manifest.contentHash !== undefined && await this.sha256Hex(output) !== manifest.contentHash) {
+      throw new Error('Manifest content hash mismatch');
+    }
+    return output;
+  }
 
-    if (actualHash !== expectedHash) throw new Error('Content hash mismatch - tampered or corrupted chunks');
+  /** Deletes the manifest and all its chunks (used by deletion and cancellation cleanup). */
+  async deleteAttachment(attachmentId: string): Promise<number> {
+    await this.getAttachment(attachmentId);
+    const chunks = await this.listChunks(attachmentId);
+    for (const chunk of chunks) await this.store.deleteRecord(chunk.id);
+    await this.store.deleteRecord(attachmentId);
+    return chunks.length;
+  }
 
-    return plaintext;
+  /** Deletes chunks whose owning attachment no longer exists (interrupted writes). */
+  async cleanupOrphanChunks(): Promise<number> {
+    const chunks = await this.allOfKind<AttachmentChunkValue>(ATTACHMENT_CHUNK_KIND);
+    const attachmentIds = new Set((await this.allOfKind<AttachmentValue>(ATTACHMENT_KIND)).map((item) => item.id));
+    let removed = 0;
+    for (const chunk of chunks) {
+      if (!attachmentIds.has(chunk.value.attachmentId)) {
+        await this.store.deleteRecord(chunk.id);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
+  async moveAttachmentToTrash(attachmentId: string): Promise<string> {
+    const attachment = (await this.getAttachment(attachmentId)).value;
+    const trashId = await this.v2Id(TRASH_KIND);
+    await this.putV2(trashId, TRASH_KIND, {
+      kind: TRASH_KIND,
+      attachmentId,
+      deletedAt: new Date().toISOString(),
+      attachment,
+    });
+    await this.store.deleteRecord(attachmentId);
+    return trashId;
+  }
+
+  async listAttachmentTrash(): Promise<Array<{ id: string; deletedAt: string; attachmentId: string; attachment: AttachmentValue }>> {
+    const rows = await this.allOfKind<{ deletedAt: string; attachmentId: string; attachment: AttachmentValue }>(TRASH_KIND);
+    return rows
+      .filter((row) => !!row.value.attachmentId)
+      .map((row) => ({ id: row.id, deletedAt: row.value.deletedAt, attachmentId: row.value.attachmentId, attachment: row.value.attachment }));
+  }
+
+  async restoreAttachmentFromTrash(trashId: string): Promise<{ id: string; value: AttachmentValue }> {
+    const item = (await this.readAny<{ attachmentId: string; attachment: AttachmentValue }>(trashId, [TRASH_KIND])).value;
+    await this.putV2(item.attachmentId, ATTACHMENT_KIND, item.attachment);
+    await this.store.deleteRecord(trashId);
+    return { id: item.attachmentId, value: item.attachment };
+  }
+
+  async permanentlyDeleteAttachmentTrash(trashId: string): Promise<void> {
+    const item = (await this.readAny<{ attachmentId: string }>(trashId, [TRASH_KIND])).value;
+    for (const chunk of await this.listChunks(item.attachmentId)) await this.store.deleteRecord(chunk.id);
+    await this.store.deleteRecord(trashId);
   }
 
   /** Permanently removes trash records older than the configured retention window. */
   async pruneTrash(retentionDays: number): Promise<number> {
     if (!Number.isFinite(retentionDays) || retentionDays < 0) throw new Error('Invalid trash retention');
     const cutoff = Date.now() - retentionDays * 86_400_000;
-    const rows = await this.allOfKind<{ deletedAt: string }>(TRASH_KIND);
+    const rows = await this.allOfKind<{ deletedAt: string; attachmentId?: string }>(TRASH_KIND);
     let removed = 0;
     for (const row of rows) {
       const deletedAt = Date.parse(row.value.deletedAt ?? '');
       if (Number.isFinite(deletedAt) && deletedAt < cutoff) {
+        if (row.value.attachmentId) {
+          for (const chunk of await this.listChunks(row.value.attachmentId)) await this.store.deleteRecord(chunk.id);
+        }
         await this.store.deleteRecord(row.id);
         removed += 1;
       }

@@ -199,7 +199,7 @@ export interface TimelineValue {
   createdAt: string;
 }
 
-/** Value type for an attachment record. */
+/** Value type for an attachment record. The manifest fields bind the chunk set. */
 export interface AttachmentValue {
   date: string;
   name: string;
@@ -207,16 +207,22 @@ export interface AttachmentValue {
   mimeType: string;
   thumbnailBase64?: string;
   createdAt: string;
+  /** Expected number of chunks, recorded by bindAttachmentManifest. */
+  chunkCount?: number;
+  /** SHA-256 hex of the whole original file, recorded by bindAttachmentManifest. */
+  contentHash?: string;
 }
 
-/** Value type for an attachment chunk record. */
+/** Value type for an attachment chunk record. The enclosing record is AES-256-GCM
+ * encrypted with a fresh IV and an AAD bound to the vault, record id and kind. */
 export interface AttachmentChunkValue {
+  /** Owning attachment id; every chunk is bound to it via both value and AAD. */
+  attachmentId: string;
   chunkIndex: number;
   totalChunks: number;
-  contentHash: string; // hex-encoded SHA-256 hash of original content
-  encryptedChunk: string; // base64-encoded encrypted chunk
-  iv: string; // base64-encoded IV
-  aad: string; // base64-encoded AAD
+  contentHash: string; // hex-encoded SHA-256 hash of this chunk's plaintext
+  data: string; // base64url of the chunk bytes; ciphertext only at rest via the record
+  aad: string; // base64url identity marker (attachment id + index), authenticated in the record
   name: string;
   sizeBytes: number;
 }
