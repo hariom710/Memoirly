@@ -56,6 +56,8 @@ export interface Entry {
   attachments?: string[];
   /** Opening date for Time Capsules (yyyy-mm-dd). */
   openingDate?: string;
+  /** Set when a Time Capsule has been opened; prevents duplicate opening. */
+  openedAt?: string;
   /** List of entry IDs in this Collection. */
   entryIds?: string[];
   /** Description for Collections. */
@@ -96,8 +98,12 @@ export const MILESTONE_KIND = 'milestone';
 export const TIMELINE_KIND = 'timeline';
 export const ATTACHMENT_KIND = 'attachment';
 export const ATTACHMENT_CHUNK_KIND = 'attachment-chunk';
+/** Time Capsule records; not ordinary journal entries. */
+export const TIMECAPSULE_KIND = 'timecapsule';
+/** Memory Collection records; not ordinary journal entries. */
+export const COLLECTION_KIND = 'collection';
 /** All v2 record kinds the backup importer knows how to re-encrypt. */
-export const ALL_RECORD_KINDS = [ENTRY_KIND, DRAFT_KIND, REVISION_KIND, TRASH_KIND, TEMPLATE_KIND, MOOD_KIND, HABIT_KIND, MEAL_KIND, SLEEP_KIND, GOAL_KIND, GRATITUDE_KIND, DREAM_KIND, EXPENSE_KIND, TASK_KIND, MILESTONE_KIND, TIMELINE_KIND, ATTACHMENT_KIND, ATTACHMENT_CHUNK_KIND] as const;
+export const ALL_RECORD_KINDS = [ENTRY_KIND, DRAFT_KIND, REVISION_KIND, TRASH_KIND, TEMPLATE_KIND, MOOD_KIND, HABIT_KIND, MEAL_KIND, SLEEP_KIND, GOAL_KIND, GRATITUDE_KIND, DREAM_KIND, EXPENSE_KIND, TASK_KIND, MILESTONE_KIND, TIMELINE_KIND, ATTACHMENT_KIND, ATTACHMENT_CHUNK_KIND, TIMECAPSULE_KIND, COLLECTION_KIND] as const;
 export const MAX_ENTRY_BODY_BYTES = 1_048_576;
 
 export interface UnlockedKeys {

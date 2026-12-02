@@ -5,7 +5,7 @@ import type { JournalTemplate } from './templates.js';
 /** One logical entry, regardless of whether it lives in the local vault or the server API. */
 export interface JournalRecord extends Entry {
   id: string;
-  kind: 'entry' | 'draft';
+  kind: 'entry' | 'draft' | 'timecapsule' | 'collection';
   /** Server-mode optimistic concurrency value; local vault records leave it unset. */
   version?: number;
 }
@@ -41,6 +41,8 @@ export function filterAndSortJournal(
   const f = { ...EMPTY_FILTERS, ...filters };
   const needle = f.query?.trim().toLowerCase();
   const result = records.filter((record) => {
+    // Unopened Time Capsules and Collections are not ordinary journal entries
+    if (record.kind === 'timecapsule' || record.kind === 'collection') return false;
     if (needle && ![record.title, record.content, record.food, ...(record.tags ?? [])].join(' ').toLowerCase().includes(needle)) return false;
     if (f.tag && !(record.tags ?? []).some((tag) => tag.toLowerCase() === f.tag!.toLowerCase())) return false;
     if (f.category && (record.category ?? '').toLowerCase() !== f.category.toLowerCase()) return false;

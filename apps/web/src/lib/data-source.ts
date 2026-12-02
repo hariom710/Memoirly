@@ -110,6 +110,18 @@ export interface DataSource {
   listMilestones(date?: string): Promise<Array<{ id: string; value: MilestoneValue }>>;
   createTimeline(date: string, event: string, description?: string): Promise<{ id: string; kind: 'timeline'; value: TimelineValue }>;
   listTimelines(date?: string): Promise<Array<{ id: string; value: TimelineValue }>>;
+  /** Phase 4: Time Capsule. */
+  createTimeCapsule(date: string, input: { title: string; content: string; openingDate: string; attachments?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry>;
+  listTimeCapsules(date?: string): Promise<import('@memoirly/vault').Entry[]>;
+  listOpenedTimeCapsules(): Promise<import('@memoirly/vault').Entry[]>;
+  openTimeCapsule(capsuleId: string): Promise<void>;
+  /** Phase 4: Memory Collections. */
+  createCollection(date: string, input: { title: string; description?: string; coverAttachmentId?: string; entryIds?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry>;
+  listCollections(date?: string): Promise<import('@memoirly/vault').Entry[]>;
+  listCollectionEntries(collectionId: string): Promise<import('@memoirly/vault').Entry[]>;
+  addEntryToCollection(collectionId: string, entryId: string): Promise<void>;
+  removeEntryFromCollection(collectionId: string, entryId: string): Promise<void>;
+  deleteCollection(collectionId: string): Promise<void>;
   /** Phase 4: attachment accessors. */
   createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: AttachmentValue }>;
   listAttachments(date?: string): Promise<Array<{ id: string; value: AttachmentValue }>>;
@@ -232,6 +244,16 @@ export class LocalDataSource implements DataSource {
   listMilestones(date?: string): Promise<Array<{ id: string; value: MilestoneValue }>> { return this.require().listMilestones(date); }
   createTimeline(date: string, event: string, description?: string): Promise<{ id: string; kind: 'timeline'; value: TimelineValue }> { return this.require().createTimeline(date, event, description); }
   listTimelines(date?: string): Promise<Array<{ id: string; value: TimelineValue }>> { return this.require().listTimelines(date); }
+  createTimeCapsule(date: string, input: { title: string; content: string; openingDate: string; attachments?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry> { return this.require().createTimeCapsule(date, input); }
+  listTimeCapsules(date?: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listTimeCapsules(date); }
+  listOpenedTimeCapsules(): Promise<import('@memoirly/vault').Entry[]> { return this.require().listOpenedTimeCapsules(); }
+  openTimeCapsule(capsuleId: string): Promise<void> { return this.require().openTimeCapsule(capsuleId); }
+  createCollection(date: string, input: { title: string; description?: string; coverAttachmentId?: string; entryIds?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry> { return this.require().createCollection(date, input); }
+  listCollections(date?: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listCollections(date); }
+  listCollectionEntries(collectionId: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listCollectionEntries(collectionId); }
+  addEntryToCollection(collectionId: string, entryId: string): Promise<void> { return this.require().addEntryToCollection(collectionId, entryId); }
+  removeEntryFromCollection(collectionId: string, entryId: string): Promise<void> { return this.require().removeEntryFromCollection(collectionId, entryId); }
+  deleteCollection(collectionId: string): Promise<void> { return this.require().deleteCollection(collectionId); }
 
   /** Phase 4: attachment accessors. */
   createAttachment(date: string, name: string, sizeBytes: number, mimeType: string, thumbnailBase64?: string): Promise<{ id: string; kind: 'attachment'; value: AttachmentValue }> { return this.require().createAttachment(date, name, sizeBytes, mimeType, thumbnailBase64); }
