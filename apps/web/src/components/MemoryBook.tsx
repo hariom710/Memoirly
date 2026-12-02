@@ -1,15 +1,30 @@
 import { useState, useEffect, useRef } from 'react';
 import { Button } from './ui';
-import { Card, ErrorText } from './ui';
+import { Card } from './ui';
+import type { JournalRecord } from '../lib/journal-source';
 
-export function MemoryBook({ entries }: { entries: any[] }) {
+/** Memory Book PDF generator with real entry data and print functionality. */
+export function MemoryBook({ entries }: { entries: JournalRecord[] }) {
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
-  const [collections, setCollections] = useState<string[]>([]);
-  const [selectedCollections, setSelectedCollections] = useState<string[]>([]);
   const [title, setTitle] = useState<string>('');
   const [subtitle, setSubtitle] = useState<string>('');
   const [coverImage, setCoverImage] = useState<string>('');
   const printRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const dates = entries
+      .map((e) => e.date)
+      .filter((d): d is string => d !== undefined && d !== null);
+
+    if (dates.length > 0) {
+      const sortedDates = [...dates].sort();
+      const start = sortedDates[0];
+      const end = sortedDates[sortedDates.length - 1];
+      if (start && end) {
+        setDateRange({ start, end });
+      }
+    }
+  }, [entries]);
 
   const handlePrint = () => {
     if (printRef.current) {
@@ -99,11 +114,11 @@ export function MemoryBook({ entries }: { entries: any[] }) {
               <div>
                 <h3 className="font-medium truncate">{entry.title || 'Untitled'}</h3>
                 <p className="text-sm text-muted line-clamp-2">
-                  {entry.content?.slice(0, 100) ?? ''}
+                  {entry.content != null ? entry.content.slice(0, 100) : ''}
                 </p>
               </div>
               <span className="text-xs text-muted">
-                {new Date(entry.date).toLocaleDateString()}
+                {entry.date ? new Date(entry.date).toLocaleDateString() : ''}
               </span>
             </div>
           </Card>
