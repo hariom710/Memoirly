@@ -103,8 +103,12 @@ Interpretation: chunk processing is bounded by `MAX_CHUNK_BYTES` (1 MiB); recons
 | `AGENTS_FINAL_REPORT.md` | this report |
 
 ## 10. Git Status
-- Commit pending; exact HEAD/origin after commit to be recorded in the final answer.
-- Preserved pre-existing uncommitted UI refinements are included in the commit.
+- **Commit**: `aa27d0b6d7ca8234886ef8a264a6648318c0613c` — "feat(phase4a): verified attachment engine with executable acceptance tests"
+- **HEAD**: `aa27d0b6d7ca8234886ef8a264a6648318c0613c`
+- **origin/main**: `aa27d0b6d7ca8234886ef8a264a6648318c0613c`
+- **Push status**: pushed successfully (`edd3847..aa27d0b main -> main`)
+- **Working tree**: clean (no remaining uncommitted/untracked changes)
+- Preserved pre-existing uncommitted UI refinements were included in the commit.
 
 ## 11. Decisions / Limitations / Blockers
 - The reported Vitest "environment blocker" was a syntax error; no dependency changes needed.
