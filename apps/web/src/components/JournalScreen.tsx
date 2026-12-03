@@ -49,6 +49,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
   const [entryAttachments, setEntryAttachments] = useState<Record<string, AttachmentItem[]>>({});
   const [preview, setPreview] = useState<{ items: AttachmentItem[]; index: number } | null>(null);
   const [showManager, setShowManager] = useState(false);
+  const [showHighlights, setShowHighlights] = useState(false);
 
   const refresh = useCallback(() => {
     source.listEntries()
@@ -255,12 +256,16 @@ export function JournalScreen({ source }: { source: JournalSource }) {
         {showManager && <AttachmentManager source={source} />}
 
         <Card className="p-5">
-          <h2 className="mb-3 text-lg font-semibold">Annual Wrapped</h2>
-          <AnnualWrapped entries={journal} source={source as unknown as DataSource} />
-        </Card>
-        <Card className="p-5">
-          <h2 className="mb-3 text-lg font-semibold">Memory Book</h2>
-          <MemoryBook entries={journal} />
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Highlights &amp; export</h2>
+            <Button onClick={() => setShowHighlights(!showHighlights)}>{showHighlights ? 'Hide' : 'Show'} Annual Wrapped &amp; Memory Book</Button>
+          </div>
+          {showHighlights && (
+            <div className="space-y-4">
+              <AnnualWrapped entries={journal} source={source as unknown as DataSource} />
+              <MemoryBook entries={journal} />
+            </div>
+          )}
         </Card>
 
         <Card className="p-5">
