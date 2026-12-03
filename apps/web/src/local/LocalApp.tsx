@@ -3,6 +3,7 @@ import { createWebProvider } from '@memoirly/crypto/web-provider';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
 import { JournalScreen } from '../components/JournalScreen.js';
+import { TrackerHub } from '../components/TrackerHub.js';
 import { getBackupLimitBytes } from '../lib/backup-limit.js';
 import { readBackupText } from '../lib/backup-file.js';
 import { todayKey } from '../lib/date.js';
@@ -15,7 +16,7 @@ import { addVaultId, listVaultIds, removeVaultId } from '../lib/vault-registry.j
 import type { BackupPreview, Entry } from '@memoirly/vault';
 import { runStoreContract } from '@memoirly/vault';
 
-type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'diary' | 'journal' | 'settings' | 'diagnostics';
+type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'diary' | 'journal' | 'trackers' | 'settings' | 'diagnostics';
 type SaveStatus = 'Saved' | 'Saving…' | 'Error';
 
 const RELEASES_URL = 'https://github.com/hariom710/Memoirly/releases';
@@ -79,7 +80,7 @@ export function LocalApp({
   }, [ds]);
 
   useEffect(() => {
-    if (screen !== 'diary' && screen !== 'journal' && screen !== 'settings') return;
+    if (screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'settings') return;
     let timer: number;
     const doLock = () => {
       ds.lock();
@@ -101,14 +102,14 @@ export function LocalApp({
   }, [ds, screen, autoLockMinutes]);
 
   useEffect(() => {
-    if (screen !== 'diary' && screen !== 'journal' && screen !== 'settings') return;
+    if (screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'settings') return;
     if (!ds.isUnlocked()) return;
     void ds.pruneTrash(trashRetention).catch((error) => setMessage(String(error)));
   }, [ds, screen, trashRetention]);
 
   useEffect(() => {
     if (!autoBackup || !autoBackupEnabled || !ds.isUnlocked()) return;
-    if (screen !== 'diary' && screen !== 'journal' && screen !== 'settings') return;
+    if (screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'settings') return;
     const run = () => {
       void ds.exportBackup()
         .then((text) => autoBackup(new TextEncoder().encode(text), backupRetention))
@@ -342,11 +343,12 @@ export function LocalApp({
         </Card>
       )}
 
-      {(screen === 'diary' || screen === 'journal' || screen === 'settings' || screen === 'diagnostics') && (
+      {(screen === 'diary' || screen === 'journal' || screen === 'trackers' || screen === 'settings' || screen === 'diagnostics') && (
         <>
-          <nav className="flex gap-2">
+          <nav className="flex flex-wrap gap-2" aria-label="Main navigation">
             <Button className={screen === 'diary' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('diary')}>Diary</Button>
             <Button className={screen === 'journal' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('journal')}>Journal</Button>
+            <Button className={screen === 'trackers' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('trackers')}>Trackers</Button>
             <Button className={screen === 'settings' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('settings')}>Settings</Button>
           </nav>
           {screen === 'diary' && (
@@ -361,6 +363,7 @@ export function LocalApp({
             </Card>
           )}
           {screen === 'journal' && <JournalScreen source={journalSource} />}
+          {screen === 'trackers' && <TrackerHub source={ds} />}
           {screen === 'settings' && (
             <div className="space-y-6">
               <Card>

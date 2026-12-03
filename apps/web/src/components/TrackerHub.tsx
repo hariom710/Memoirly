@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Button, Card, Input, Label } from './ui.js';
+import type { DataSource } from '../lib/data-source.js';
+import { watchLockEvents } from '../lib/lock-events.js';
+import { TRACKERS, type TrackerConfig, type TrackerValue } from '../lib/trackers.js';
+
+type Status = 'loading' | 'ready' | 'error';
+type RecordRow = { id: string; value: TrackerValue };
+
+/** Unified Phase 3 tracker screen: real local encrypted CRUD for all 11 life modules. */
+export function TrackerHub({ source }: { source: DataSource }) {
+  const [activeId, setActiveId] = useState<string>(TRACKERS[0]!.id);
+  const config: TrackerConfig = TRACKERS.find((t) => t.id === activeId) ?? TRACKERS[0]!;
+  const [rows, setRows] = useState<RecordRow[]>([]);
+  const [status, setStatus] = useState<Status>('loading');
+  const [message, setMessage] = useState('');
+  const [form, setForm] = useState<Record<string, unknown>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  const refresh = useCallback(() => {
+    setStatus('loading');
+    source.listTrackerValues<TrackerValue>(config.kind)
+      .then((list) => { setRows(list); setStatus('ready'); })
+      .catch((error) => { setMessage(String(error)); setStatus('error'); });
+  }, [source, config.kind]);
+
+  useEffect(() => { setForm({}); setEditing(null); setConfirmDelete(null); setMessage(''); refresh(); }, [refresh]);
+
+  // Clear decrypted tracker state when the vault locks
+  useEffect(() => watchLockEvents(() => {
+    setRows([]); setForm({}); setEditing(null); setConfirmDelete(null); setStatus('loading'); setMessage('Vault locked.');
+  }), []);
+
+  const submit = async () => {
+    try {
+      setMessage('Saving…');
+      if (editing) {
+        const original = rows.find((r) => r.id === editing);
+        if (!original) throw new Error('Record not found');
+        const value = { ...original.value, ...config.fromForm(form), createdAt: original.value.createdAt };
+        await source.updateTrackerRecord(editing, config.kind, value);
+        setMessage(`${config.label} updated.`);
+      } else {
+        await config.create(source, form);
+        setMessage(`${config.label} saved.`);
+      }
+      setForm({}); setEditing(null); refresh();
+    } catch (error) { setMessage(String(error)); }
+  };
+
+  const edit = (row: RecordRow) => { setEditing(row.id); setForm(config.toForm(row.value)); };
+  const remove = async (id: string) => {
+    try { await source.deleteTrackerRecord(id); setMessage(`${config.label} deleted.`); setConfirmDelete(null); refresh(); }
+    catch (error) { setMessage(String(error)); }
+  };
+
+  return (
+    <div className="space-y-4" data-testid="tracker-hub">
+      <nav aria-label="Life trackers" className="flex flex-wrap gap-2">
+        {TRACKERS.map((t) => (
+          <Button key={t.id} aria-current={t.id === activeId ? 'page' : undefined}
+            className={t.id === activeId ? 'bg-lavender text-ink' : ''}
+            onClick={() => setActiveId(t.id)}>{t.label}</Button>
+        ))}
+      </nav>
+
+      <Card className="p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">{config.label}</h2>
+          <span className="text-sm text-muted" data-testid="tracker-stat">{status === 'ready' ? config.stat(rows.map((r) => r.value)) : ''}</span>
+        </div>
+
+        {message && <p role="status" className="mb-3 rounded-xl bg-lavender p-3 text-sm">{message}</p>}
+        {status === 'loading' && <p role="status" className="text-sm text-muted">Loading…</p>}
+        {status === 'error' && <p role="alert" className="text-sm text-red-600">Could not load {config.label}.</p>}
+
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          {config.fields.map((field) => (
+            <div key={field.key}>
+              <Label htmlFor={`tracker-${field.key}`}>{field.label}</Label>
+              {field.type === 'textarea' ? (
+                <textarea id={`tracker-${field.key}`} aria-label={field.label} className="w-full rounded-xl border p-2"
+                  value={str(form[field.key])} onChange={(e) => setForm({ ...form, [field.key]: e.target.value })} />
+              ) : field.type === 'checkbox' ? (
+                <input id={`tracker-${field.key}`} aria-label={field.label} type="checkbox" checked={Boolean(form[field.key])}
+                  onChange={(e) => setForm({ ...form, [field.key]: e.target.checked })} />
+              ) : (
+                <Input id={`tracker-${field.key}`} aria-label={field.label} type={field.type} placeholder={field.placeholder}
+                  value={str(form[field.key])} onChange={(e) => setForm({ ...form, [field.key]: field.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value })} />
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex gap-2">
+          <Button onClick={() => void submit()}>{editing ? 'Update' : 'Save'}</Button>
+          {editing && <Button onClick={() => { setEditing(null); setForm({}); }}>Cancel edit</Button>}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <h3 className="mb-2 text-lg font-semibold">History</h3>
+        {status === 'ready' && rows.length === 0 && <p className="text-sm text-muted">No {config.label.toLowerCase()} entries yet.</p>}
+        <ul className="space-y-2" data-testid="tracker-list">
+          {rows.map((row) => (
+            <li key={row.id} className="flex items-center gap-2 rounded-xl border p-2 text-sm" data-testid="tracker-row">
+              <span className="font-medium">{config.title(row.value)}</span>
+              <span className="ml-auto flex gap-2">
+                <Button onClick={() => edit(row)}>Edit</Button>
+                {confirmDelete === row.id ? (
+                  <><Button onClick={() => void remove(row.id)}>Confirm</Button><Button onClick={() => setConfirmDelete(null)}>Cancel</Button></>
+                ) : <Button onClick={() => setConfirmDelete(row.id)}>Delete</Button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+function str(v: unknown): string { return v == null ? '' : String(v); }

@@ -110,6 +110,10 @@ export interface DataSource {
   listMilestones(date?: string): Promise<Array<{ id: string; value: MilestoneValue }>>;
   createTimeline(date: string, event: string, description?: string): Promise<{ id: string; kind: 'timeline'; value: TimelineValue }>;
   listTimelines(date?: string): Promise<Array<{ id: string; value: TimelineValue }>>;
+  /** Generic authenticated tracker CRUD (local mode). */
+  listTrackerValues<T>(kind: string): Promise<Array<{ id: string; value: T }>>;
+  updateTrackerRecord<T>(id: string, kind: string, value: T): Promise<void>;
+  deleteTrackerRecord(id: string): Promise<void>;
   /** Phase 4: Time Capsule. */
   createTimeCapsule(date: string, input: { title: string; content: string; openingDate: string; attachments?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry>;
   listTimeCapsules(date?: string): Promise<import('@memoirly/vault').Entry[]>;
@@ -244,6 +248,9 @@ export class LocalDataSource implements DataSource {
   listMilestones(date?: string): Promise<Array<{ id: string; value: MilestoneValue }>> { return this.require().listMilestones(date); }
   createTimeline(date: string, event: string, description?: string): Promise<{ id: string; kind: 'timeline'; value: TimelineValue }> { return this.require().createTimeline(date, event, description); }
   listTimelines(date?: string): Promise<Array<{ id: string; value: TimelineValue }>> { return this.require().listTimelines(date); }
+  listTrackerValues<T>(kind: string): Promise<Array<{ id: string; value: T }>> { return this.require().listTrackerValues<T>(kind); }
+  updateTrackerRecord<T>(id: string, kind: string, value: T): Promise<void> { return this.require().updateTrackerRecord(id, kind, value); }
+  deleteTrackerRecord(id: string): Promise<void> { return this.require().deleteTrackerRecord(id); }
   createTimeCapsule(date: string, input: { title: string; content: string; openingDate: string; attachments?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry> { return this.require().createTimeCapsule(date, input); }
   listTimeCapsules(date?: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listTimeCapsules(date); }
   listOpenedTimeCapsules(): Promise<import('@memoirly/vault').Entry[]> { return this.require().listOpenedTimeCapsules(); }

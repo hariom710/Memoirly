@@ -424,6 +424,25 @@ export class Vault {
 
   // ---- Phase 3: life module record kinds ----
 
+  /** Generic tracker listing; kind is authenticated via AAD. */
+  async listTrackerValues<T>(kind: string): Promise<Array<{ id: string; value: T }>> {
+    return this.allOfKind<T>(kind);
+  }
+
+  /** Generic tracker update; re-encrypts under the same authenticated kind/id. */
+  async updateTrackerRecord<T>(id: string, kind: string, value: T): Promise<void> {
+    this.unlocked();
+    // Verify the record exists and is of this kind before overwriting.
+    await this.readAny<unknown>(id, [kind]);
+    await this.putV2(id, kind, value);
+  }
+
+  /** Generic tracker deletion. */
+  async deleteTrackerRecord(id: string): Promise<void> {
+    this.unlocked();
+    await this.store.deleteRecord(id);
+  }
+
   async createMood(date: string, mood: string, intensity?: number, notes?: string): Promise<{ id: string; kind: 'mood'; value: MoodValue }> {
     const entry: { id: string; kind: 'mood'; value: MoodValue } = {
       id: await this.v2Id(MOOD_KIND),

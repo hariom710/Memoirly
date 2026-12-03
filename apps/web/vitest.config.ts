@@ -10,11 +10,11 @@ export default defineConfig({
   resolve: {
     alias: {
       '@memoirly/shared': path.resolve(root, 'packages/shared/src/index.ts'),
-      '@memoirly/crypto': path.resolve(root, 'packages/crypto/src/index.ts'),
       '@memoirly/crypto/encoding': path.resolve(root, 'packages/crypto/src/encoding.ts'),
       '@memoirly/crypto/web-provider': path.resolve(root, 'apps/web/src/lib/crypto/web-provider.ts'),
-      '@memoirly/vault': path.resolve(root, 'packages/vault/src/index.ts'),
+      '@memoirly/crypto': path.resolve(root, 'packages/crypto/src/index.ts'),
       '@memoirly/vault/store': path.resolve(root, 'packages/vault/src/store.ts'),
+      '@memoirly/vault': path.resolve(root, 'packages/vault/src/index.ts'),
     },
   },
   test: {
