@@ -119,6 +119,7 @@ export interface DataSource {
   listTimeCapsules(date?: string): Promise<import('@memoirly/vault').Entry[]>;
   listOpenedTimeCapsules(): Promise<import('@memoirly/vault').Entry[]>;
   openTimeCapsule(capsuleId: string): Promise<void>;
+  updateTimeCapsule(id: string, patch: Partial<Pick<import('@memoirly/vault').Entry, 'title' | 'content' | 'openingDate' | 'favourite' | 'pinned' | 'attachments'>>): Promise<import('@memoirly/vault').Entry>;
   /** Phase 4: Memory Collections. */
   createCollection(date: string, input: { title: string; description?: string; coverAttachmentId?: string; entryIds?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry>;
   listCollections(date?: string): Promise<import('@memoirly/vault').Entry[]>;
@@ -255,6 +256,7 @@ export class LocalDataSource implements DataSource {
   listTimeCapsules(date?: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listTimeCapsules(date); }
   listOpenedTimeCapsules(): Promise<import('@memoirly/vault').Entry[]> { return this.require().listOpenedTimeCapsules(); }
   openTimeCapsule(capsuleId: string): Promise<void> { return this.require().openTimeCapsule(capsuleId); }
+  updateTimeCapsule(id: string, patch: Partial<Pick<import('@memoirly/vault').Entry, 'title' | 'content' | 'openingDate' | 'favourite' | 'pinned' | 'attachments'>>): Promise<import('@memoirly/vault').Entry> { return this.require().updateTimeCapsule(id, patch); }
   createCollection(date: string, input: { title: string; description?: string; coverAttachmentId?: string; entryIds?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry> { return this.require().createCollection(date, input); }
   listCollections(date?: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listCollections(date); }
   listCollectionEntries(collectionId: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listCollectionEntries(collectionId); }

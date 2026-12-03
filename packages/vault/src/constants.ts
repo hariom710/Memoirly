@@ -58,6 +58,8 @@ export interface Entry {
   openingDate?: string;
   /** Set when a Time Capsule has been opened; prevents duplicate opening. */
   openedAt?: string;
+  /** Deterministic id of the ordinary entry produced by opening this capsule. */
+  openedEntryId?: string;
   /** List of entry IDs in this Collection. */
   entryIds?: string[];
   /** Description for Collections. */

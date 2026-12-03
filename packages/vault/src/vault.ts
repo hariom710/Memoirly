@@ -627,6 +627,19 @@ export class Vault {
       .filter((capsule) => capsule.openingDate != null && capsule.openingDate <= now);
   }
 
+  /** Deterministic id for the ordinary entry produced by opening a capsule.
+   * Deriving it from the capsule id makes the write idempotent across restarts. */
+  private async openedEntryId(capsuleId: string): Promise<string> {
+    const keys = this.unlocked();
+    const raw = await this.provider.hkdfSha256(
+      keys.idSubkey,
+      keys.vaultId,
+      encoder.encode(`memoirly/capsule-open/${capsuleId}/v1`),
+      KEY_BYTES,
+    );
+    return toBase64Url(raw);
+  }
+
   private readonly openingLocks = new Map<string, Promise<void>>();
 
   async openTimeCapsule(capsuleId: string): Promise<void> {
@@ -642,9 +655,17 @@ export class Vault {
     const capsule = (await this.readAny<Entry>(capsuleId, [TIMECAPSULE_KIND])).value;
     // Already opened -> no duplicate
     if (capsule.openedAt) return;
-    // Move the capsule content to a new ordinary entry
+    const now = new Date().toISOString().split('T')[0] as string;
+    // Application-level restriction (not a cryptographic time lock).
+    if (capsule.openingDate && capsule.openingDate > now) {
+      throw new Error('This capsule is not ready to open yet');
+    }
+    // Idempotent, crash-recoverable: the produced entry has a deterministic id.
+    // If a previous attempt wrote it but was interrupted before the marker,
+    // the next attempt detects it and only writes the marker -- no duplicate.
+    const openedId = await this.openedEntryId(capsuleId);
     const entry: Entry = {
-      id: await this.v2Id(ENTRY_KIND),
+      id: openedId,
       kind: ENTRY_KIND,
       date: capsule.date,
       content: capsule.content,
@@ -655,14 +676,24 @@ export class Vault {
       attachments: capsule.attachments,
       updatedAt: new Date().toISOString(),
     };
-    await this.putV2(entry.id!, ENTRY_KIND, entry);
-    // Mark the original capsule as opened (atomically; prevents duplicate opening)
-    const now = new Date().toISOString().split('T')[0];
+    const existing = await this.readAny<Entry | null>(openedId, [ENTRY_KIND]).catch(() => null);
+    if (!existing?.value) await this.putV2(openedId, ENTRY_KIND, entry);
     await this.putV2(capsuleId, TIMECAPSULE_KIND, {
       ...capsule,
       openingDate: now,
-      openedAt: new Date().toISOString(),
-    });
+      openedAt: capsule.openedAt ?? new Date().toISOString(),
+      openedEntryId: openedId,
+    } as Entry);
+  }
+
+  /** Edit a capsule's title / rich-text letter / future opening date. */
+  async updateTimeCapsule(id: string, patch: Partial<Pick<Entry, 'title' | 'content' | 'openingDate' | 'favourite' | 'pinned' | 'attachments'>>): Promise<Entry> {
+    const capsule = (await this.readAny<Entry>(id, [TIMECAPSULE_KIND])).value;
+    if (capsule.openedAt) throw new Error('An opened capsule cannot be edited');
+    if (patch.openingDate !== undefined && !isValidDate(patch.openingDate)) throw new Error('Invalid opening date');
+    const next: Entry = { ...capsule, ...patch, updatedAt: new Date().toISOString() };
+    await this.putV2(id, TIMECAPSULE_KIND, next);
+    return next;
   }
 
   /** Collection operations. Records stored as entry kind with metadata fields. */
