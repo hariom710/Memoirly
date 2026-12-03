@@ -11,7 +11,6 @@ import { AttachmentGallery, AttachmentPreviewDialog, AudioRecorder, type Attachm
 import { AttachmentManager } from './AttachmentManager.js';
 import { AnnualWrapped } from './AnnualWrapped.js';
 import { MemoryBook } from './MemoryBook.js';
-import type { DataSource } from '../lib/data-source.js';
 import { attachmentCategory, downloadAttachment, formatBytes } from '../lib/attachments.js';
 
 interface EditorState {
@@ -30,7 +29,7 @@ interface EditorState {
 }
 
 /** Shared by server-mode web and local/desktop mode; all work happens through JournalSource. */
-export function JournalScreen({ source }: { source: JournalSource }) {
+export function JournalScreen({ source, trackerSource }: { source: JournalSource; trackerSource?: import('../lib/trackers.js').TrackerSource }) {
   const [message, setMessage] = useState('');
   const [journal, setJournal] = useState<JournalRecord[]>([]);
   const [date, setDate] = useState(todayKey());
@@ -262,7 +261,7 @@ export function JournalScreen({ source }: { source: JournalSource }) {
           </div>
           {showHighlights && (
             <div className="space-y-4">
-              <AnnualWrapped entries={journal} source={source as unknown as DataSource} />
+              <AnnualWrapped entries={journal} source={trackerSource} attachmentSource={() => source.listAttachments()} />
               <MemoryBook entries={journal} />
             </div>
           )}

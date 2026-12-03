@@ -6,6 +6,7 @@ import Login from './pages/Login.js';
 import Recovery from './pages/Recovery.js';
 import Register from './pages/Register.js';
 import Settings from './pages/Settings.js';
+import Trackers from './pages/Trackers.js';
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<Diary />} />
         <Route path="/journal" element={<Journal />} />
+        <Route path="/trackers" element={<Trackers />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

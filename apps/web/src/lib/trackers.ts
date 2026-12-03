@@ -4,6 +4,13 @@ import {
 } from '@memoirly/vault';
 import type { DataSource } from './data-source.js';
 
+/** Narrow source contract shared by local and server trackers. */
+export type TrackerSource = Pick<DataSource,
+  'listTrackerValues' | 'updateTrackerRecord' | 'deleteTrackerRecord' |
+  'createMood' | 'createHabit' | 'createMeal' | 'createSleep' | 'createGoal' |
+  'createGratitude' | 'createDream' | 'createExpense' | 'createTask' |
+  'createMilestone' | 'createTimeline'>;
+
 export type FieldType = 'text' | 'date' | 'number' | 'time' | 'checkbox' | 'textarea';
 export interface FieldDef { key: string; label: string; type: FieldType; required?: boolean; placeholder?: string; }
 export type TrackerValue = { date?: string; createdAt?: string } & Record<string, unknown>;
@@ -13,7 +20,7 @@ export interface TrackerConfig {
   label: string;
   kind: string;
   fields: FieldDef[];
-  create(source: DataSource, form: Record<string, unknown>): Promise<void>;
+  create(source: TrackerSource, form: Record<string, unknown>): Promise<void>;
   fromForm(form: Record<string, unknown>): TrackerValue;
   toForm(value: TrackerValue): Record<string, unknown>;
   title(value: TrackerValue): string;

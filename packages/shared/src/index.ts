@@ -96,7 +96,7 @@ export const journalEntryUpdateSchema = z.object({
 export const journalEntrySchema = z.object({
   id: journalIdSchema,
   date: dateSchema,
-  kind: journalKindSchema,
+  kind: z.string(),
   recordCt: b64urlSchema,
   formatVersion: z.number().int(),
   version: z.number().int(),
@@ -190,3 +190,32 @@ export type KdfParams = z.infer<typeof kdfParamsSchema>;
 export type VaultEnvelopeWire = z.infer<typeof envelopeSchema>;
 export type EntryWire = z.infer<typeof entrySchema>;
 export type TokenPair = z.infer<typeof tokenPairSchema>;
+
+/** Phase 3 tracker routing metadata. Values remain client-encrypted ciphertext. */
+export const TRACKER_KINDS = ['mood', 'habit', 'meal', 'sleep', 'goal', 'gratitude', 'dream', 'expense', 'task', 'milestone', 'timeline'] as const;
+export const trackerKindSchema = z.enum(TRACKER_KINDS);
+export const trackerIdSchema = z.string().uuid();
+export const trackerUpsertSchema = z.object({
+  id: trackerIdSchema,
+  date: dateSchema,
+  kind: trackerKindSchema,
+  recordCt: b64urlSchema.min(1).max(MAX_CONTENT_CT_CHARS),
+  formatVersion: z.number().int().min(2),
+});
+export const trackerUpdateSchema = z.object({
+  kind: trackerKindSchema,
+  recordCt: b64urlSchema.min(1).max(MAX_CONTENT_CT_CHARS),
+  formatVersion: z.number().int().min(2),
+});
+export const trackerSchema = z.object({
+  id: trackerIdSchema,
+  date: dateSchema,
+  kind: trackerKindSchema,
+  recordCt: b64urlSchema,
+  formatVersion: z.number().int(),
+  version: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export const trackerListSchema = z.object({ records: z.array(trackerSchema) });
+

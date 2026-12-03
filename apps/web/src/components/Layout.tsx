@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BookOpen, Lock, LogOut, Settings } from 'lucide-react';
+import { BarChart3, BookOpen, Lock, LogOut, Settings } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { post } from '../lib/api.js';
 import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
@@ -54,6 +54,9 @@ export function Layout() {
         <nav className="flex items-center gap-1 rounded-2xl border border-black/5 bg-surface p-1">
           <Link to="/journal" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Journal" title="Journal">
             <BookOpen size={19} />
+          </Link>
+          <Link to="/trackers" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Trackers" title="Trackers">
+            <BarChart3 size={19} />
           </Link>
           <Link to="/settings" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Settings">
             <Settings size={19} />

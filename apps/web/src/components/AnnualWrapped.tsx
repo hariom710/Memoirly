@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from './ui';
 import { Card } from './ui';
 import type { JournalRecord } from '../lib/journal-source';
-import type { DataSource } from '../lib/data-source';
+import { MOOD_KIND, HABIT_KIND, GOAL_KIND, GRATITUDE_KIND, MILESTONE_KIND } from '@memoirly/vault';
+import type { TrackerSource } from '../lib/trackers';
 import { computeAnnualWrapped, EMPTY_TRACKERS, type TrackerData, type AnnualWrappedSummary } from '../lib/analytics';
 import { watchLockEvents } from '../lib/lock-events';
 
 /** Annual Wrapped - real tracker-based annual summary; auto-loads from active DataSource. */
-export function AnnualWrapped({ entries, trackers: trackersProp, source, year: yearProp }: { entries: JournalRecord[]; trackers?: TrackerData; source?: DataSource; year?: number }) {
+export function AnnualWrapped({ entries, trackers: trackersProp, source, attachmentSource, year: yearProp }: { entries: JournalRecord[]; trackers?: TrackerData; source?: TrackerSource; attachmentSource?: () => Promise<Array<{ id: string; value: { mimeType?: string } }>>; year?: number }) {
   const [year, setYear] = useState<number>(yearProp ?? new Date().getFullYear());
   const [loaded, setLoaded] = useState<TrackerData | null>(null);
+  const attachmentSourceRef = useRef(attachmentSource);
+  attachmentSourceRef.current = attachmentSource;
 
   useEffect(() => { if (yearProp != null) setYear(yearProp); }, [yearProp]);
 
@@ -17,20 +20,22 @@ export function AnnualWrapped({ entries, trackers: trackersProp, source, year: y
   useEffect(() => {
     if (!source) { setLoaded(null); return; }
     let active = true;
-    const safe = <T,>(p: Promise<T> | undefined, fallback: T): Promise<T> => (p ?? Promise.resolve(fallback)).catch(() => fallback);
-    const src = source as Partial<DataSource>;
+    // Same generic data-access methods for local and server trackers.
+    const list = <T,>(kind: string) => source.listTrackerValues<T>(kind).catch(() => [] as Array<{ id: string; value: T }>);
     Promise.all([
-      safe(src.listMoods?.() as Promise<Array<{ id: string; value: import('@memoirly/vault').MoodValue }>> | undefined, []),
-      safe(src.listHabits?.() as Promise<Array<{ id: string; value: import('@memoirly/vault').HabitValue }>> | undefined, []),
-      safe(src.listGoals?.() as Promise<Array<{ id: string; value: import('@memoirly/vault').GoalValue }>> | undefined, []),
-      safe(src.listGratitudes?.() as Promise<Array<{ id: string; value: import('@memoirly/vault').GratitudeValue }>> | undefined, []),
-      safe(src.listMilestones?.() as Promise<Array<{ id: string; value: import('@memoirly/vault').MilestoneValue }>> | undefined, []),
-      safe(src.listAttachments?.() as Promise<Array<{ id: string; value: import('@memoirly/vault').AttachmentValue }>> | undefined, []),
-    ]).then(([moods, habits, goals, gratitudes, milestones, attachments]) => {
+      list<import('@memoirly/vault').MoodValue>(MOOD_KIND),
+      list<import('@memoirly/vault').HabitValue>(HABIT_KIND),
+      list<import('@memoirly/vault').GoalValue>(GOAL_KIND),
+      list<import('@memoirly/vault').GratitudeValue>(GRATITUDE_KIND),
+      list<import('@memoirly/vault').MilestoneValue>(MILESTONE_KIND),
+    ]).then(async ([moods, habits, goals, gratitudes, milestones]) => {
       if (!active) return;
-      const imageAttachmentIds = new Set(
-        attachments.filter((a) => (a.value.mimeType ?? '').startsWith('image/')).map((a) => a.id),
-      );
+      // Photo memories: only verified image attachments qualify.
+      const imageAttachmentIds = new Set<string>();
+      if (attachmentSourceRef.current) {
+        const attachments = await attachmentSourceRef.current().catch(() => []);
+        attachments.filter((a) => (a.value.mimeType ?? '').startsWith('image/')).forEach((a) => imageAttachmentIds.add(a.id));
+      }
       setLoaded({
         moods: moods.map((m) => m.value),
         habits: habits.map((h) => h.value),

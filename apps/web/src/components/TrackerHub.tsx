@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Input, Label } from './ui.js';
-import type { DataSource } from '../lib/data-source.js';
 import { watchLockEvents } from '../lib/lock-events.js';
-import { TRACKERS, type TrackerConfig, type TrackerValue } from '../lib/trackers.js';
+import { TRACKERS, type TrackerConfig, type TrackerSource, type TrackerValue } from '../lib/trackers.js';
 
 type Status = 'loading' | 'ready' | 'error';
 type RecordRow = { id: string; value: TrackerValue };
 
 /** Unified Phase 3 tracker screen: real local encrypted CRUD for all 11 life modules. */
-export function TrackerHub({ source }: { source: DataSource }) {
+export function TrackerHub({ source }: { source: TrackerSource }) {
   const [activeId, setActiveId] = useState<string>(TRACKERS[0]!.id);
   const config: TrackerConfig = TRACKERS.find((t) => t.id === activeId) ?? TRACKERS[0]!;
   const [rows, setRows] = useState<RecordRow[]>([]);
