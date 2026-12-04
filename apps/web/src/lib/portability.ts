@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import DOMPurify from 'dompurify';
 import type { Entry, NewEntryInput } from '@memoirly/vault';
 import type { JournalRecord } from './journal-source.js';
@@ -21,6 +22,10 @@ export interface PortableEntry {
   favourite?: boolean;
   pinned?: boolean;
   attachments?: string[];
+  /** Optional embedded binary attachments (data URLs) for archive imports. */
+  embedded?: Array<{ name: string; mimeType: string; dataUrl: string }>;
+  /** Original folder/path for Obsidian-compatible exports. */
+  path?: string;
   format?: string;
   source?: string;
 }
@@ -277,6 +282,10 @@ export function parseImport(text: string, format: ImportFormat, defaultDate: str
 export interface ImportTarget {
   listEntries(): Promise<JournalRecord[]>;
   createEntry(date: string, input: NewEntryInput): Promise<unknown>;
+  /** Optional hooks for full-fidelity restoration. */
+  importAttachment?(name: string, mimeType: string, dataUrl: string): Promise<string>;
+  createTracker?(kindName: string, value: Record<string, unknown>): Promise<unknown>;
+  createCollection?(value: Record<string, unknown>, memberIds: string[]): Promise<unknown>;
 }
 
 /** Apply preview records through the active DataSource (client-encrypted in server mode). */
@@ -290,6 +299,7 @@ export async function applyImport(
     entry: { date: e.date, title: e.title, content: e.content ?? '', tags: e.tags, category: e.category, mood: e.mood, favourite: e.favourite, pinned: e.pinned, attachments: e.attachments },
   }))));
   let imported = 0; let skipped = 0; let failed = 0;
+  const idMap = new Map<string, string>();
   const entriesOnly = preview.records.filter((r) => r.kind === 'entry' && r.entry);
   for (let i = 0; i < entriesOnly.length; i++) {
     if (options.signal?.aborted) throw new DOMException('Import cancelled', 'AbortError');
@@ -299,19 +309,45 @@ export async function applyImport(
     }
     try {
       const e = record.entry!;
-      await target.createEntry(safeDate(e.date, options.defaultDate), {
+      const attachmentIds = [...(e.attachments ?? [])];
+      if (e.embedded?.length && target.importAttachment) {
+        for (const att of e.embedded.slice(0, 20)) {
+          try { attachmentIds.push(await target.importAttachment(att.name, att.mimeType, att.dataUrl)); }
+          catch { failed++; }
+        }
+      }
+      const created = await target.createEntry(safeDate(e.date, options.defaultDate), {
         title: safeString(e.title), content: e.content, contentFormat: e.format ?? CONTENT_FORMAT,
         food: '', tags: e.tags ?? [], category: e.category ?? '', mood: e.mood ?? '',
-        favourite: e.favourite ?? false, pinned: e.pinned ?? false, attachments: e.attachments ?? [],
+        favourite: e.favourite ?? false, pinned: e.pinned ?? false, attachments: attachmentIds,
       });
+      const createdId = (created as { id?: string } | null)?.id;
+      if (createdId) idMap.set(record.fingerprint, createdId);
       seen.add(record.fingerprint);
       imported++;
     } catch { failed++; }
     options.onProgress?.(i + 1, entriesOnly.length);
   }
-  const unsupported = preview.records.filter((r) => r.kind !== 'entry').length;
-  skipped += unsupported;
-  return { imported, skipped, failed, message: unsupported ? `${unsupported} non-entry record(s) skipped: use the encrypted backup format for full fidelity.` : undefined };
+  let unsupported = 0;
+  for (const record of preview.records.filter((r) => r.kind !== 'entry')) {
+    if (options.signal?.aborted) throw new DOMException('Import cancelled', 'AbortError');
+    try {
+      if (record.kind === 'tracker' && target.createTracker) {
+        await target.createTracker(record.kindName ?? 'mood', record.value ?? {});
+        imported++;
+      } else if (record.kind === 'collection' && target.createCollection) {
+        const value = { ...(record.value ?? {}) };
+        const refs = safeArray(value.entryIds as unknown).map((ref) => idMap.get(ref) ?? ref);
+        delete value.entryIds;
+        await target.createCollection(value, refs);
+        imported++;
+      } else if (record.kind === 'milestone' && target.createTracker) {
+        await target.createTracker('milestone', record.value ?? {});
+        imported++;
+      } else { unsupported++; skipped++; }
+    } catch { failed++; }
+  }
+  return { imported, skipped, failed, message: unsupported ? `${unsupported} record(s) skipped: use the encrypted backup format for full fidelity.` : undefined };
 }
 
 /** Duplicate-safe record ids derived from content and date. */
@@ -321,4 +357,92 @@ export function deterministicId(record: PortableRecord): string {
   for (let i = 0; i < base.length; i++) { h ^= base.charCodeAt(i); h = Math.imul(h, 16777619); }
   const hex = (h >>> 0).toString(16).padStart(8, '0');
   return `${hex.slice(0, 8)}-${hex.slice(0, 4)}-4${hex.slice(1, 4)}-8${hex.slice(0, 3)}-${hex}${hex}`.slice(0, 36);
+}
+
+/* ---- Archive import (M0) ------------------------------------------------ */
+
+const MAX_ARCHIVE_COMPRESSED = 64 * 1024 * 1024;
+const MAX_ARCHIVE_UNCOMPRESSED = 512 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES = 2000;
+const MAX_ARCHIVE_FILE = 25 * 1024 * 1024;
+
+export interface ArchiveFile { path: string; text?: string; bytes?: Uint8Array }
+
+/** Decode a zip with decompression-bomb, traversal and symlink protection. */
+export async function readArchive(data: Uint8Array): Promise<ArchiveFile[]> {
+  if (data.byteLength > MAX_ARCHIVE_COMPRESSED) throw new Error('Archive exceeds compressed size limit');
+  let zip: JSZip;
+  try { zip = await JSZip.loadAsync(data); }
+  catch { throw new Error('Malformed archive'); }
+  const entries = Object.values(zip.files);
+  if (entries.length > MAX_ARCHIVE_ENTRIES) throw new Error('Too many archive entries');
+  let total = 0;
+  const out: ArchiveFile[] = [];
+  for (const entry of entries) {
+    const name = entry.name;
+    if (!name || name.includes('\0') || name.startsWith('/') || name.includes('\\') || name.split('/').some((p) => p === '..' || p === '.')) {
+      throw new Error('Unsafe archive path');
+    }
+    const mode = Number(entry.unixPermissions ?? 0) & 0o170000;
+    if (mode === 0o120000) throw new Error('Symlink entries are not allowed');
+    const bytes = await entry.async('uint8array');
+    total += bytes.byteLength;
+    if (total > MAX_ARCHIVE_UNCOMPRESSED) throw new Error('Archive exceeds uncompressed size limit');
+    if (bytes.byteLength > MAX_ARCHIVE_FILE) throw new Error('Archive file exceeds size limit');
+    const isText = /\.(md|markdown|txt|json|html?|yaml|yml)$/i.test(name);
+    out.push({ path: name, bytes, text: isText ? new TextDecoder().decode(bytes) : undefined });
+  }
+  return out;
+}
+
+/** Day One archive: JSON entries plus referenced photos as embedded data URLs. */
+export async function parseDayOneArchive(data: Uint8Array, defaultDate: string): Promise<Preview> {
+  const files = await readArchive(data);
+  const images = new Map(files.filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f.path) && f.bytes).map((f) => [f.path, `data:${f.path.endsWith('.png') ? 'image/png' : 'image/jpeg'};base64,${Buffer.from(f.bytes!).toString('base64')}`]));
+  const records: PortableRecord[] = [];
+  const invalid: Preview['invalid'] = [];
+  let index = 0;
+  for (const file of files.filter((f) => f.text && f.path.endsWith('.json'))) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(file.text!); } catch { invalid.push({ index, reason: 'Malformed Day One JSON' }); continue; }
+    const rows = Array.isArray(parsed) ? parsed : (parsed as Record<string, unknown>)?.entries;
+    if (!Array.isArray(rows)) { invalid.push({ index, reason: 'No Day One entries' }); continue; }
+    for (const raw of rows) {
+      if (!raw || typeof raw !== 'object') { invalid.push({ index, reason: 'Invalid Day One entry' }); continue; }
+      const row = raw as Record<string, unknown>;
+      const embedded = safeArray(row.photos).map((p) => images.get(String(p)) ?? images.get(`photos/${p}`)).filter((v): v is string => !!v)
+        .map((dataUrl, i) => ({ name: `photo-${i}`, mimeType: dataUrl.startsWith('data:image/png') ? 'image/png' : 'image/jpeg', dataUrl }));
+      records.push(makeRecord('entry', { entry: {
+        date: safeString(row.creationDate ?? row.created ?? row.date).slice(0, 10) || defaultDate,
+        title: safeString(row.title), content: sanitizeMarkdown(safeString(row.text ?? row.body ?? row.content)),
+        tags: safeArray(row.tags), favourite: row.starred === true || row.favorite === true, embedded,
+      } }));
+      index++;
+      if (index > MAX_RECORDS) throw new Error('Too many imported records');
+    }
+  }
+  return { format: 'dayone', records, invalid, duplicates: [], totalBytes: data.byteLength };
+}
+
+/** Obsidian vault: nested Markdown notes with frontmatter, wiki links and relative images. */
+export async function parseObsidianArchive(data: Uint8Array, defaultDate: string): Promise<Preview> {
+  const files = await readArchive(data);
+  const records: PortableRecord[] = [];
+  const invalid: Preview['invalid'] = [];
+  const imagePaths = new Set(files.filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f.path)).map((f) => f.path));
+  for (const file of files.filter((f) => f.text && /\.(md|markdown)$/i.test(f.path))) {
+    const { meta, body } = parseFrontmatter(file.text!);
+    let content = sanitizeMarkdown(body);
+    content = content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (whole, alt: string, ref: string) => {
+      const clean = ref.replace(/^\.\//, '');
+      const resolved = imagePaths.has(clean) ? clean : [...imagePaths].find((p) => p.endsWith(`/${clean}`));
+      return resolved ? `![${alt}](${resolved})` : whole;
+    });
+    records.push(makeRecord('entry', { entry: {
+      date: safeString(meta.date) || defaultDate, title: safeString(meta.title) || (file.path.replace(/\.md$/i, '').split('/').pop() ?? ''),
+      content, tags: safeArray(meta.tags), category: safeString(meta.category), path: file.path,
+    } }));
+    if (records.length > MAX_RECORDS) throw new Error('Too many imported records');
+  }
+  return { format: 'obsidian', records, invalid, duplicates: [], totalBytes: data.byteLength };
 }

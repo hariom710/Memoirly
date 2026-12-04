@@ -5,8 +5,11 @@ import { watchLockEvents } from '../lib/lock-events.js';
 import {
   applyImport, collectPortabilityData, exportPortability, parseImport, PORTABILITY_VERSION,
   type ExportFormat, type ImportFormat, type ImportOutcome, type ImportTarget, type PortableRecord, type Preview,
+  parseDayOneArchive, parseObsidianArchive,
 } from '../lib/portability.js';
 import { generateMemoryBookPdf } from '../lib/memory-book-pdf.js';
+import { uploadFile } from '../lib/attachments.js';
+import type { JournalSource } from '../lib/journal-source.js';
 
 const IMPORT_FORMATS: Array<[ImportFormat, string]> = [
   ['markdown', 'Markdown'], ['text', 'Plain text'], ['json', 'Readable JSON'],
@@ -43,8 +46,11 @@ export function DataPortabilityScreen({ source, extraRecords = [] }: {
 
   const readFile = async (file: File) => {
     try {
-      setError(''); setPreview(null); setFileName(file.name);
-      setText(await file.text());
+      setError(''); setPreview(null); setOutcome(null); setFileName(file.name);
+      if (/\.zip$/i.test(file.name)) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        setPreview(importFormat === 'dayone' ? await parseDayOneArchive(bytes, defaultDate) : await parseObsidianArchive(bytes, defaultDate));
+      } else setText(await file.text());
     } catch (e) { setError(String(e)); }
   };
 
@@ -58,7 +64,17 @@ export function DataPortabilityScreen({ source, extraRecords = [] }: {
     controller.current = new AbortController();
     try {
       setError('');
-      setOutcome(await applyImport(preview, source, {
+      const js = source as unknown as JournalSource;
+      const target = {
+        ...source,
+        importAttachment: async (name: string, mimeType: string, dataUrl: string) => {
+          const res = await fetch(dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], name, { type: mimeType });
+          return (await uploadFile(js, file, { date: defaultDate })).id;
+        },
+      };
+      setOutcome(await applyImport(preview, target, {
         defaultDate, signal: controller.current.signal,
         onProgress: (done, total) => setProgress([done, total]),
       }));

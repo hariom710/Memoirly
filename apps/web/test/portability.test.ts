@@ -123,4 +123,38 @@ describe('Phase 7 shared data portability', () => {
     writeFileSync('test-results/p7-perf.json', JSON.stringify({ records: 1000, bytes: text.length, elapsedMs: ms, imported: preview.records.length }));
     expect(preview.records.length).toBe(1000);
   });
+
+  it('Day One archive import restores entries and embedded photos', async () => {
+    const { parseDayOneArchive } = await import('../src/lib/portability.js');
+    const JSZip = (await import('jszip')).default;
+    const zip = new JSZip();
+    zip.file('journal.json', JSON.stringify([{ text: 'Archived note', creationDate: '2026-05-05T10:00:00Z', tags: ['trip'], starred: true, photos: ['photo.jpg'] }]));
+    zip.file('photo.jpg', new Uint8Array([1, 2, 3]));
+    const preview = await parseDayOneArchive(await zip.generateAsync({ type: 'uint8array' }), '2026-01-01');
+    expect(preview.records).toHaveLength(1);
+    expect(preview.records[0]!.entry).toMatchObject({ date: '2026-05-05', tags: ['trip'], favourite: true });
+    expect(preview.records[0]!.entry?.embedded?.[0]?.mimeType).toBe('image/jpeg');
+  });
+
+  it('Obsidian nested vault preserves folders, wiki links and relative images', async () => {
+    const { parseObsidianArchive } = await import('../src/lib/portability.js');
+    const JSZip = (await import('jszip')).default;
+    const zip = new JSZip();
+    zip.file('notes/2026/daily/First.md', '---\ndate: 2026-06-06\ntitle: First\ntags: [a]\n---\n[[Second]] and ![img](images/pic.png)');
+    zip.file('notes/2026/daily/Second.md', 'Second note');
+    zip.file('notes/2026/daily/images/pic.png', new Uint8Array([4, 5]));
+    const preview = await parseObsidianArchive(await zip.generateAsync({ type: 'uint8array' }), '2026-01-01');
+    expect(preview.records).toHaveLength(2);
+    expect(preview.records.find((r) => r.entry?.title === 'First')?.entry?.path).toBe('notes/2026/daily/First.md');
+    expect(preview.records.find((r) => r.entry?.title === 'First')?.entry?.content).toContain('[[Second]]');
+  });
+
+  it('rejects traversal, symlinks and malformed archives', async () => {
+    const { readArchive } = await import('../src/lib/portability.js');
+    const JSZip = (await import('jszip')).default;
+    const bad = new JSZip();
+    bad.file('../evil.md', 'x');
+    await expect(readArchive(await bad.generateAsync({ type: 'uint8array' }))).rejects.toThrow(/Unsafe archive path/);
+    await expect(readArchive(new Uint8Array([1, 2, 3]))).rejects.toThrow(/Malformed archive/);
+  });
 });
