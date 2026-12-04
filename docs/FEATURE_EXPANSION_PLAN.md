@@ -280,3 +280,14 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 - Visual screenshots captured from local and server apps (desktop + 390px mobile), no horizontal overflow; new specs `phase6b.spec.ts`, `phase6b-visual.spec.ts` (local/server).
 - Verification: crypto 14, vault 92, API 71, web 92 (269 unit/vault/API); server E2E 29, local E2E 17 (46 E2E). Typecheck/lint/builds/Rust/fresh installer pass. Fixed flaky tracker refresh by generation-guarded refresh + immediate local row removal; test setup async timeout 20s.
 
+
+## Phase 7 — data portability (completed)
+
+- Shared `lib/portability.ts` + `DataPortabilityScreen` available from Data nav in local desktop and server web; one parser/serializer for both modes; encrypted transport via existing sources.
+- Formats: Markdown, plain text, versioned readable JSON, sanitized HTML import + standalone HTML export, PDF export via Memory Book, Day One JSON import, Obsidian Markdown import/export. Encrypted Memoirly backup remains the full-fidelity format in Settings.
+- Safety: size limit shared with backup caps, 20,000-record cap, kind/version/date validation, unsafe metadata key rejection, duplicate fingerprints, abort/cancellation, progress and summaries. No archive extraction, plugins or OCR.
+- Security: all conversion local; server imports encrypted before transmission; no remote fetches; readable-export privacy notice; decrypted preview cleared on lock.
+- Tests: portability.test.ts (11), data-portability-ui.test.tsx (2), local/server portability E2E (2). 1000-record JSON parse measured at 13 ms / 122,947 bytes (test-results/p7-perf.json).
+- Final gate: crypto 14, vault 92, API 71, web 105 (282); server E2E 30, local E2E 18 (48). Typecheck/lint/build/bundle, Rust fmt/clippy/tests, fresh installer pass.
+- Documented in docs/DATA_PORTABILITY.md (format matrix, unsupported fields, safety).
+
