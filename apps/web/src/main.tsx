@@ -5,6 +5,9 @@ import { registerSW } from 'virtual:pwa-register';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.js';
 import './index.css';
+import { installAppearance } from './lib/appearance.js';
+
+installAppearance();
 
 // The service worker is server-mode only; local mode has no build of this entry.
 if (__MODE__ === 'server') registerSW({ immediate: true });

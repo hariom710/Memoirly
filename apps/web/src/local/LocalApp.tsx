@@ -7,6 +7,7 @@ import { TrackerHub } from '../components/TrackerHub.js';
 import { TimeCapsuleScreen } from '../components/TimeCapsuleScreen.js';
 import { CollectionsScreen } from '../components/CollectionsScreen.js';
 import { DashboardScreen } from '../components/DashboardScreen.js';
+import { AppearanceSettings } from '../components/AppearanceSettings.js';
 import { getBackupLimitBytes } from '../lib/backup-limit.js';
 import { readBackupText } from '../lib/backup-file.js';
 import { todayKey } from '../lib/date.js';
@@ -291,7 +292,7 @@ export function LocalApp({
   const strength = passwordStrength(password).label;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-6">
+    <div className="mx-auto max-w-6xl space-y-6 p-6">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-brand">Memoirly <span className="text-sm text-muted">(local)</span></h1>
         {ds.isUnlocked() && (
@@ -382,6 +383,7 @@ export function LocalApp({
           {screen === 'collections' && <CollectionsScreen source={ds} />}
           {screen === 'settings' && (
             <div className="space-y-6">
+              <AppearanceSettings />
               <Card>
                 <h2 className="mb-3 text-xl font-semibold">Security</h2>
                 <div className="space-y-3">

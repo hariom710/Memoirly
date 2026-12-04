@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BarChart3, BookOpen, Clock3, FolderOpen, LayoutDashboard, Lock, LogOut, NotebookPen, Settings } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { post } from '../lib/api.js';
@@ -35,6 +35,7 @@ export function Layout() {
   const username = useSession((state) => state.username);
   const lock = useSession((state) => state.lock);
   const navigate = useNavigate();
+  const [navOpen, setNavOpen] = useState(false);
   useAutoLock();
 
   const lockNow = () => { lock(); clearSensitiveClipboard(); };
@@ -51,7 +52,10 @@ export function Layout() {
           <Wordmark compact />
           <p className="mt-1 text-xs text-muted">Your memories. Your privacy. · {username}</p>
         </div>
-        <nav className="flex items-center gap-1 rounded-2xl border border-black/5 bg-surface p-1">
+        <button type="button" aria-label="Toggle navigation" aria-expanded={navOpen}
+          onClick={() => setNavOpen((open) => !open)}
+          className="m-press rounded-xl border border-black/10 px-3 py-2 text-sm md:hidden">Menu</button>
+        <nav aria-label="Primary" className={`${navOpen ? 'flex' : 'hidden'} m-glass md:flex flex-wrap items-center gap-1 rounded-2xl p-1`}>
           <Link to="/" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Dashboard" title="Dashboard">
             <LayoutDashboard size={19} />
           </Link>

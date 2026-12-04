@@ -67,13 +67,13 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
   };
 
   const card = (key: string, title: string, value: ReactNode, to?: string) => (
-    <div key={key} data-testid={`widget-${key}`}>
-      <Card className="p-5">
+    <div key={key} data-testid={`widget-${key}`} className={key === 'overview' ? 'md:col-span-2' : ''}>
+      <Card className={`p-5 h-full ${key === 'overview' ? 'bg-gradient-to-br from-lavender to-surface' : ''}`}>
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-muted">{title}</h3>
           {to && <button onClick={() => onNavigate?.(to)} className="text-xs text-brand hover:underline">Open →</button>}
         </div>
-        <div className={prefs.compact ? 'text-lg font-semibold' : 'text-2xl font-semibold'}>{value}</div>
+        <div className={prefs.compact ? 'text-lg font-semibold' : key === 'overview' ? 'm-title' : 'text-2xl font-semibold'}>{value}</div>
       </Card>
     </div>
   );
@@ -84,7 +84,12 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
     ), to);
 
   return (
-    <div className="space-y-6" data-testid="dashboard-screen">
+    <div className="space-y-6 m-enter" data-testid="dashboard-screen">
+      <header className="pt-2">
+        <p className="text-sm font-medium text-muted">{new Date(`${today}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        <h1 className="m-editorial mt-1">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}.</h1>
+        <p className="mt-2 max-w-2xl text-base text-muted">A quiet place for everything you've written, felt and become.</p>
+      </header>
       <p className="rounded-xl bg-lavender p-3 text-xs text-ink">
         All analytics are computed on this device from encrypted records. No statistics or content are sent to any service.
       </p>

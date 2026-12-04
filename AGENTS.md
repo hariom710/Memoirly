@@ -3,25 +3,29 @@
 ## Planning and workflow
 
 - Follow `docs/FEATURE_EXPANSION_PLAN.md` as the source of truth.
-- Inspect before implementing; read only relevant code and documentation.
-- Do not repeatedly read unchanged files; minimize token usage and unnecessary tool calls.
+- Inspect before implementing; read only files relevant to the current task; use targeted searches instead of scanning the entire repository.
+- Do not repeatedly read unchanged files or reanalyse completed phases; minimize token usage and unnecessary tool calls.
 - Keep intermediate responses concise; do not repeat completed work.
-- Prefer targeted edits over full-file rewrites; extend existing files where appropriate.
-- Follow DRY, KISS and YAGNI; avoid unnecessary files, dependencies and abstractions.
-- Reuse existing code; never duplicate functionality.
+- Prefer targeted edits over full-file rewrites; extend existing files where appropriate; make minimal, focused changes.
+- Follow DRY, KISS and YAGNI; avoid unnecessary files, dependencies, documentation and abstractions.
+- Reuse existing components, utilities, architecture, tests and code; never duplicate functionality.
+- Make reasonable implementation decisions independently within existing project constraints; stop when acceptance criteria are satisfied.
+- Do not repeatedly print file contents, diffs or successful command output.
 
 ## Product and safety constraints
 
-- Preserve encryption, backward compatibility and offline desktop operation.
+- Preserve encryption, backward compatibility, offline desktop operation and the premium Apple-inspired design.
 - Support Web, Windows, macOS and Linux only.
 - No native mobile code, telemetry or mandatory external services.
 - Preserve the 30 MB installer size gate.
 - No unrelated deletion or refactoring.
-- No deployment, tags or publishing without approval.
+- No deployment, tags or publishing without approval; preserve existing Git and release approval rules.
+- Never sacrifice security, correctness, privacy, accessibility or offline functionality to save tokens.
 
 ## Verification and reporting
 
-- Run targeted tests during implementation and all applicable full verification before completion.
+- Run targeted tests during implementation and the full verification gate at phase completion.
+- Avoid redundant builds, tests and screenshots.
 - Update existing documentation and status matrices as work progresses.
 - Never fabricate test results.
 

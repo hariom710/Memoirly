@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod/v4';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
+import { AppearanceSettings } from '../components/AppearanceSettings.js';
 import { ApiError, api, post, put } from '../lib/api.js';
 import { readBackupText } from '../lib/backup-file.js';
 import {
@@ -322,6 +323,7 @@ export default function Settings() {
 
   return (
     <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
+      <AppearanceSettings />
       <Card>
         <h2 className="mb-1 flex items-center gap-2 text-xl font-semibold">
           <KeyRound size={20} className="text-brand" /> Change password

@@ -106,7 +106,7 @@ test('local mode full lifecycle with zero API requests', async ({ page, context 
     name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(backup),
   });
   await page.getByLabel('Backup password').fill('changed-local-password-123');
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(page.getByText(/Add 1, change 0/)).toBeVisible();
   await page.getByRole('button', { name: 'Import now' }).click();
   await expect(page.getByRole('status')).toContainText('Imported: 1 added');

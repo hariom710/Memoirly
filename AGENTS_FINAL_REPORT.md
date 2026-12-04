@@ -169,3 +169,13 @@ Baseline `9ea368b`; final `9d72e85`. Not starting Phase 5.
 - Reliability fix: bounded web Vitest workers + longer async timeouts for memory-hard argon2 vault setup under parallel load; no tests skipped.
 - Memory measurement (1/10/50 MiB): whole-file buffers remain; arrayBuffers ~1x for upload and ~2x with reconstruction copy. Not constant memory.
 
+
+## Phase 6 — premium design system and appearance
+
+- Centralized tokens in `apps/web/src/index.css`: neutral foundation, accent variables, spacing/radius scale, clamp() editorial typography, glass material with solid fallback, press/entrance motion, reduced-motion/transparency support.
+- Five themes (Light, Dark, System, Sepia, AMOLED), accent colours, Inter/System/Serif fonts, comfortable/compact density, live preview; preferences in localStorage via `lib/appearance.ts`, applied at startup in both local/server entries.
+- Shared `Button`, `Input`, `Label`, `Card`, `ErrorText` refined; press feedback, accessible focus, soft-vs-primary ink contrast.
+- Dashboard redesign: editorial greeting, bento grid, refined cards; Layout navigation uses glass surface and responsive collapsible menu.
+- No new dependency; all offline; encryption/data unchanged.
+- Verified: appearance.test.ts (3), dashboard-ui (3), ui (1); full gate crypto 14, vault 92, API 71, web 90 (267); server E2E 28, local E2E 15 (43); typecheck/lint/builds, Rust fmt/clippy/tests, fresh installer pass. Visual screenshots at 375/390/768/1024/1440/1920 with no horizontal overflow; sepia appearance screenshot reviewed.
+
