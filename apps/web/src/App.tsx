@@ -9,6 +9,7 @@ import Settings from './pages/Settings.js';
 import Trackers from './pages/Trackers.js';
 import Capsules from './pages/Capsules.js';
 import Collections from './pages/Collections.js';
+import Dashboard from './pages/Dashboard.js';
 
 export default function App() {
   return (
@@ -17,7 +18,8 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/recovery" element={<Recovery />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<Diary />} />
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/diary" element={<Diary />} />
         <Route path="/journal" element={<Journal />} />
         <Route path="/trackers" element={<Trackers />} />
         <Route path="/capsules" element={<Capsules />} />

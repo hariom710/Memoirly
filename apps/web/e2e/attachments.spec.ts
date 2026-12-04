@@ -17,6 +17,9 @@ async function registerAndLogin(page: Page) {
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByTestId('dashboard-screen')).toBeVisible();
+  await page.getByRole('link', { name: 'Diary' }).click();
   await expect(page.getByLabel('Diary entry')).toBeVisible();
   await page.getByRole('link', { name: 'Journal' }).click();
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
@@ -67,6 +70,9 @@ test('server attachment: real encrypted upload, association, preview and ciphert
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByTestId('dashboard-screen')).toBeVisible();
+  await page.getByRole('link', { name: 'Diary' }).click();
   await expect(page.getByLabel('Diary entry')).toBeVisible();
   await page.getByRole('link', { name: 'Journal' }).click();
   await expect(page.getByText('Photo entry')).toBeVisible();

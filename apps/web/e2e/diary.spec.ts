@@ -16,6 +16,9 @@ async function registerAndLogin(page: import('@playwright/test').Page) {
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByTestId('dashboard-screen')).toBeVisible();
+  await page.getByRole('link', { name: 'Diary' }).click();
   await expect(page.getByLabel('Diary entry')).toBeVisible();
   return { username, recoveryKey };
 }
@@ -37,6 +40,7 @@ test('register, write, logout, login, decrypt, change password, login again', as
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
+  await page.getByRole('link', { name: 'Diary', exact: true }).click();
   await expect(page.getByLabel('Diary entry')).toHaveValue('A private memoir line');
 
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -50,6 +54,7 @@ test('register, write, logout, login, decrypt, change password, login again', as
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill('a-new-e2e-password-456');
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
+  await page.getByRole('link', { name: 'Diary', exact: true }).click();
   await expect(page.getByLabel('Diary entry')).toHaveValue('A private memoir line');
 });
 
@@ -66,6 +71,7 @@ test('recovery-key login decrypts an existing entry', async ({ page }) => {
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Recovery key').fill(recoveryKey);
   await page.getByRole('button', { name: 'Recover access' }).click();
+  await page.getByRole('link', { name: 'Diary', exact: true }).click();
   await expect(page.getByLabel('Diary entry')).toHaveValue('recovered by key');
 });
 

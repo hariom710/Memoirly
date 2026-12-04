@@ -10,7 +10,7 @@ async function boot(page: Page) {
   const key = (await page.getByTestId('recovery-key').textContent())?.trim() ?? '';
   await page.getByLabel('Type the key again to continue').fill(key);
   await page.getByRole('button', { name: /I saved it/ }).click();
-  await page.getByRole('button', { name: 'Time Capsules' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Time Capsules', exact: true }).click();
   await expect(page.getByTestId('time-capsule-screen')).toBeVisible();
 }
 

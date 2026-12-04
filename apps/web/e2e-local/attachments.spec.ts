@@ -12,7 +12,7 @@ async function createAndUnlock(page: Page) {
   await expect(page.getByText('Save your recovery key')).toBeVisible();
   await page.getByLabel('Type the key again to continue').fill(await page.getByTestId('recovery-key').innerText());
   await page.getByRole('button', { name: /I saved it/ }).click();
-  await page.getByRole('button', { name: 'Journal' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Journal', exact: true }).click();
   await expect(page.locator('#journal-date')).toBeVisible();
   await page.locator('#journal-date').fill(date);
 }
@@ -41,7 +41,7 @@ test('local attachment: encrypted upload, association, gallery and lock cleanup'
   await expect(page.getByText('Unlock your diary')).toBeVisible();
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
-  await page.getByRole('button', { name: 'Journal' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Journal', exact: true }).click();
   await expect(page.getByText('Local photo')).toBeVisible();
   await expect(page.getByTestId('photo-gallery')).toBeVisible();
 });

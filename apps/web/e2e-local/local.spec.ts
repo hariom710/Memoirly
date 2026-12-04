@@ -13,6 +13,8 @@ async function createVault(page: Page, password: string) {
   const key = (await page.getByTestId('recovery-key').innerText()).trim();
   await page.getByLabel('Type the key again to continue').fill(key);
   await page.getByRole('button', { name: 'I saved it — continue' }).click();
+  await expect(page.getByText('Dashboard preferences')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await expect(page.getByLabel('Diary entry')).toBeVisible();
   return key;
 }
@@ -25,6 +27,8 @@ async function lock(page: Page) {
 async function unlock(page: Page, password: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.getByText('Dashboard preferences')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await expect(page.getByLabel('Diary entry')).toBeVisible();
 }
 
@@ -63,7 +67,7 @@ test('local mode full lifecycle with zero API requests', async ({ page, context 
   await showDate(page);
   await expect(page.getByLabel('Diary entry')).toHaveValue(diaryText);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Current password').fill(firstPassword);
   await page.getByLabel('New password').fill('changed-local-password-123');
   await page.getByRole('button', { name: 'Change password' }).click();
@@ -77,11 +81,13 @@ test('local mode full lifecycle with zero API requests', async ({ page, context 
   await lock(page);
   await page.getByLabel('Recovery key').fill(recoveryKey);
   await page.getByRole('button', { name: 'Unlock with recovery key' }).click();
+  await expect(page.getByText('Dashboard preferences')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await expect(page.getByLabel('Diary entry')).toBeVisible();
   await showDate(page);
   await expect(page.getByLabel('Diary entry')).toHaveValue(diaryText);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).click();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export encrypted backup' }).click();
   const download = await downloadPromise;
@@ -95,7 +101,7 @@ test('local mode full lifecycle with zero API requests', async ({ page, context 
   await expect(page.getByRole('heading', { name: /Create a local vault/ })).toBeVisible();
 
   await createVault(page, freshPassword);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('#backup-file').setInputFiles({
     name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(backup),
   });
@@ -104,14 +110,14 @@ test('local mode full lifecycle with zero API requests', async ({ page, context 
   await expect(page.getByText(/Add 1, change 0/)).toBeVisible();
   await page.getByRole('button', { name: 'Import now' }).click();
   await expect(page.getByRole('status')).toContainText('Imported: 1 added');
-  await page.getByRole('button', { name: 'Diary' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await showDate(page);
   await expect(page.getByLabel('Diary entry')).toHaveValue(diaryText);
 
   expect(apiRequests).toEqual([]);
   expect(external).toEqual([]);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).click();
   const version = page.getByText(/long-press for diagnostics/);
   await version.dispatchEvent('pointerdown');
   await page.waitForTimeout(900);

@@ -12,8 +12,9 @@ test('advanced journal: multiple entries, search, revisions and trash', async ({
   const key = (await page.getByTestId('recovery-key').innerText()).trim();
   await page.getByLabel('Type the key again to continue').fill(key);
   await page.getByRole('button', { name: /I saved it/ }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Journal' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Journal', exact: true }).click();
   await page.locator('#journal-date').fill(date);
 
   await page.getByRole('button', { name: 'New entry' }).click();
@@ -59,7 +60,8 @@ test('custom templates are encrypted and reusable offline', async ({ page }) => 
   const key = (await page.getByTestId('recovery-key').innerText()).trim();
   await page.getByLabel('Type the key again to continue').fill(key);
   await page.getByRole('button', { name: /I saved it/ }).click();
-  await page.getByRole('button', { name: 'Journal' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Journal', exact: true }).click();
 
   await expect(page.getByText('Daily reflection')).toBeVisible();
   await page.getByRole('button', { name: 'New template' }).click();
@@ -82,6 +84,7 @@ test('independent vaults keep separate encrypted entries', async ({ page }) => {
   const firstKey = (await page.getByTestId('recovery-key').innerText()).trim();
   await page.getByLabel('Type the key again to continue').fill(firstKey);
   await page.getByRole('button', { name: /I saved it/ }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await page.getByLabel('Date').fill('2026-08-01');
   await page.getByLabel('Diary entry').fill('entry in first vault');
   await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
@@ -94,6 +97,7 @@ test('independent vaults keep separate encrypted entries', async ({ page }) => {
   const secondKey = (await page.getByTestId('recovery-key').innerText()).trim();
   await page.getByLabel('Type the key again to continue').fill(secondKey);
   await page.getByRole('button', { name: /I saved it/ }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await page.getByLabel('Date').fill('2026-08-01');
   await expect(page.getByLabel('Diary entry')).toHaveValue('');
   await page.getByLabel('Diary entry').fill('entry in second vault');
@@ -114,7 +118,8 @@ test('focus mode hides controls and restores them on Escape', async ({ page }) =
   const key = (await page.getByTestId('recovery-key').innerText()).trim();
   await page.getByLabel('Type the key again to continue').fill(key);
   await page.getByRole('button', { name: /I saved it/ }).click();
-  await page.getByRole('button', { name: 'Journal' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Journal', exact: true }).click();
 
   await page.getByRole('button', { name: 'Focus mode' }).click();
   await expect(page.getByText('Templates')).toHaveCount(0);

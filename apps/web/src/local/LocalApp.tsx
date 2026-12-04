@@ -6,6 +6,7 @@ import { JournalScreen } from '../components/JournalScreen.js';
 import { TrackerHub } from '../components/TrackerHub.js';
 import { TimeCapsuleScreen } from '../components/TimeCapsuleScreen.js';
 import { CollectionsScreen } from '../components/CollectionsScreen.js';
+import { DashboardScreen } from '../components/DashboardScreen.js';
 import { getBackupLimitBytes } from '../lib/backup-limit.js';
 import { readBackupText } from '../lib/backup-file.js';
 import { todayKey } from '../lib/date.js';
@@ -18,7 +19,7 @@ import { addVaultId, listVaultIds, removeVaultId } from '../lib/vault-registry.j
 import type { BackupPreview, Entry } from '@memoirly/vault';
 import { runStoreContract } from '@memoirly/vault';
 
-type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'settings' | 'diagnostics';
+type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'settings' | 'diagnostics';
 type SaveStatus = 'Saved' | 'Saving…' | 'Error';
 
 const RELEASES_URL = 'https://github.com/hariom710/Memoirly/releases';
@@ -74,6 +75,13 @@ export function LocalApp({
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [diagnostics, setDiagnostics] = useState('');
   const journalSource = useMemo(() => localJournalSource(ds), [ds]);
+  const dashboardSource = useMemo(() => ({
+    listEntries: () => ds.listEntries() as Promise<import('../lib/journal-source.js').JournalRecord[]>,
+    listTrackerValues: <T,>(kind: string) => ds.listTrackerValues<T>(kind),
+    listTimeCapsules: () => ds.listTimeCapsules(),
+    listCollections: () => ds.listCollections(),
+    listAttachments: () => ds.listAttachments(),
+  }), [ds]);
   const pressTimer = useRef<number | null>(null);
   const skipNextSave = useRef(false);
 
@@ -82,7 +90,7 @@ export function LocalApp({
   }, [ds]);
 
   useEffect(() => {
-    if (screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
+    if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
     let timer: number;
     const doLock = () => {
       ds.lock();
@@ -104,14 +112,14 @@ export function LocalApp({
   }, [ds, screen, autoLockMinutes]);
 
   useEffect(() => {
-    if (screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
+    if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
     if (!ds.isUnlocked()) return;
     void ds.pruneTrash(trashRetention).catch((error) => setMessage(String(error)));
   }, [ds, screen, trashRetention]);
 
   useEffect(() => {
     if (!autoBackup || !autoBackupEnabled || !ds.isUnlocked()) return;
-    if (screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
+    if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
     const run = () => {
       void ds.exportBackup()
         .then((text) => autoBackup(new TextEncoder().encode(text), backupRetention))
@@ -198,7 +206,7 @@ export function LocalApp({
     try {
       await ds.unlock(password);
       setFailureCount(0);
-      setScreen('diary');
+      setScreen('dashboard');
       setMessage('');
     } catch {
       setFailureCount((n) => n + 1);
@@ -328,7 +336,7 @@ export function LocalApp({
           <p className="mb-3 text-sm text-red-600">It is shown once. If you lose it together with your password, your data is gone.</p>
           <Label htmlFor="proof">Type the key again to continue</Label>
           <Input id="proof" value={proof} onChange={(e) => setProof(e.target.value)} />
-          <div className="mt-3"><Button disabled={proof.trim() !== recoveryKey} onClick={() => setScreen('diary')}>I saved it — continue</Button></div>
+          <div className="mt-3"><Button disabled={proof.trim() !== recoveryKey} onClick={() => setScreen('dashboard')}>I saved it — continue</Button></div>
         </Card>
       )}
 
@@ -345,9 +353,10 @@ export function LocalApp({
         </Card>
       )}
 
-      {(screen === 'diary' || screen === 'journal' || screen === 'trackers' || screen === 'capsules' || screen === 'collections' || screen === 'settings' || screen === 'diagnostics') && (
+      {(screen === 'dashboard' || screen === 'diary' || screen === 'journal' || screen === 'trackers' || screen === 'capsules' || screen === 'collections' || screen === 'settings' || screen === 'diagnostics') && (
         <>
           <nav className="flex flex-wrap gap-2" aria-label="Main navigation">
+            <Button className={screen === 'dashboard' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('dashboard')}>Dashboard</Button>
             <Button className={screen === 'diary' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('diary')}>Diary</Button>
             <Button className={screen === 'journal' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('journal')}>Journal</Button>
             <Button className={screen === 'trackers' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('trackers')}>Trackers</Button>
@@ -366,6 +375,7 @@ export function LocalApp({
               <textarea aria-label="Diary entry" className="h-64 w-full rounded-xl border p-4" placeholder="Capture a thought…" value={content} onChange={(e) => setContent(e.target.value)} />
             </Card>
           )}
+          {screen === 'dashboard' && <DashboardScreen source={dashboardSource} isLocal onNavigate={(t) => setScreen(t === '/journal' ? 'journal' : t === '/trackers' ? 'trackers' : t === '/capsules' ? 'capsules' : 'collections')} />}
           {screen === 'journal' && <JournalScreen source={journalSource} collectionSource={ds} />}
           {screen === 'trackers' && <TrackerHub source={ds} />}
           {screen === 'capsules' && <TimeCapsuleScreen source={ds} journalSource={journalSource} />}

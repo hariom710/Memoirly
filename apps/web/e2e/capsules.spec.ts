@@ -14,6 +14,9 @@ async function boot(page: Page) {
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByTestId('dashboard-screen')).toBeVisible();
+  await page.getByRole('link', { name: 'Diary' }).click();
   await expect(page.getByLabel('Diary entry')).toBeVisible();
   await page.getByRole('link', { name: 'Time Capsules' }).click();
   await expect(page.getByTestId('time-capsule-screen')).toBeVisible();

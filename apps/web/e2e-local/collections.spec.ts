@@ -9,7 +9,7 @@ async function boot(page: Page) {
   const key = (await page.getByTestId('recovery-key').textContent())?.trim() ?? '';
   await page.getByLabel('Type the key again to continue').fill(key);
   await page.getByRole('button', { name: /I saved it/ }).click();
-  await page.getByRole('button', { name: 'Collections' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Collections', exact: true }).click();
   await expect(page.getByTestId('collections-screen')).toBeVisible();
 }
 test('local collections: create, search, delete, restore; offline nav', async ({ page }) => {

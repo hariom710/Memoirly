@@ -10,7 +10,7 @@ async function boot(page: import('@playwright/test').Page) {
   const key = (await page.getByTestId('recovery-key').textContent())?.trim() ?? '';
   await page.getByLabel('Type the key again to continue').fill(key);
   await page.getByRole('button', { name: /I saved it/ }).click();
-  await page.getByRole('button', { name: 'Trackers' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Trackers', exact: true }).click();
 }
 
 test('local trackers: navigate, save real encrypted mood, persist after reload, edit, delete', async ({ page }) => {
@@ -27,7 +27,7 @@ test('local trackers: navigate, save real encrypted mood, persist after reload, 
   await page.reload();
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
-  await page.getByRole('button', { name: 'Trackers' }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Trackers', exact: true }).click();
   await expect(page.getByTestId('tracker-row')).toContainText('calm');
 
   // edit
