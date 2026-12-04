@@ -47,6 +47,7 @@ test('server trackers: real encrypted CRUD, ciphertext transport, persistence, A
   // Annual Wrapped loads real server tracker data
   await page.getByRole('link', { name: 'Journal' }).click();
   await page.getByRole('button', { name: /Show Annual Wrapped/ }).click();
+  await expect(page.getByTestId('annual-wrapped-privacy')).toBeVisible();
   await expect(page.getByText('Mood Trends (recorded)')).toBeVisible();
   await expect(page.getByText('server-calm')).toBeVisible();
 });

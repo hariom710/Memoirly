@@ -61,6 +61,9 @@ export function AnnualWrapped({ entries, trackers: trackersProp, source, attachm
   return (
     <Card className="p-8">
       <h2 className="text-2xl font-bold mb-6">Annual Wrapped</h2>
+      <p className="mb-4 rounded-xl bg-lavender p-3 text-xs text-ink" data-testid="annual-wrapped-privacy">
+        Privacy: this recap uses decrypted local data. Readable sharing or export creates an unencrypted copy — keep it private.
+      </p>
       <div className="mb-4">
         <label className="block text-sm font-medium mb-2">Year</label>
         <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="rounded-xl border border-black/5 px-3 py-2 w-auto">

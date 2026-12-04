@@ -77,4 +77,36 @@ describe('Annual Wrapped deterministic analytics (M4)', () => {
     const s = computeAnnualWrapped([rec({ id: 'e', date: '2026-06-01', content: 'x' })], 2026, EMPTY_TRACKERS);
     expect(Object.keys(s.moodTrends).length).toBe(0);
   });
+
+  it('selected-year filtering across all tracker statistics', () => {
+    const entries = [
+      rec({ id: 'a', date: '2026-01-15', content: 'hello', mood: 'happy', attachments: ['img'] }),
+      rec({ id: 'b', date: '2025-01-15', content: 'old' }),
+    ];
+    const trackers: TrackerData = {
+      moods: [{ date: '2026-02-01', mood: 'happy', createdAt: '' }, { date: '2025-02-01', mood: 'sad', createdAt: '' }],
+      habits: [{ date: '2026-03-01', name: 'run', completed: true, createdAt: '' }, { date: '2025-03-01', name: 'run', completed: true, createdAt: '' }],
+      goals: [{ date: '2026-04-01', target: 'done', deadline: '', progress: 100, createdAt: '' }, { date: '2025-04-01', target: 'old', deadline: '', progress: 100, createdAt: '' }],
+      gratitudes: [{ date: '2026-05-01', text: 'now', createdAt: '' }, { date: '2025-05-01', text: 'then', createdAt: '' }],
+      milestones: [{ date: '2026-06-01', title: 'now', achieved: true, createdAt: '' }, { date: '2025-06-01', title: 'then', achieved: true, createdAt: '' }],
+      imageAttachmentIds: new Set(['img']),
+    };
+    const s = computeAnnualWrapped(entries, 2026, trackers);
+    expect(s.totalEntries).toBe(1);
+    expect(s.moodTrends['happy']).toBe(2); // tracker + entry, both 2026
+    expect(s.moodTrends['sad']).toBeUndefined();
+    expect(s.habitAchievements).toBe(1);
+    expect(s.completedGoals).toEqual(['done', 'now']); // goal + achieved milestone, separate from 2025
+    expect(s.gratitudeHighlights.map((g) => g.text)).toEqual(['now']);
+    expect(s.milestones.map((m) => m.title)).toEqual(['now']);
+    expect(s.photoMemories.map((e) => e.id)).toEqual(['a']);
+  });
+
+  it('never counts arbitrary attachments as photos', () => {
+    const entries = [rec({ id: 'x', date: '2026-06-01', content: 'x', attachments: ['doc', 'img'] })];
+    const s = computeAnnualWrapped(entries, 2026, { ...EMPTY_TRACKERS, imageAttachmentIds: new Set(['img']) });
+    expect(s.photoMemories.map((e) => e.id)).toEqual(['x']);
+    const none = computeAnnualWrapped(entries, 2026, EMPTY_TRACKERS);
+    expect(none.photoMemories.length).toBe(0);
+  });
 });
