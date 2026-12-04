@@ -219,3 +219,18 @@ export const trackerSchema = z.object({
 });
 export const trackerListSchema = z.object({ records: z.array(trackerSchema) });
 
+
+/** Deterministic id for the ordinary entry produced by opening a capsule.
+ * Used by the server so repeated/concurrent opens are idempotent via primary key. */
+export function capsuleOpenedEntryId(capsuleId: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < capsuleId.length; i++) {
+    const c = capsuleId.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + c, 0x85ebca6b) >>> 0;
+  }
+  const hex = h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0') + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Entry } from '@memoirly/vault';
-import type { DataSource } from '../lib/data-source.js';
+import type { CapsuleSource } from '../lib/capsule-source.js';
 import type { JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
 import { watchLockEvents } from '../lib/lock-events.js';
@@ -24,7 +24,7 @@ function daysUntil(openingDate: string | undefined, today: string): number {
 }
 
 /** Local Time Capsule screen: encrypted letters, date-restricted opening, trash. */
-export function TimeCapsuleScreen({ source, journalSource }: { source: DataSource; journalSource: JournalSource }) {
+export function TimeCapsuleScreen({ source, journalSource }: { source: CapsuleSource; journalSource: JournalSource }) {
   const [capsules, setCapsules] = useState<Entry[]>([]);
   const [trash, setTrash] = useState<TrashRow[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');

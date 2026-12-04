@@ -21,6 +21,7 @@ import { authRoutes } from './routes/auth.js';
 import { entryRoutes } from './routes/entries.js';
 import { journalRoutes } from './routes/journal.js';
 import { trackerRoutes } from './routes/trackers.js';
+import { capsuleRoutes } from './routes/capsules.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -110,6 +111,7 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await app.register(entryRoutes);
   await app.register(journalRoutes);
   await app.register(trackerRoutes);
+  await app.register(capsuleRoutes);
   await app.register(accountRoutes);
   app.get('/health', async () => ({ ok: true }));
 
