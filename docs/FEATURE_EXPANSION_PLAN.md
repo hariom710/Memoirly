@@ -246,3 +246,16 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 | `phase4-collections` | Shared local/server Collections screen, references not copies, generic encrypted API, recovery | **COMPLETED — AUTOMATED TESTS PASSED** | collections-ui.test.tsx (2), collections API (1), local/server E2E |
 | `phase4-final-verification` | Full gate: crypto 14, vault 92, API 71, web 79; server E2E 27, local E2E 12; typecheck/lint/builds, Rust fmt/clippy/tests, fresh NSIS installer 2,508,019 B (2.39 MiB < 30 MB) | **COMPLETED — AUTOMATED TESTS PASSED** | final report; manual installed-app/CI still owner-verified |
 
+
+## Phase 5 — Dashboard and private analytics (completed)
+
+- Shared `DashboardScreen` + `dashboard-analytics.ts` used in local and server modes; default landing at `/` (local unlocked screen + server). Accessible nav in both modes.
+- Overview: date, entries, words, streaks, week/month, habits, sleep, goals, mood, tasks, achievements, capsules, On This Day, quick actions.
+- Journal analytics: heatmap, distributions, streaks, verified-image photo counts, date ranges, local calendar/leap-year handling; excludes capsules/collections/deleted.
+- Life analytics: all 11 tracker modules; expenses separated by currency; honest unavailability states; completed goals separate from achieved milestones.
+- Interactive filters, widget show/hide/reorder/reset, compact layout, preferences in localStorage scoped to browser profile; keyboard access; printable report with privacy warning.
+- Privacy: all calculations client-side; no external services/telemetry; decrypted state cleared on lock/logout/account change; cancellation + retry + partial error states.
+- Final gate: crypto 14, vault 92, API 71, web 87 (264); server E2E 28, local E2E 13 (41). Typecheck/lint/build/bundle, Rust fmt/clippy/tests, fresh NSIS installer all passed.
+- Reliability fix: bounded web Vitest workers + longer async timeouts for memory-hard argon2 vault setup under parallel load; no tests skipped.
+- Memory measurement (1/10/50 MiB): whole-file buffers remain; arrayBuffers ~1x for upload and ~2x with reconstruction copy. Not constant memory.
+

@@ -156,3 +156,16 @@ Baseline `9ea368b`; final `9d72e85`. Not starting Phase 5.
 - Verification: crypto/vault/API/web tests, server+local E2E, typecheck/lint/build, Rust, Tauri all green at final gate.
 - Dependency added: jspdf@^4.2.1. No telemetry/native mobile. README template preserved.
 
+
+## Phase 5 — Dashboard and private analytics (completed)
+
+- Shared `DashboardScreen` + `dashboard-analytics.ts` used in local and server modes; default landing at `/` (local unlocked screen + server). Accessible nav in both modes.
+- Overview: date, entries, words, streaks, week/month, habits, sleep, goals, mood, tasks, achievements, capsules, On This Day, quick actions.
+- Journal analytics: heatmap, distributions, streaks, verified-image photo counts, date ranges, local calendar/leap-year handling; excludes capsules/collections/deleted.
+- Life analytics: all 11 tracker modules; expenses separated by currency; honest unavailability states; completed goals separate from achieved milestones.
+- Interactive filters, widget show/hide/reorder/reset, compact layout, preferences in localStorage scoped to browser profile; keyboard access; printable report with privacy warning.
+- Privacy: all calculations client-side; no external services/telemetry; decrypted state cleared on lock/logout/account change; cancellation + retry + partial error states.
+- Final gate: crypto 14, vault 92, API 71, web 87 (264); server E2E 28, local E2E 13 (41). Typecheck/lint/build/bundle, Rust fmt/clippy/tests, fresh NSIS installer all passed.
+- Reliability fix: bounded web Vitest workers + longer async timeouts for memory-hard argon2 vault setup under parallel load; no tests skipped.
+- Memory measurement (1/10/50 MiB): whole-file buffers remain; arrayBuffers ~1x for upload and ~2x with reconstruction copy. Not constant memory.
+

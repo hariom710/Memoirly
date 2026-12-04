@@ -19,6 +19,13 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // argon2id-backed vault creation is memory-hard; under parallel load the
+    // default 5s timeout flakes even though the tests pass in isolation.
+    testTimeout: 30_000,
+    // Observed cross-package resource contention (argon2id + jsdom workers)
+    // caused intermittent state-cleanup flakes only when all suites ran in
+    // parallel; bound workers rather than disabling or skipping tests.
+    maxWorkers: 4,
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.test.{ts,tsx}'],
   },
