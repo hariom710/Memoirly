@@ -27,6 +27,19 @@ export function AttachmentManager({ source }: { source: JournalSource }) {
       <p className="text-sm text-muted" data-testid="storage-summary">
         {attachments.length} attachment{attachments.length === 1 ? '' : 's'} · {formatBytes(used)} used · encrypted locally
       </p>
+      {attachments.length > 0 && (
+        <ul className="mt-4 space-y-2" data-testid="attachment-list">
+          {attachments.map((item) => (
+            <li key={item.id} className="flex items-center gap-2 rounded-xl border p-2 text-sm">
+              <span className="truncate">{item.value.name}</span>
+              <span className="ml-auto text-xs text-muted">{formatBytes(item.value.sizeBytes)}</span>
+              <Button className="px-3 py-1 text-xs" onClick={() => {
+                void source.moveAttachmentToTrash(item.id).then(() => { setMessage('Attachment moved to trash.'); refresh(); }).catch((e) => setMessage(String(e)));
+              }}>Move to trash</Button>
+            </li>
+          ))}
+        </ul>
+      )}
       {trash.length > 0 && (
         <div className="mt-4 space-y-2">
           <h3 className="text-sm font-semibold">Attachment trash</h3>

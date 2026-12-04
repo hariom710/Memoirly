@@ -470,13 +470,40 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       return attachmentId;
     },
     deleteAttachment: async (attachmentId) => {
+      // Reference-safe: never delete an attachment still used by an ordinary entry/capsule.
+      const records = (await list('')) as unknown as Array<{ kind: string; attachments?: string[]; deletedAt?: string }>;
+      const active = records.filter((r) => !r.deletedAt && r.kind === 'entry');
+      for (const record of active) {
+        if ((record.attachments ?? []).includes(attachmentId)) throw new Error('Attachment is still referenced by a journal entry');
+      }
       const chunks = (await listEnvelopes<ServerChunkValue>(CHUNK_INNER_KIND)).filter((item) => item.value.attachmentId === attachmentId);
       for (const chunk of chunks) await api(`/journal/entries/${chunk.id}`, { method: 'DELETE' });
       await api(`/journal/entries/${attachmentId}`, { method: 'DELETE' });
       return chunks.length;
     },
-    listAttachmentTrash: async () => [], // server-mode trash uses entry-level restore; attachments follow the entry
-    restoreAttachmentFromTrash: async () => { throw new Error('Attachment trash is not available in server mode'); },
-    permanentlyDeleteAttachmentTrash: async () => { throw new Error('Attachment trash is not available in server mode'); },
+    listAttachmentTrash: async () => {
+      const { entries } = await api<{ entries: WireEntry[] }>('/journal/entries?includeTrash=true');
+      const out: Array<{ id: string; deletedAt: string; attachmentId: string; attachment: import('@memoirly/vault').AttachmentValue }> = [];
+      for (const row of entries) {
+        if (!row.deletedAt) continue;
+        try {
+          const value = JSON.parse(await decryptString(keys.content, row.recordCt)) as { kind?: string };
+          if (value.kind !== ATTACHMENT_INNER_KIND) continue;
+          out.push({ id: row.id, deletedAt: row.deletedAt, attachmentId: row.id, attachment: value as import('@memoirly/vault').AttachmentValue });
+        } catch { /* unrelated */ }
+      }
+      return out;
+    },
+    restoreAttachmentFromTrash: async (trashId) => {
+      const current = await api<WireEntry>(`/journal/entries/${trashId}`);
+      await api(`/journal/entries/${trashId}/restore`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version) }, body: '{}' });
+      const value = JSON.parse(await decryptString(keys.content, current.recordCt)) as import('@memoirly/vault').AttachmentValue;
+      return { id: trashId, value };
+    },
+    permanentlyDeleteAttachmentTrash: async (trashId) => {
+      const chunks = (await listEnvelopes<ServerChunkValue>(CHUNK_INNER_KIND)).filter((item) => item.value.attachmentId === trashId);
+      for (const chunk of chunks) await api(`/journal/entries/${chunk.id}`, { method: 'DELETE' });
+      await api(`/journal/entries/${trashId}`, { method: 'DELETE' });
+    },
   };
 }

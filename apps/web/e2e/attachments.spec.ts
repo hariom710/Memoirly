@@ -85,3 +85,24 @@ test('server attachment: validation, cancellation and storage management', async
   await page.getByRole('button', { name: 'Manage attachments' }).click();
   await expect(page.getByTestId('storage-summary')).toBeVisible();
 });
+
+test('server attachment: trash, restore and permanent deletion', async ({ page }) => {
+  test.setTimeout(120_000);
+  await registerAndLogin(page);
+  await page.getByRole('button', { name: 'New entry' }).click();
+  await uploadBinary(page, 'trash-me.png', 'image/png', [137, 80, 78, 71, 13, 10, 26, 10]);
+  await page.getByLabel('Title').fill('Trash attach');
+  await page.getByRole('button', { name: 'Save entry' }).click();
+  await page.getByRole('button', { name: 'Manage attachments' }).click();
+  await expect(page.getByTestId('storage-summary')).toContainText('1 attachment');
+  const row = page.getByTestId('attachment-list').getByText('trash-me.png').locator('..');
+  await row.getByRole('button', { name: 'Move to trash' }).click();
+  await expect(page.getByText('Attachment trash')).toBeVisible();
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Attachment restored.')).toBeVisible();
+  // move again then permanently delete
+  await page.getByTestId('attachment-list').getByText('trash-me.png').locator('..').getByRole('button', { name: 'Move to trash' }).click();
+  await page.getByRole('button', { name: 'Delete forever' }).click();
+  await page.getByRole('alertdialog', { name: 'Confirm permanent deletion' }).getByRole('button', { name: 'Confirm delete' }).click();
+  await expect(page.getByText('Deleted permanently.')).toBeVisible();
+});
