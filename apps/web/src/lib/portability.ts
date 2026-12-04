@@ -325,7 +325,7 @@ export async function applyImport(
       if (createdId) idMap.set(record.fingerprint, createdId);
       seen.add(record.fingerprint);
       imported++;
-    } catch { failed++; }
+    } catch { failed++; /* fingerprint not added to seen on failure — caller may retry */ }
     options.onProgress?.(i + 1, entriesOnly.length);
   }
   let unsupported = 0;
