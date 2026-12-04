@@ -8,6 +8,7 @@ import Register from './pages/Register.js';
 import Settings from './pages/Settings.js';
 import Trackers from './pages/Trackers.js';
 import Capsules from './pages/Capsules.js';
+import Collections from './pages/Collections.js';
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/journal" element={<Journal />} />
         <Route path="/trackers" element={<Trackers />} />
         <Route path="/capsules" element={<Capsules />} />
+        <Route path="/collections" element={<Collections />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -714,6 +714,13 @@ export class Vault {
     return entry;
   }
 
+  async updateCollection(id: string, patch: Partial<Pick<Entry, 'title' | 'description' | 'coverAttachmentId' | 'entryIds' | 'favourite' | 'pinned'>>): Promise<Entry> {
+    const collection = (await this.readAny<Entry>(id, [COLLECTION_KIND])).value;
+    const next: Entry = { ...collection, ...patch, updatedAt: new Date().toISOString() };
+    await this.putV2(id, COLLECTION_KIND, next);
+    return next;
+  }
+
   async listCollections(date?: string): Promise<Entry[]> {
     return (await this.allOfKind<Entry>(COLLECTION_KIND))
       .map((item) => item.value)

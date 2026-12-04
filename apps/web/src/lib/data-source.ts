@@ -122,6 +122,7 @@ export interface DataSource {
   updateTimeCapsule(id: string, patch: Partial<Pick<import('@memoirly/vault').Entry, 'title' | 'content' | 'openingDate' | 'favourite' | 'pinned' | 'attachments'>>): Promise<import('@memoirly/vault').Entry>;
   /** Phase 4: Memory Collections. */
   createCollection(date: string, input: { title: string; description?: string; coverAttachmentId?: string; entryIds?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry>;
+  updateCollection(id: string, patch: Partial<Pick<import('@memoirly/vault').Entry, 'title' | 'description' | 'coverAttachmentId' | 'entryIds'>>): Promise<import('@memoirly/vault').Entry>;
   listCollections(date?: string): Promise<import('@memoirly/vault').Entry[]>;
   listCollectionEntries(collectionId: string): Promise<import('@memoirly/vault').Entry[]>;
   addEntryToCollection(collectionId: string, entryId: string): Promise<void>;
@@ -257,6 +258,7 @@ export class LocalDataSource implements DataSource {
   listOpenedTimeCapsules(): Promise<import('@memoirly/vault').Entry[]> { return this.require().listOpenedTimeCapsules(); }
   openTimeCapsule(capsuleId: string): Promise<void> { return this.require().openTimeCapsule(capsuleId); }
   updateTimeCapsule(id: string, patch: Partial<Pick<import('@memoirly/vault').Entry, 'title' | 'content' | 'openingDate' | 'favourite' | 'pinned' | 'attachments'>>): Promise<import('@memoirly/vault').Entry> { return this.require().updateTimeCapsule(id, patch); }
+  updateCollection(id: string, patch: Partial<Pick<import('@memoirly/vault').Entry, 'title' | 'description' | 'coverAttachmentId' | 'entryIds'>>): Promise<import('@memoirly/vault').Entry> { return this.require().updateCollection(id, patch); }
   createCollection(date: string, input: { title: string; description?: string; coverAttachmentId?: string; entryIds?: string[]; favourite?: boolean; pinned?: boolean }): Promise<import('@memoirly/vault').Entry> { return this.require().createCollection(date, input); }
   listCollections(date?: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listCollections(date); }
   listCollectionEntries(collectionId: string): Promise<import('@memoirly/vault').Entry[]> { return this.require().listCollectionEntries(collectionId); }
