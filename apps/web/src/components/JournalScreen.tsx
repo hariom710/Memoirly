@@ -29,7 +29,7 @@ interface EditorState {
 }
 
 /** Shared by server-mode web and local/desktop mode; all work happens through JournalSource. */
-export function JournalScreen({ source, trackerSource }: { source: JournalSource; trackerSource?: import('../lib/trackers.js').TrackerSource }) {
+export function JournalScreen({ source, trackerSource, collectionSource }: { source: JournalSource; trackerSource?: import('../lib/trackers.js').TrackerSource; collectionSource?: import('../lib/collection-source.js').CollectionSource }) {
   const [message, setMessage] = useState('');
   const [journal, setJournal] = useState<JournalRecord[]>([]);
   const [date, setDate] = useState(todayKey());
@@ -262,7 +262,7 @@ export function JournalScreen({ source, trackerSource }: { source: JournalSource
           {showHighlights && (
             <div className="space-y-4">
               <AnnualWrapped entries={journal} source={trackerSource} attachmentSource={() => source.listAttachments()} />
-              <MemoryBook entries={journal} source={source} />
+              <MemoryBook entries={journal} source={source} collectionSource={collectionSource} />
             </div>
           )}
         </Card>

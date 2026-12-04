@@ -366,7 +366,7 @@ export function LocalApp({
               <textarea aria-label="Diary entry" className="h-64 w-full rounded-xl border p-4" placeholder="Capture a thought…" value={content} onChange={(e) => setContent(e.target.value)} />
             </Card>
           )}
-          {screen === 'journal' && <JournalScreen source={journalSource} />}
+          {screen === 'journal' && <JournalScreen source={journalSource} collectionSource={ds} />}
           {screen === 'trackers' && <TrackerHub source={ds} />}
           {screen === 'capsules' && <TimeCapsuleScreen source={ds} journalSource={journalSource} />}
           {screen === 'collections' && <CollectionsScreen source={ds} />}

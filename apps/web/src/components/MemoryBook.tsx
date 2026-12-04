@@ -4,9 +4,11 @@ import { Card } from './ui';
 import type { JournalRecord, JournalSource } from '../lib/journal-source';
 import { downloadMemoryBookPdf, type PageFormat } from '../lib/memory-book-pdf';
 import { watchLockEvents } from '../lib/lock-events';
+import type { CollectionSource } from '../lib/collection-source';
+import type { Entry } from '@memoirly/vault';
 
 /** Memory Book PDF generator (Phase 4E M5): selection, page numbering, A4/Letter, page breaks, PDF, print, privacy. */
-export function MemoryBook({ entries, collectionEntryIds, source }: { entries: JournalRecord[]; collectionEntryIds?: string[]; source?: JournalSource }) {
+export function MemoryBook({ entries, collectionEntryIds, source, collectionSource }: { entries: JournalRecord[]; collectionEntryIds?: string[]; source?: JournalSource; collectionSource?: CollectionSource }) {
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
   const [title, setTitle] = useState<string>('');
   const [subtitle, setSubtitle] = useState<string>('');
@@ -18,6 +20,9 @@ export function MemoryBook({ entries, collectionEntryIds, source }: { entries: J
   const [includePhotos, setIncludePhotos] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   const [message, setMessage] = useState('');
+  const [collections, setCollections] = useState<Array<{ id: string; title?: string }>>([]);
+  const [collectionMembers, setCollectionMembers] = useState<Record<string, string[]>>({});
+  const [selectedCollections, setSelectedCollections] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const dates = entries.map((e) => e.date).filter((d): d is string => !!d);
@@ -26,10 +31,34 @@ export function MemoryBook({ entries, collectionEntryIds, source }: { entries: J
 
   useEffect(() => watchLockEvents(() => {
     setCancelled(true); setIncludePhotos(false); setMessage('Vault locked — decrypted images cleared.');
+    setCollections([]); setCollectionMembers({}); setSelectedCollections(new Set());
   }), []);
+
+  // Real collection + membership retrieval (local or server).
+  useEffect(() => {
+    if (!collectionSource) return;
+    let active = true;
+    collectionSource.listCollections().then(async (list: Entry[]) => {
+      const members: Record<string, string[]> = {};
+      for (const c of list) {
+        if (!c.id) continue;
+        members[c.id] = (await collectionSource.listCollectionEntries(c.id).catch(() => []))
+          .filter((m: Entry) => m.kind === 'entry' || m.kind === 'milestone')
+          .map((m: Entry) => m.id ?? '');
+      }
+      if (active) { setCollections(list.map((c) => ({ id: c.id ?? '', title: c.title }))); setCollectionMembers(members); }
+    }).catch((e) => { if (active) setMessage(String(e)); });
+    return () => { active = false; };
+  }, [collectionSource]);
+
+  const selectedMemberIds = new Set<string>([
+    ...(collectionEntryIds ?? []),
+    ...[...selectedCollections].flatMap((id) => collectionMembers[id] ?? []),
+  ]);
 
   const filtered = entries.filter((e) => {
     if (e.kind === 'timecapsule' || e.kind === 'collection') return false;
+    if (selectedCollections.size > 0 && !selectedMemberIds.has(e.id)) return false;
     if (query && ![e.title, e.content].join(' ').toLowerCase().includes(query.toLowerCase())) return false;
     if (dateRange.start && e.date && e.date < dateRange.start) return false;
     if (dateRange.end && e.date && e.date > dateRange.end) return false;
@@ -68,7 +97,7 @@ export function MemoryBook({ entries, collectionEntryIds, source }: { entries: J
       title: title || 'Memory Book', subtitle, coverImageDataUrl: coverImage || undefined,
       format, pageNumbers, entryImages,
       selectedEntryIds: selected.size > 0 ? [...selected] : undefined,
-      collectionEntryIds,
+      collectionEntryIds: selectedMemberIds.size > 0 ? [...selectedMemberIds] : undefined,
     });
   };
 
@@ -94,6 +123,21 @@ export function MemoryBook({ entries, collectionEntryIds, source }: { entries: J
         <label>Format <select value={format} onChange={(e) => setFormat(e.target.value as PageFormat)} className="rounded-xl border border-black/5 px-2 py-1"><option value="a4">A4</option><option value="letter">Letter</option></select></label>
         <label><input type="checkbox" checked={pageNumbers} onChange={(e) => setPageNumbers(e.target.checked)} /> Page numbers</label>
       </div>
+
+      {collections.length > 0 && (
+        <div className="mb-4" data-testid="memorybook-collections">
+          <label className="block text-sm font-medium mb-2">Collections</label>
+          <div className="flex flex-wrap gap-3">
+            {collections.map((c) => (
+              <label key={c.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" aria-label={`Collection ${c.title ?? c.id}`} checked={selectedCollections.has(c.id)}
+                  onChange={() => setSelectedCollections((prev) => { const n = new Set(prev); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} />
+                {c.title ?? c.id} ({(collectionMembers[c.id] ?? []).length})
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mb-4"><input type="search" placeholder="Search entries" className="w-full rounded-xl border border-black/5 px-3 py-2" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
 
