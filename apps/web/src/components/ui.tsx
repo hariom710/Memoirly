@@ -49,3 +49,15 @@ export function ErrorText({ children }: { children?: ReactNode }) {
   if (!children) return null;
   return <p role="alert" className="mt-1 text-sm text-red-600">{children}</p>;
 }
+
+/** Progress bar for downloads and operations. */
+export function ProgressBar({ value, max = 100, className = '' }: { value: number; max?: number; className?: string }) {
+  const percentage = (value / max) * 100;
+  const baseClass = 'm-progress w-full rounded-full bg-surface border border-black/10 h-2 overflow-hidden';
+  const barClass = 'm-progress-bar bg-brand h-full transition-colors duration-300 ease-in-out';
+  return (
+    <div className={baseClass + ' ' + className}>
+      <div className={barClass} style={{ width: percentage + '%' }} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}></div>
+    </div>
+  );
+}
