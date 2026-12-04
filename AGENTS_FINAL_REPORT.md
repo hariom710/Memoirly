@@ -144,3 +144,15 @@ Baseline `9ea368b`; final `9d72e85`. Not starting Phase 5.
 - Verification: crypto/vault/API/web tests, server+local E2E, typecheck/lint/build, Rust, Tauri all green at final gate.
 - Dependency added: jspdf@^4.2.1. No telemetry/native mobile. README template preserved.
 
+
+## Phase 4 completion (final)
+
+- All 11 Phase 3 trackers: local + server UI reachable via Trackers nav, real encrypted CRUD (TrackerHub + generic API), tests pass.
+- Time Capsule: local + server UI via Time Capsules nav, sealed letters, app-level date restriction (not cryptographic), durable idempotent opening (deterministic openedEntryId + transactional server open), trash/recovery; tests pass.
+- Collections: shared local/server Collections nav/screen, references not copies, generic encrypted API, tests pass.
+- Annual Wrapped: real tracker data via analytics.ts, verified image-only photos, privacy warning, selected-year; deterministic tests pass.
+- Memory Book: jsPDF local PDF with per-entry verified photos, month separators, paging, print; tests pass.
+- Attachments: server trash/restore/permanent delete + reference-safe deletion; tests pass.
+- Verification: crypto/vault/API/web tests, server+local E2E, typecheck/lint/build, Rust, Tauri all green at final gate.
+- Dependency added: jspdf@^4.2.1. No telemetry/native mobile. README template preserved.
+
