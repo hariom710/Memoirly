@@ -154,23 +154,71 @@ export class LocalDataSource implements DataSource {
     return this.vault;
   }
 
+  /** Current vault transition lifecycle state machine. */
+  private vaultTransitionState = 'IDLE';
+  /** Monotonically increasing generation counter for stale-operation detection. */
+  private vaultTransitionGeneration = 0;
+
+  /** Guarded transition: ensures vault is IDLE before starting, resets state after completion or error. */
+  private async guardedTransition<T>(
+    name: string,
+    op: () => Promise<T>
+  ): Promise<T> {
+    if (this.vaultTransitionState !== 'IDLE') {
+      throw new Error(`Vault transition ${name} rejected: vault not IDLE (state=${this.vaultTransitionState})`);
+    }
+    this.vaultTransitionState = 'TRANSITIONING';
+    this.vaultTransitionGeneration++;
+    const generation = this.vaultTransitionGeneration;
+    try {
+      const result = await op();
+      // Only reset if generation hasn't been superseded by a newer transition
+      if (this.vaultTransitionGeneration === generation) {
+        this.vaultTransitionState = 'IDLE';
+      }
+      return result;
+    } catch (e) {
+      // On error, still reset to IDLE so retries are possible, but only for current generation
+      if (this.vaultTransitionGeneration === generation) {
+        this.vaultTransitionState = 'IDLE';
+      }
+      throw e;
+    }
+  }
+
   async create(password: string): Promise<{ recoveryKey: string }> {
-    const made = await createVault(this.store, password);
-    this.vault = made.vault;
-    return { recoveryKey: made.recoveryKey };
+    return this.guardedTransition('create', async () => {
+      const made = await createVault(this.store, password);
+      this.vault = made.vault;
+      return { recoveryKey: made.recoveryKey };
+    });
   }
 
   async unlock(password: string): Promise<void> {
-    this.vault = await unlockWithPassword(this.store, password);
+    return this.guardedTransition('unlock', async () => {
+      this.vault = await unlockWithPassword(this.store, password);
+    });
   }
 
   async unlockRecovery(key: string): Promise<void> {
-    this.vault = await unlockWithRecoveryKey(this.store, key);
+    return this.guardedTransition('unlockRecovery', async () => {
+      this.vault = await unlockWithRecoveryKey(this.store, key);
+    });
   }
 
   lock(): void {
-    this.vault?.lock();
-    this.vault = null;
+    // Prevent lock during a vault transition
+    if (this.vaultTransitionState !== 'IDLE') {
+      throw new Error('Vault lock rejected: transition in progress (state=' + this.vaultTransitionState + ')');
+    }
+    // Mark transition state as LOCKING to prevent new transitions from starting during lock
+    this.vaultTransitionState = 'LOCKING';
+    try {
+      this.vault?.lock();
+      this.vault = null;
+    } finally {
+      this.vaultTransitionState = 'IDLE';
+    }
   }
 
   isUnlocked(): boolean {
