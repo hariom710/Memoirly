@@ -3,18 +3,23 @@ export type Theme = 'light' | 'dark' | 'system' | 'sepia' | 'amoled';
 export type Accent = 'lavender' | 'blue' | 'rose' | 'mint' | 'graphite';
 export type FontChoice = 'inter' | 'system' | 'serif';
 export type Density = 'comfortable' | 'compact';
+export type WeekStart = 0 | 1;
 
 export interface Appearance {
   theme: Theme;
   accent: Accent;
   font: FontChoice;
   density: Density;
+  fontSize: number;
+  lineSpacing: number;
+  weekStart: WeekStart;
   transparency: 'full' | 'reduced';
   motion: 'full' | 'reduced';
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: 'system', accent: 'lavender', font: 'inter', density: 'comfortable',
+  fontSize: 16, lineSpacing: 1.5, weekStart: 0,
   transparency: 'full', motion: 'full',
 };
 
@@ -49,6 +54,8 @@ export function applyAppearance(value: Appearance): void {
   root.dataset.density = value.density;
   root.dataset.transparency = value.transparency;
   root.dataset.motion = value.motion;
+  root.style.setProperty('--m-base-size', `${value.fontSize}px`);
+  root.style.setProperty('--m-line-height', String(value.lineSpacing));
 }
 
 /** Apply preferences at startup and follow OS theme changes while in System mode. */

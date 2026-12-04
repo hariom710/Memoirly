@@ -95,7 +95,7 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
       </p>
 
       <Card className="p-5">
-        <h2 className="mb-3 text-lg font-semibold">Dashboard preferences</h2>
+        <h2 className="m-title mb-3">Dashboard preferences</h2>
         <div className="flex flex-wrap items-end gap-3">
           <div><Label htmlFor="dash-range">Date range</Label>
             <select id="dash-range" value={prefs.range} onChange={(e) => savePrefs({ ...prefs, range: e.target.value as RangeKey })} className="rounded-xl border border-black/5 px-3 py-2">
@@ -161,7 +161,7 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
 
           {prefs.widgets.includes('journal') && (
             <Card className="p-5">
-              <h3 className="mb-3 text-lg font-semibold">Writing activity</h3>
+              <h3 className="m-title mb-3">Writing activity</h3>
               <div className="grid grid-cols-7 gap-1" data-testid="heatmap">
                 {Object.entries(stats.heatmap).slice(-70).map(([day, n]) => (
                   <span key={day} title={`${day}: ${n} entries`} aria-label={`${day}: ${n} entries`} className="aspect-square rounded-md bg-lavender text-center text-xs" style={{ opacity: Math.min(1, 0.25 + n * 0.25) }}>{n}</span>
@@ -179,7 +179,7 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
           </div>
 
           <Card className="p-5">
-            <h3 className="mb-3 text-lg font-semibold">Quick actions</h3>
+            <h3 className="m-title mb-3">Quick actions</h3>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => onNavigate?.("/journal")} className="rounded-xl bg-brand px-4 py-2 text-white">Write in Journal</button>
               <button onClick={() => onNavigate?.("/trackers")} className="rounded-xl bg-lavender px-4 py-2">Open Trackers</button>

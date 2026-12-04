@@ -179,3 +179,14 @@ Baseline `9ea368b`; final `9d72e85`. Not starting Phase 5.
 - No new dependency; all offline; encryption/data unchanged.
 - Verified: appearance.test.ts (3), dashboard-ui (3), ui (1); full gate crypto 14, vault 92, API 71, web 90 (267); server E2E 28, local E2E 15 (43); typecheck/lint/builds, Rust fmt/clippy/tests, fresh installer pass. Visual screenshots at 375/390/768/1024/1440/1920 with no horizontal overflow; sepia appearance screenshot reviewed.
 
+
+## Phase 6B — remaining UI/UX
+
+- Polished Journal, Diary calendar, all trackers, Collections, Time Capsules, Memory Book, Annual Wrapped with shared editorial heading tokens and refined surfaces; no new dependencies.
+- Customization extended: adjustable global font size, line spacing and week-start preference in `AppearanceSettings`; persisted via `lib/appearance.ts`.
+- Journal: fullscreen focus mode with writable width/font-size/line-spacing preferences persisted in localStorage; Ctrl/Cmd+K search focus; keyboard-shortcut reference dialog with Escape close.
+- Calendar honours week-start preference via react-day-picker `weekStartsOn`.
+- `Input` forwards refs; `Card` accepts div props; shared components reused.
+- Visual screenshots captured from local and server apps (desktop + 390px mobile), no horizontal overflow; new specs `phase6b.spec.ts`, `phase6b-visual.spec.ts` (local/server).
+- Verification: crypto 14, vault 92, API 71, web 92 (269 unit/vault/API); server E2E 29, local E2E 17 (46 E2E). Typecheck/lint/builds/Rust/fresh installer pass. Fixed flaky tracker refresh by generation-guarded refresh + immediate local row removal; test setup async timeout 20s.
+

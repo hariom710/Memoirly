@@ -103,7 +103,7 @@ export function MemoryBook({ entries, collectionEntryIds, source, collectionSour
 
   return (
     <Card className="p-8">
-      <h2 className="text-2xl font-bold mb-6">Memory Book PDF</h2>
+      <h2 className="m-editorial mb-6">Memory Book PDF</h2>
       <p className="text-xs text-muted mb-4" role="note">
         Readable-export privacy warning: this produces a readable PDF of decrypted content. The file is generated locally and is not encrypted. Keep it private.
       </p>

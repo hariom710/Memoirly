@@ -18,13 +18,15 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   // Avoid late async writes after unmount (a source of parallel-test flakes).
   const alive = useRef(true);
+  const refreshSeq = useRef(0);
   useEffect(() => () => { alive.current = false; }, []);
 
   const refresh = useCallback(() => {
+    const seq = ++refreshSeq.current;
     setStatus('loading');
     source.listTrackerValues<TrackerValue>(config.kind)
-      .then((list) => { if (alive.current) { setRows(list); setStatus('ready'); } })
-      .catch((error) => { if (alive.current) { setMessage(String(error)); setStatus('error'); } });
+      .then((list) => { if (alive.current && seq === refreshSeq.current) { setRows(list); setStatus('ready'); } })
+      .catch((error) => { if (alive.current && seq === refreshSeq.current) { setMessage(String(error)); setStatus('error'); } });
   }, [source, config.kind]);
 
   useEffect(() => { setForm({}); setEditing(null); setConfirmDelete(null); setMessage(''); refresh(); }, [refresh]);
@@ -54,7 +56,7 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
 
   const edit = (row: RecordRow) => { setEditing(row.id); setForm(config.toForm(row.value)); };
   const remove = async (id: string) => {
-    try { await source.deleteTrackerRecord(id); if (!alive.current) return; setMessage(`${config.label} deleted.`); setConfirmDelete(null); refresh(); }
+    try { await source.deleteTrackerRecord(id); if (!alive.current) return; setRows((prev) => prev.filter((row) => row.id !== id)); setMessage(`${config.label} deleted.`); setConfirmDelete(null); refresh(); }
     catch (error) { if (alive.current) setMessage(String(error)); }
   };
 
@@ -70,7 +72,7 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
 
       <Card className="p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{config.label}</h2>
+          <h2 className="m-title">{config.label}</h2>
           <span className="text-sm text-muted" data-testid="tracker-stat">{status === 'ready' ? config.stat(rows.map((r) => r.value)) : ''}</span>
         </div>
 
@@ -102,7 +104,7 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
       </Card>
 
       <Card className="p-5">
-        <h3 className="mb-2 text-lg font-semibold">History</h3>
+        <h3 className="m-title mb-2">History</h3>
         {status === 'ready' && rows.length === 0 && <p className="text-sm text-muted">No {config.label.toLowerCase()} entries yet.</p>}
         <ul className="space-y-2" data-testid="tracker-list">
           {rows.map((row) => (

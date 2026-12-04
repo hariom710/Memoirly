@@ -1,6 +1,6 @@
 import * as LabelPrimitive from '@radix-ui/react-label';
 import { Slot } from '@radix-ui/react-slot';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean };
 
@@ -18,14 +18,15 @@ export function Button({ asChild, className = '', ...props }: ButtonProps) {
 }
 
 /** Rounded text field with calm focus ring. */
-export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className = '', ...props }, ref) {
   return (
     <input
+      ref={ref}
       className={`w-full rounded-xl border border-black/10 bg-surface px-4 py-3 outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10 ${className}`}
       {...props}
     />
   );
-}
+});
 
 export function Label({ children, ...props }: { children: ReactNode; htmlFor?: string }) {
   return (
@@ -36,9 +37,9 @@ export function Label({ children, ...props }: { children: ReactNode; htmlFor?: s
 }
 
 /** Elevated surface with the shared rounding, border and layered shadow. */
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Card({ children, className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={`m-card rounded-3xl p-7 ${className}`}>
+    <div className={`m-card rounded-3xl p-7 ${className}`} {...props}>
       {children}
     </div>
   );

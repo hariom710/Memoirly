@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
 import { Button } from '../components/ui.js';
+import { loadAppearance } from '../lib/appearance.js';
 import { ApiError, api, put } from '../lib/api.js';
 import { decryptString, encryptString } from '../lib/crypto-client.js';
 import { dateKey, displayDate, monthLabel } from '../lib/date.js';
@@ -43,6 +44,7 @@ async function fetchEntryOrNull(date: string): Promise<Entry | null> {
 }
 
 export default function Diary() {
+  const weekStartsOn = loadAppearance().weekStart;
   const queryClient = useQueryClient();
   const keys = useSession((state) => state.keys);
   const username = useSession((state) => state.username);
@@ -501,14 +503,15 @@ export default function Diary() {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[380px_1fr]">
-      <section className="rounded-3xl border border-black/5 bg-white p-6 shadow-[0_12px_40px_rgba(38,37,42,0.05)]">
+      <section className="m-card p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <h2 className="m-title flex items-center gap-2">
             <CalendarDays size={20} className="text-brand" />
             {monthLabel(viewMonth.getFullYear(), viewMonth.getMonth())}
           </h2>
         </div>
         <DayPicker
+          weekStartsOn={weekStartsOn}
           mode="single"
           selected={parseISO(selectedDate)}
           month={viewMonth}
@@ -536,9 +539,9 @@ export default function Diary() {
         {datesQuery.isError && <p className="mt-2 text-sm text-red-600">Could not load the calendar.</p>}
       </section>
 
-      <section className="rounded-3xl border border-black/5 bg-white p-6 shadow-[0_12px_40px_rgba(38,37,42,0.05)]">
+      <section className="m-card p-6">
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="text-xl font-semibold text-brand">{displayDate(selectedDate)}</h2>
+          <h2 className="m-title text-brand">{displayDate(selectedDate)}</h2>
           <button
             type="button"
             onClick={() => remove.mutate()}

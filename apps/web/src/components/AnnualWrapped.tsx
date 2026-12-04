@@ -60,7 +60,7 @@ export function AnnualWrapped({ entries, trackers: trackersProp, source, attachm
 
   return (
     <Card className="p-8">
-      <h2 className="text-2xl font-bold mb-6">Annual Wrapped</h2>
+      <h2 className="m-editorial mb-6">Annual Wrapped</h2>
       <p className="mb-4 rounded-xl bg-lavender p-3 text-xs text-ink" data-testid="annual-wrapped-privacy">
         Privacy: this recap uses decrypted local data. Readable sharing or export creates an unencrypted copy — keep it private.
       </p>

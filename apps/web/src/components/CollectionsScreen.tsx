@@ -70,7 +70,7 @@ export function CollectionsScreen({ source }: { source: CollectionSource }) {
   return (
     <div className="space-y-4" data-testid="collections-screen">
       <Card className="p-5">
-        <h2 className="mb-3 text-lg font-semibold">{editing ? 'Edit collection' : 'Create a collection'}</h2>
+        <h2 className="m-title mb-3">{editing ? 'Edit collection' : 'Create a collection'}</h2>
         {message && <p role="status" className="mb-3 rounded-xl bg-lavender p-3 text-sm">{message}</p>}
         {status === 'loading' && <p role="status" className="text-sm text-muted">Loading…</p>}
         {status === 'error' && <ErrorText>Could not load collections.</ErrorText>}
@@ -126,7 +126,7 @@ export function CollectionsScreen({ source }: { source: CollectionSource }) {
 
       {trash.length > 0 && (
         <Card className="p-5">
-          <h3 className="mb-2 text-lg font-semibold">Trash</h3>
+          <h3 className="m-title mb-2">Trash</h3>
           <ul className="space-y-2">
             {trash.map((row) => (
               <li key={row.id} className="flex items-center gap-2 rounded-xl border p-2 text-sm">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NewEntryInput } from '@memoirly/vault';
 import type { JournalFilters, JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
@@ -28,6 +28,17 @@ interface EditorState {
   pending: string[];
 }
 
+const WRITING_PREFS = 'memoirly-writing-prefs';
+interface WritingPrefs { width: 'narrow' | 'normal' | 'wide'; fontSize: number; showWords: boolean; lineSpacing: number }
+function loadWritingPrefs(): WritingPrefs {
+  const fallback: WritingPrefs = { width: 'normal', fontSize: 16, showWords: true, lineSpacing: 1.5 };
+  try { const raw = localStorage.getItem(WRITING_PREFS); return raw ? { ...fallback, ...(JSON.parse(raw) as Partial<WritingPrefs>) } : fallback; }
+  catch { return fallback; }
+}
+function saveWritingPrefs(value: WritingPrefs): void {
+  try { localStorage.setItem(WRITING_PREFS, JSON.stringify(value)); } catch { /* ignore */ }
+}
+
 /** Shared by server-mode web and local/desktop mode; all work happens through JournalSource. */
 export function JournalScreen({ source, trackerSource, collectionSource }: { source: JournalSource; trackerSource?: import('../lib/trackers.js').TrackerSource; collectionSource?: import('../lib/collection-source.js').CollectionSource }) {
   const [message, setMessage] = useState('');
@@ -41,9 +52,12 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   const [templateEditor, setTemplateEditor] = useState<{ id?: string; name: string; body: string; version?: number } | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<string | null>(null);
   const [focus, setFocus] = useState(false);
-  const [width, setWidth] = useState<'narrow' | 'normal' | 'wide'>('normal');
-  const [fontSize, setFontSize] = useState(16);
-  const [showWords, setShowWords] = useState(true);
+  const [width, setWidth] = useState<WritingPrefs['width']>(() => loadWritingPrefs().width);
+  const [fontSize, setFontSize] = useState(() => loadWritingPrefs().fontSize);
+  const [lineSpacing, setLineSpacing] = useState(() => loadWritingPrefs().lineSpacing);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [showWords, setShowWords] = useState(() => loadWritingPrefs().showWords);
   const [saveStatus, setSaveStatus] = useState('Saved');
   const [entryAttachments, setEntryAttachments] = useState<Record<string, AttachmentItem[]>>({});
   const [preview, setPreview] = useState<{ items: AttachmentItem[]; index: number } | null>(null);
@@ -79,8 +93,12 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
         event.preventDefault();
         setFocus((current) => !current);
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchRef.current?.focus();
       } else if (event.key === 'Escape') {
         setFocus(false);
+        setShortcutsOpen(false);
       }
     };
     const onFullscreenChange = () => { if (!document.fullscreenElement) setFocus(false); };
@@ -91,6 +109,8 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
       document.removeEventListener('fullscreenchange', onFullscreenChange);
     };
   }, []);
+
+  useEffect(() => { saveWritingPrefs({ width, fontSize, showWords, lineSpacing }); }, [width, fontSize, showWords, lineSpacing]);
 
   useEffect(() => {
     if (!focus) return;
@@ -197,10 +217,26 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
       {message && <p role="status" className="rounded-xl bg-lavender p-3 text-sm">{message}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted" data-testid="journal-save-status">{saveStatus}</span>
-        <Button aria-label={focus ? 'Exit focus mode' : 'Focus mode'} onClick={() => (focus ? exitFocus() : setFocus(true))}>
-          {focus ? 'Exit focus mode (Esc)' : 'Focus mode (Ctrl+Shift+F)'}
-        </Button>
+        <div className="flex gap-2">
+          <Button aria-label="Keyboard shortcuts" onClick={() => setShortcutsOpen(true)}>Shortcuts</Button>
+          <Button aria-label={focus ? 'Exit focus mode' : 'Focus mode'} onClick={() => (focus ? exitFocus() : setFocus(true))}>
+            {focus ? 'Exit focus mode (Esc)' : 'Focus mode (Ctrl+Shift+F)'}
+          </Button>
+        </div>
       </div>
+      {shortcutsOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" className="m-glass fixed inset-0 z-50 flex items-center justify-center p-6" onClick={() => setShortcutsOpen(false)}>
+          <Card className="m-floating w-full max-w-md p-6" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+            <h2 className="m-title mb-4">Keyboard shortcuts</h2>
+            <ul className="space-y-2 text-sm">
+              <li className="flex justify-between"><span>Focus writing mode</span><kbd className="rounded-lg bg-lavender px-2 py-1">Ctrl/Cmd + Shift + F</kbd></li>
+              <li className="flex justify-between"><span>Exit focus / close dialog</span><kbd className="rounded-lg bg-lavender px-2 py-1">Esc</kbd></li>
+              <li className="flex justify-between"><span>Search entries</span><kbd className="rounded-lg bg-lavender px-2 py-1">Ctrl/Cmd + K</kbd></li>
+            </ul>
+            <Button className="mt-5" onClick={() => setShortcutsOpen(false)}>Done</Button>
+          </Card>
+        </div>
+      )}
       {focus && (
         <div className="flex flex-wrap items-center gap-4 rounded-xl border p-3 text-sm">
           <label className="flex items-center gap-2">Width
@@ -210,6 +246,11 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
           </label>
           <label className="flex items-center gap-2">Font size
             <input aria-label="Font size" type="number" min={12} max={28} value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))} className="w-20 rounded-xl border p-1" />
+          </label>
+          <label className="flex items-center gap-2">Line spacing
+            <select aria-label="Line spacing" value={lineSpacing} onChange={(e) => setLineSpacing(Number(e.target.value))} className="rounded-xl border p-1">
+              <option value={1.35}>Compact</option><option value={1.5}>Default</option><option value={1.75}>Relaxed</option><option value={2}>Generous</option>
+            </select>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={showWords} onChange={(e) => setShowWords(e.target.checked)} /> Show word count</label>
         </div>
@@ -224,7 +265,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
             <Button className="bg-lavender text-ink" onClick={() => setShowManager((current) => !current)}>Manage attachments</Button>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            <Input aria-label="Search entries" placeholder="Search decrypted entries…" value={filters.query ?? ''} onChange={(e) => setFilters({ ...filters, query: e.target.value })} />
+            <Input ref={searchRef} aria-label="Search entries" placeholder="Search decrypted entries…" value={filters.query ?? ''} onChange={(e) => setFilters({ ...filters, query: e.target.value })} />
             <Input aria-label="Tag filter" placeholder="Tag" value={filters.tag ?? ''} onChange={(e) => setFilters({ ...filters, tag: e.target.value })} />
             <Input aria-label="Category filter" placeholder="Category" value={filters.category ?? ''} onChange={(e) => setFilters({ ...filters, category: e.target.value })} />
             <Input aria-label="Mood filter" placeholder="Mood" value={filters.mood ?? ''} onChange={(e) => setFilters({ ...filters, mood: e.target.value })} />
@@ -379,7 +420,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
 
       {editor && (
         <Card className={`p-5 ${focus ? (width === 'narrow' ? 'mx-auto max-w-2xl' : width === 'wide' ? 'max-w-none' : 'mx-auto max-w-4xl') : ''}`}>
-          <div style={focus ? { fontSize } : undefined}>
+          <div style={focus ? { fontSize, lineHeight: lineSpacing } : undefined}>
           <h2 className="mb-3 text-xl font-semibold">{editor.id ? 'Edit entry' : 'New entry'}</h2>
           <div className="space-y-3">
             <div><Label htmlFor="entry-title">Title</Label><Input id="entry-title" value={editor.title} onChange={(e) => setEditor({ ...editor, title: e.target.value })} /></div>
