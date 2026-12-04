@@ -8,6 +8,7 @@ import { TimeCapsuleScreen } from '../components/TimeCapsuleScreen.js';
 import { CollectionsScreen } from '../components/CollectionsScreen.js';
 import { DashboardScreen } from '../components/DashboardScreen.js';
 import { AppearanceSettings } from '../components/AppearanceSettings.js';
+import { DataPortabilityScreen } from '../components/DataPortabilityScreen.js';
 import { getBackupLimitBytes } from '../lib/backup-limit.js';
 import { readBackupText } from '../lib/backup-file.js';
 import { todayKey } from '../lib/date.js';
@@ -20,7 +21,7 @@ import { addVaultId, listVaultIds, removeVaultId } from '../lib/vault-registry.j
 import type { BackupPreview, Entry } from '@memoirly/vault';
 import { runStoreContract } from '@memoirly/vault';
 
-type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'settings' | 'diagnostics';
+type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics';
 type SaveStatus = 'Saved' | 'Saving…' | 'Error';
 
 const RELEASES_URL = 'https://github.com/hariom710/Memoirly/releases';
@@ -354,7 +355,7 @@ export function LocalApp({
         </Card>
       )}
 
-      {(screen === 'dashboard' || screen === 'diary' || screen === 'journal' || screen === 'trackers' || screen === 'capsules' || screen === 'collections' || screen === 'settings' || screen === 'diagnostics') && (
+      {(screen === 'dashboard' || screen === 'diary' || screen === 'journal' || screen === 'trackers' || screen === 'capsules' || screen === 'collections' || screen === 'data' || screen === 'settings' || screen === 'diagnostics') && (
         <>
           <nav className="flex flex-wrap gap-2" aria-label="Main navigation">
             <Button className={screen === 'dashboard' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('dashboard')}>Dashboard</Button>
@@ -363,6 +364,7 @@ export function LocalApp({
             <Button className={screen === 'trackers' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('trackers')}>Trackers</Button>
             <Button className={screen === 'capsules' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('capsules')}>Time Capsules</Button>
             <Button className={screen === 'collections' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('collections')}>Collections</Button>
+            <Button className={screen === 'data' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('data')}>Data</Button>
             <Button className={screen === 'settings' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('settings')}>Settings</Button>
           </nav>
           {screen === 'diary' && (
@@ -381,6 +383,7 @@ export function LocalApp({
           {screen === 'trackers' && <TrackerHub source={ds} />}
           {screen === 'capsules' && <TimeCapsuleScreen source={ds} journalSource={journalSource} />}
           {screen === 'collections' && <CollectionsScreen source={ds} />}
+          {screen === 'data' && <DataPortabilityScreen source={journalSource} />}
           {screen === 'settings' && (
             <div className="space-y-6">
               <AppearanceSettings />

@@ -10,6 +10,7 @@ import Trackers from './pages/Trackers.js';
 import Capsules from './pages/Capsules.js';
 import Collections from './pages/Collections.js';
 import Dashboard from './pages/Dashboard.js';
+import Data from './pages/Data.js';
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/capsules" element={<Capsules />} />
         <Route path="/collections" element={<Collections />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/data" element={<Data />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

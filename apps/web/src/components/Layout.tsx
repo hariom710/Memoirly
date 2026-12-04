@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, BookOpen, Clock3, FolderOpen, LayoutDashboard, Lock, LogOut, NotebookPen, Settings } from 'lucide-react';
+import { BarChart3, BookOpen, Clock3, Database, FolderOpen, LayoutDashboard, Lock, LogOut, NotebookPen, Settings } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { post } from '../lib/api.js';
 import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
@@ -73,6 +73,9 @@ export function Layout() {
           </Link>
           <Link to="/collections" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Collections" title="Collections">
             <FolderOpen size={19} />
+          </Link>
+          <Link to="/data" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Data" title="Import & export">
+            <Database size={19} />
           </Link>
           <Link to="/settings" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Settings">
             <Settings size={19} />
