@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Button } from './ui';
 import { Card } from './ui';
-import type { JournalRecord } from '../lib/journal-source';
+import type { JournalRecord, JournalSource } from '../lib/journal-source';
 import { downloadMemoryBookPdf, type PageFormat } from '../lib/memory-book-pdf';
+import { watchLockEvents } from '../lib/lock-events';
 
 /** Memory Book PDF generator (Phase 4E M5): selection, page numbering, A4/Letter, page breaks, PDF, print, privacy. */
-export function MemoryBook({ entries, collectionEntryIds }: { entries: JournalRecord[]; collectionEntryIds?: string[] }) {
+export function MemoryBook({ entries, collectionEntryIds, source }: { entries: JournalRecord[]; collectionEntryIds?: string[]; source?: JournalSource }) {
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: '', end: '' });
   const [title, setTitle] = useState<string>('');
   const [subtitle, setSubtitle] = useState<string>('');
@@ -14,11 +15,18 @@ export function MemoryBook({ entries, collectionEntryIds }: { entries: JournalRe
   const [pageNumbers, setPageNumbers] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
+  const [includePhotos, setIncludePhotos] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
     const dates = entries.map((e) => e.date).filter((d): d is string => !!d);
     if (dates.length > 0) { const s = [...dates].sort(); setDateRange({ start: s[0]!, end: s[s.length - 1]! }); }
   }, [entries]);
+
+  useEffect(() => watchLockEvents(() => {
+    setCancelled(true); setIncludePhotos(false); setMessage('Vault locked — decrypted images cleared.');
+  }), []);
 
   const filtered = entries.filter((e) => {
     if (e.kind === 'timecapsule' || e.kind === 'collection') return false;
@@ -30,11 +38,35 @@ export function MemoryBook({ entries, collectionEntryIds }: { entries: JournalRe
 
   const toggle = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const exportPdf = () => {
+  const exportPdf = async () => {
     const inRange = filtered;
+    const entryImages: Record<string, string[]> = {};
+    if (includePhotos && source) {
+      // Bounded: one attachment at a time; no object URLs (FileReader data URLs are revoked by GC).
+      const attachments = await source.listAttachments().catch(() => []);
+      const images = attachments.filter((a) => (a.value.mimeType ?? '').startsWith('image/'));
+      for (const entry of inRange) {
+        for (const id of (entry.attachments ?? [])) {
+          if (cancelled) break;
+          const image = images.find((a) => a.id === id);
+          if (!image) continue;
+          try {
+            const bytes = await source.reconstructAttachment(id);
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.onerror = () => reject(reader.error);
+              reader.readAsDataURL(new Blob([bytes as BlobPart], { type: image.value.mimeType }));
+            });
+            (entryImages[entry.id] ??= []).push(dataUrl);
+          } catch { /* skip unreadable image */ }
+        }
+      }
+    }
+    if (cancelled) return;
     downloadMemoryBookPdf(inRange, {
       title: title || 'Memory Book', subtitle, coverImageDataUrl: coverImage || undefined,
-      format, pageNumbers,
+      format, pageNumbers, entryImages,
       selectedEntryIds: selected.size > 0 ? [...selected] : undefined,
       collectionEntryIds,
     });
@@ -76,7 +108,11 @@ export function MemoryBook({ entries, collectionEntryIds }: { entries: JournalRe
         </div></div>
 
       <div className="flex gap-2">
-        <Button onClick={exportPdf} className="mt-2">Download PDF</Button>
+        <label className="mr-4 text-sm"><input type="checkbox" checked={includePhotos} onChange={(e) => setIncludePhotos(e.target.checked)} aria-label="Include verified entry photos" /> Include verified entry photos</label>
+        <Button onClick={() => void exportPdf()} className="mt-2">Download PDF</Button>
+        <Button onClick={() => setCancelled(true)} className="mt-2">Cancel</Button>
+        <Button onClick={() => { setCancelled(false); setMessage('Ready.'); }} className="mt-2">Reset</Button>
+        {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
         <Button onClick={() => window.print()} className="mt-2">Print preview / Print</Button>
       </div>
     </Card>

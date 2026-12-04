@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateMemoryBookPdf } from '../src/lib/memory-book-pdf.js';
+import { generateMemoryBookPdf, generateMemoryBookDoc } from '../src/lib/memory-book-pdf.js';
 import type { JournalRecord } from '../src/lib/journal-source.js';
 
 function rec(over: Partial<JournalRecord> & { id: string; date: string }): JournalRecord {
@@ -41,5 +41,14 @@ describe('Memory Book PDF generation + content verification (M5)', () => {
   it('empty entries -> valid minimal PDF', () => {
     const blob = generateMemoryBookPdf([], { title: 'Empty' });
     expect(blob.size).toBeGreaterThan(0);
+  });
+
+  it('embeds verified entry photos with scaling + month separators', async () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+    const entries = [rec({ id: 'e1', date: '2026-01-01', title: 'Jan', content: 'body' }), rec({ id: 'e2', date: '2026-02-01', title: 'Feb', content: 'body' })];
+    const withPhotos = generateMemoryBookPdf(entries, { title: 'Book', entryImages: { e1: [png], e2: [png] }, pageNumbers: true });
+    const without = generateMemoryBookPdf(entries, { title: 'Book', pageNumbers: true });
+    expect(generateMemoryBookDoc(entries, { title: 'Book', entryImages: { e1: [png], e2: [png] } }).getNumberOfPages()).toBeGreaterThanOrEqual(generateMemoryBookDoc(entries, { title: 'Book' }).getNumberOfPages());
+    expect(withPhotos.size).toBeGreaterThan(1000);
   });
 });

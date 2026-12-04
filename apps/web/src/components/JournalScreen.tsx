@@ -262,7 +262,7 @@ export function JournalScreen({ source, trackerSource }: { source: JournalSource
           {showHighlights && (
             <div className="space-y-4">
               <AnnualWrapped entries={journal} source={trackerSource} attachmentSource={() => source.listAttachments()} />
-              <MemoryBook entries={journal} />
+              <MemoryBook entries={journal} source={source} />
             </div>
           )}
         </Card>

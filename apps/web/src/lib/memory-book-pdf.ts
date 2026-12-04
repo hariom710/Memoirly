@@ -13,13 +13,23 @@ export interface MemoryBookOptions {
   /** collection membership filter */
   collectionEntryIds?: string[];
   pageNumbers?: boolean;
+  /** entryId -> data URLs of verified image attachments */
+  entryImages?: Record<string, string[]>;
 }
 
 const MARGIN = 56;
 const PAGE_FORMATS: Record<PageFormat, [number, number]> = { a4: [595.28, 841.89], letter: [612, 792] };
 
 /** Generate a downloadable PDF entirely offline; returns Blob. */
+export function generateMemoryBookDoc(entries: JournalRecord[], opts: MemoryBookOptions = {}): jsPDF {
+  return buildMemoryBook(entries, opts);
+}
+
 export function generateMemoryBookPdf(entries: JournalRecord[], opts: MemoryBookOptions = {}): Blob {
+  return buildMemoryBook(entries, opts).output('blob');
+}
+
+function buildMemoryBook(entries: JournalRecord[], opts: MemoryBookOptions = {}): jsPDF {
   const format = opts.format ?? 'a4';
   const [pw, ph] = PAGE_FORMATS[format];
   const doc = new jsPDF({ unit: 'pt', format });
@@ -44,7 +54,17 @@ export function generateMemoryBookPdf(entries: JournalRecord[], opts: MemoryBook
     if (y + need > ph - MARGIN - 20) { doc.addPage(); y = MARGIN; }
   };
 
+  let lastMonth = '';
   selected.forEach((entry, idx) => {
+    // month / chapter separator
+    const month = (entry.date ?? '').slice(0, 7);
+    if (month !== lastMonth) {
+      if (idx > 0 || lastMonth) { doc.addPage(); y = MARGIN; }
+      doc.setFontSize(13);
+      doc.text(month || 'Undated', MARGIN, y);
+      y += 26;
+      lastMonth = month;
+    }
     // explicit page break before each entry (except first)
     if (idx > 0) { doc.addPage(); y = MARGIN; }
     doc.setFontSize(16);
@@ -66,6 +86,11 @@ export function generateMemoryBookPdf(entries: JournalRecord[], opts: MemoryBook
       doc.text(line, MARGIN, y);
       y += 14;
     });
+    // optional verified entry photos (scaled, aspect preserved)
+    for (const dataUrl of (opts.entryImages?.[entry.id] ?? [])) {
+      newPageIfNeeded(ph / 3);
+      try { addScaledImage(doc, dataUrl, MARGIN, y, usableW, ph / 3); y += ph / 3 + 8; } catch { /* skip unreadable image */ }
+    }
     y += 10;
   });
 
@@ -81,7 +106,7 @@ export function generateMemoryBookPdf(entries: JournalRecord[], opts: MemoryBook
     }
   }
 
-  return doc.output('blob');
+  return doc;
 }
 
 function filterEntries(entries: JournalRecord[], opts: MemoryBookOptions): JournalRecord[] {
