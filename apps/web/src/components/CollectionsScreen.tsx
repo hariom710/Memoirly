@@ -55,7 +55,7 @@ export function CollectionsScreen({ source }: { source: CollectionSource }) {
     } catch (error) { setMessage(String(error)); }
   };
 
-  const addMember = async (id: string) => {
+  const addMember = async (_id: string) => {
     if (!editing || !memberId.trim()) return;
     try { await source.addEntryToCollection(editing, memberId.trim()); setMemberId(''); setMessage('Member added.'); load(); }
     catch (error) { setMessage(String(error)); }

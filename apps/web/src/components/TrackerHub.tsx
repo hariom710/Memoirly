@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Input, Label } from './ui.js';
 import { watchLockEvents } from '../lib/lock-events.js';
 import { TRACKERS, type TrackerConfig, type TrackerSource, type TrackerValue } from '../lib/trackers.js';
@@ -16,12 +16,15 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // Avoid late async writes after unmount (a source of parallel-test flakes).
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
 
   const refresh = useCallback(() => {
     setStatus('loading');
     source.listTrackerValues<TrackerValue>(config.kind)
-      .then((list) => { setRows(list); setStatus('ready'); })
-      .catch((error) => { setMessage(String(error)); setStatus('error'); });
+      .then((list) => { if (alive.current) { setRows(list); setStatus('ready'); } })
+      .catch((error) => { if (alive.current) { setMessage(String(error)); setStatus('error'); } });
   }, [source, config.kind]);
 
   useEffect(() => { setForm({}); setEditing(null); setConfirmDelete(null); setMessage(''); refresh(); }, [refresh]);
@@ -44,14 +47,15 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
         await config.create(source, form);
         setMessage(`${config.label} saved.`);
       }
+      if (!alive.current) return;
       setForm({}); setEditing(null); refresh();
-    } catch (error) { setMessage(String(error)); }
+    } catch (error) { if (alive.current) setMessage(String(error)); }
   };
 
   const edit = (row: RecordRow) => { setEditing(row.id); setForm(config.toForm(row.value)); };
   const remove = async (id: string) => {
-    try { await source.deleteTrackerRecord(id); setMessage(`${config.label} deleted.`); setConfirmDelete(null); refresh(); }
-    catch (error) { setMessage(String(error)); }
+    try { await source.deleteTrackerRecord(id); if (!alive.current) return; setMessage(`${config.label} deleted.`); setConfirmDelete(null); refresh(); }
+    catch (error) { if (alive.current) setMessage(String(error)); }
   };
 
   return (

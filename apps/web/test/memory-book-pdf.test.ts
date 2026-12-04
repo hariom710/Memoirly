@@ -47,7 +47,6 @@ describe('Memory Book PDF generation + content verification (M5)', () => {
     const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
     const entries = [rec({ id: 'e1', date: '2026-01-01', title: 'Jan', content: 'body' }), rec({ id: 'e2', date: '2026-02-01', title: 'Feb', content: 'body' })];
     const withPhotos = generateMemoryBookPdf(entries, { title: 'Book', entryImages: { e1: [png], e2: [png] }, pageNumbers: true });
-    const without = generateMemoryBookPdf(entries, { title: 'Book', pageNumbers: true });
     expect(generateMemoryBookDoc(entries, { title: 'Book', entryImages: { e1: [png], e2: [png] } }).getNumberOfPages()).toBeGreaterThanOrEqual(generateMemoryBookDoc(entries, { title: 'Book' }).getNumberOfPages());
     expect(withPhotos.size).toBeGreaterThan(1000);
   });
