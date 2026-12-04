@@ -1,6 +1,6 @@
 # Backup and restore drill
 
-Backups contain **ciphertext only** — no password, no KEK/DEK, no plaintext — but they do reveal which dates have entries and their sizes. Keep the recovery key separately; a database backup alone cannot decrypt anything.
+Private journal payloads in database backups are ciphertext; backups also contain account/authentication metadata and wrapped keys, not raw passwords or unwrapped KEK/DEK — but they do reveal which dates have entries and their sizes. Keep the stable OPAQUE setup and recovery credentials separately; a database backup alone cannot decrypt anything.
 
 ## Production backup (Neon / any Postgres)
 
@@ -50,3 +50,8 @@ Then point a staging instance at `RESTORE_URL`, run `pnpm db:migrate` (idempoten
 At startup the API stores a SHA-256 fingerprint of `OPAQUE_SERVER_SETUP` in Postgres (only the hash — never the setup value). If the fingerprint changes while accounts exist, the API logs a loud error and production refuses to start unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberately set for one restart (that records the new hash so later starts are clean); every existing account would be unable to log in after such a change. The fallback file `C:\Users\Hp\memoirly-data\opaque-setup.sha256` (override with `OPAQUE_FINGERPRINT_FILE`) is only used when the database is unreachable.
 
 Schedule backups (Neon has point-in-time recovery; still export a `pg_dump` periodically) and test a restore after every migration change. Never store the dump in the app repo.
+
+
+## Desktop backups
+
+Use encrypted export/import and verify restore into a fresh vault. Automatic desktop backups and retention are reported implemented; verify settings and platform behavior. Browser mode does not provide the same automatic file backup. See JOURNAL_V2.md for limits. Never confuse readable exports with encrypted backups.

@@ -1,19 +1,19 @@
 # Memoirly master plan — four products from one codebase
 
-Status: **plan only**. This document is written before any implementation of `packages/vault`, desktop mode or Tauri. It will be updated with measured results (bundle sizes, benchmark, real installer sizes) as they exist. Nothing here is a deploy approval.
+Status: **Architecture baseline and historical decisions.** Current implementation status is maintained in FEATURE_EXPANSION_PLAN.md. Historical design statements below are not current verification. Nothing here is a deploy approval.
 
 ## 1. The four products
 
 | Product | Data lives | Login | Built with | Where |
 |---|---|---|---|---|
 | Web app | My PostgreSQL server, ciphertext at rest | Username + password via OPAQUE | React + Vite, Fastify API | existing `apps/web`, `apps/api` — **behavior unchanged** |
-| Windows desktop | One fixed app-data folder on the PC, encrypted | Password only | Tauri 2 + WebView2 | future `apps/desktop` (Part B) |
-| macOS desktop | One fixed app-data folder on the Mac, encrypted | Password only | Tauri 2 + WKWebView | future `apps/desktop` (Part B) |
-| Linux desktop | One fixed app-data folder on the PC, encrypted | Password only | Tauri 2 + WebKitGTK | future `apps/desktop` (Part B) |
+| Windows desktop | One fixed app-data folder on the PC, encrypted | Password only | Tauri 2 + WebView2 | `apps/desktop` |
+| macOS desktop | One fixed app-data folder on the Mac, encrypted | Password only | Tauri 2 + WKWebView | `apps/desktop` |
+| Linux desktop | One fixed app-data folder on the PC, encrypted | Password only | Tauri 2 + WebKitGTK | `apps/desktop` |
 
 The desktop apps are local-only: no server, no account, no username, no sync, no conflict UI, no network requests. The user cannot choose the live-data folder. Encrypted export/import is the only way to back up or move data. The web app stays server-based and is deployed later by the owner only.
 
-Release assets are exactly five installer files (no zip/AppImage/rpm/msi/blockmap/updater/checksum):
+Release assets are exactly four installer files (no zip/AppImage/rpm/msi/blockmap/updater/checksum):
 `Memoirly-Setup-<version>-windows-x64.exe`, `memoirly_<version>_amd64.deb`, `Memoirly-<version>-macos-arm64.dmg`, `Memoirly-<version>-macos-x64.dmg`.
 GitHub shows a SHA-256 digest per asset and adds source archives automatically; neither is controlled here. Installers are unsigned; Windows SmartScreen and macOS Gatekeeper warnings are expected and will be documented.
 
@@ -21,7 +21,7 @@ GitHub shows a SHA-256 digest per asset and adds source archives automatically; 
 
 ```
 apps/api        Fastify API, OPAQUE server, Postgres state/rate store — web only, unchanged
-apps/web        React UI with two build modes (server default, local for desktop)
+apps/web        React UI with server, local browser and Tauri build entries
 packages/crypto EXISTING primitives: Argon2id, HKDF-SHA-256, AES-256-GCM, wrap/unwrap, recovery key
 packages/shared EXISTING zod schemas and wire types — web only
 packages/vault  NEW (Part A Phase 1): framework-free local vault, stores, backup format, contract tests
@@ -53,7 +53,7 @@ Local mode: strict CSP, no CDN, no analytics, no network requests, no PWA servic
 
 **Record (one per day):** stored id = HKDF-SHA-256(id-subkey, vault id, `record-id/<YYYY-MM-DD>`), so the id does not reveal the date. Bytes = `version byte | iv(12) | ciphertext+tag`; AES-256-GCM with a fresh random IV on every write; AAD binds vault id, record id and format version, preventing day/vault swapping. The date, diary text, food log and updated timestamp are all inside the ciphertext.
 
-**Calendar index:** decrypt-all-on-unlock versus a separate encrypted index was to be decided by a benchmark of 3,650 daily records over 10 years. Decision rule: if decrypting 3,650 records on unlock is comfortably below the Argon2id unlock cost, skip the extra index blob — fewer moving parts and no second integrity surface. **Measured on this machine (2026-11-29, Node reference provider, 3,650 records): write 900 ms, decrypt-all 316 ms.** Decrypt-all is well below the Argon2id unlock cost, so **no index blob is added**. Details in `docs/VAULT_FORMAT.md`.
+**Calendar index:** decrypt-all-on-unlock versus a separate encrypted index was to be decided by a benchmark of 3,650 daily records over 10 years. Decision rule: if decrypting 3,650 records on unlock is comfortably below the Argon2id unlock cost, skip the extra index blob — fewer moving parts and no second integrity surface. **Measured on this machine (2026-11-29, Node reference provider, 3,650 records): write 900 ms, decrypt-all 316 ms.** Decrypt-all is well below the Argon2id unlock cost, so **no index blob is added**. Details in `docs/JOURNAL_V2.md`.
 
 **Visible metadata on disk:** record count, approximate per-record sizes, file modification times, and the app-data folder name. Vault id, dates, entry text and food are not visible. Whether deleted records can be detected: without a manifest, deletion is indistinguishable from a missing record; no manifest is planned unless the benchmark or backup-import requirement proves one necessary — this will be stated honestly in the docs.
 
@@ -67,11 +67,11 @@ Local mode: strict CSP, no CDN, no analytics, no network requests, no PWA servic
 
 Tauri 2 shell with identifier `io.github.hariom710.memoirly`, one window, no release devtools, placeholder icons clearly marked. **All cryptography stays in TypeScript**; Rust sees only opaque bytes, never passwords or keys. Rust commands: read/write/delete/list/atomic-batch of named blobs in one fixed app-data folder, plus save/open backup through OS file dialogs. No general filesystem, shell, http or opener access; minimal capabilities; updater disabled.
 
-Storage choice between SQLite and plain files with atomic write (temp → fsync → rename) will be justified in Part B; user-only permissions on Unix (0700/0600), single-instance lock, vault copy before format migrations. Windows NSIS per-user installer with WebView2 bootstrapper strategy stated; macOS dmg for arm64 and x64; Linux deb for amd64 with declared dependencies. Uninstall keeps user data; manual deletion documented. Rust builds and cargo tests run on GitHub Actions only; no Rust compile locally.
+Storage choice between SQLite and plain files with atomic write (temp → fsync → rename) will be justified in Part B; user-only permissions on Unix (0700/0600), single-instance lock, vault copy before format migrations. Windows NSIS per-user installer with WebView2 bootstrapper strategy stated; macOS dmg for arm64 and x64; Linux deb for amd64 with declared dependencies. Uninstall keeps user data; manual deletion documented. Rust builds and cargo tests run locally where supported and in GitHub Actions.
 
 ## 6. Release workflow and gates (Part B)
 
-New `Desktop build` workflow: `workflow_dispatch` plus `v*` tag triggers; matrix Windows x64, Ubuntu amd64, macOS arm64 and x64 (runner/target approach and minute cost to be verified live). Steps: frozen-lockfile install, local-mode build, bundle-separation check, `cargo fmt/clippy/test`, installer build, rename to exactly the five names, print sizes, fail above 30 MB, fail if any unexpected file type would be uploaded. On a tag: create a **draft, Pre-release** only, with notes stating Windows tested by author, macOS/Linux not tested, which Mac file to pick, and unsigned-app warnings. Final step asserts exactly five assets. Existing CI and Docker smoke workflows stay green; the mobile workflow was permanently removed.
+New `Desktop build` workflow: `workflow_dispatch` plus `v*` tag triggers; matrix Windows x64, Ubuntu amd64, macOS arm64 and x64 (runner/target approach and minute cost to be verified live). Steps: frozen-lockfile install, local-mode build, bundle-separation check, `cargo fmt/clippy/test`, installer build, rename to exactly the five names, print sizes, fail above 30 MB, fail if any unexpected file type would be uploaded. On a tag: create a **draft, Pre-release** only, with notes stating Windows tested by author, macOS/Linux not tested, which Mac file to pick, and unsigned-app warnings. Final step asserts exactly four assets. Existing CI and Docker smoke workflows stay green; the mobile workflow was permanently removed.
 
 ## 7. Verification and checkpoints
 
@@ -85,8 +85,11 @@ Built and verified locally: `packages/vault` (19 tests), the dev/test local mode
 
 Still unverified or not built: installed-app behavior on WebView2/WKWebView/WebKitGTK, macOS/Linux installers, release publication, production deployment. The native mobile app no longer exists.
 
-## Status after Part B implementation (CI builds not yet confirmed)
+## Historical status after Part B implementation
 
-Built in the repo: `apps/desktop` Tauri 2 skeleton (identifier `io.github.hariom710.memoirly`, placeholder generated icons, no devtools in release), Rust blob-store commands (read/write/delete/list/batch/clear + backup save/open) with atomic temp-file+fsync+rename writes, user-only Unix permissions, path-traversal rejection and Rust tests; a Tauri-backed TypeScript `VaultStore`; a separate `build:tauri` frontend entry; strict CSP and a minimal capability; updater disabled (docs only); the `Desktop build` workflow with four native runners, 30 MB size gate, exactly-five-assets check and a draft pre-release created only on `v*` tags.
+Built in the repo: `apps/desktop` Tauri 2 skeleton (identifier `io.github.hariom710.memoirly`, placeholder generated icons, no devtools in release), Rust blob-store commands (read/write/delete/list/batch/clear + backup save/open) with atomic temp-file+fsync+rename writes, user-only Unix permissions, path-traversal rejection and Rust tests; a Tauri-backed TypeScript `VaultStore`; a separate `build:tauri` frontend entry; strict CSP and a minimal capability; updater disabled (docs only); the `Desktop build` workflow with four native runners, 30 MB size gate, exactly-four-assets check and a draft pre-release created only on `v*` tags.
 
-**Not built locally:** Rust and installers compile only on GitHub Actions; no local Tauri CLI install was performed. The four installers and real desktop behaviour are **NOT VERIFIED** until the workflow runs and the user pastes real results. Runner choice: `macos-15` (arm64) and `macos-15-intel` (x64), no cross-compilation; this repository is public, so standard runner minutes are free (private repos would consume included minutes then charge per minute).
+**At that historical checkpoint, not built locally:** Rust and installers compile only on GitHub Actions; no local Tauri CLI install was performed. The four installers and real desktop behaviour are **NOT VERIFIED** until the workflow runs and the user pastes real results. Runner choice: `macos-15` (arm64) and `macos-15-intel` (x64), no cross-compilation; this repository is public, so standard runner minutes are free (private repos would consume included minutes then charge per minute).
+
+
+For current journal framing and backup bounds see JOURNAL_V2.md. For security boundaries see SECURITY_CHECKLIST.md. For release status see READY_GATE.md.

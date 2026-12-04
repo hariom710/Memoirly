@@ -1,6 +1,6 @@
 # Memoirly Feature Expansion — Master Implementation Plan
 
-Status: **plan approved by owner; implementation begins after this file is committed**. This document does not deploy, tag or publish anything. It supersedes the "parked" language in earlier docs: native mobile is permanently removed and must never be reintroduced.
+Status: **Approved roadmap; implementation in progress. See current status below.**. This document does not deploy, tag or publish anything. It supersedes the "parked" language in earlier docs: native mobile is permanently removed and must never be reintroduced.
 
 ## 1. Objective and scope
 
@@ -21,7 +21,7 @@ All features in sections 4–11 of the owner's brief are approved. They will be 
 - Tests: Vitest crypto 14, vault 19, API 51, web 20; Playwright server 16 + local 1; Rust 4.
 - Desktop installers built on CI: 2.2–4.23 MB, under the 30 MB gate.
 
-## 3. Feature inventory (audit result)
+## 3. Historical feature inventory (baseline at 6aa4cac)
 
 Legend: **EXISTS** = already implemented; **PARTIAL** = foundation exists; **MISSING** = no implementation.
 
@@ -60,7 +60,7 @@ Do not duplicate the existing encrypted backup, JSON export, OPAQUE auth, autosa
 ### 4.3 Rich text without bloat
 
 - Store Markdown as the canonical body (portable, plain-text, diffable, no HTML in ciphertext).
-- Editor: lightweight textarea + toolbar + live preview rendered with a small maintained Markdown parser plus strict HTML sanitizer; evaluate size before adding. No CDN.
+- Editor: Tiptap 3 WYSIWYG with Markdown mode and DOMPurify sanitization; see JOURNAL_V2.md. No CDN.
 - Undo/redo via a bounded in-memory history stack; no new state library.
 - Tables/checklists via Markdown syntax; renderer must handle them or degrade to code blocks honestly.
 - Never render remote images or scripts from entry content.
@@ -69,7 +69,7 @@ Do not duplicate the existing encrypted backup, JSON export, OPAQUE auth, autosa
 
 - Keep reading v1 backups (header + `records` map + sealed manifest).
 - Add v2: versioned manifest, record kinds, chunked attachments, authenticated tree of record IDs, and streaming-friendly framing. Validate every record and manifest before import.
-- Replace fixed 5 MB validation with a configurable, documented limit (initial default 512 MB total, per-attachment 25 MB) enforced in TS and Rust; never remove limits without replacement.
+- Replace fixed 5 MB validation with a configurable, documented limit (initial default 512 MB total, per-record 25 MB) enforced in TS and Rust; never remove limits without replacement.
 - Migration is crash-safe: write new records first, update manifest last, keep v1 records until verification passes; interrupted migration is recoverable.
 - Document that manifests cannot prevent rollback to an older valid vault snapshot.
 
@@ -188,9 +188,31 @@ Each phase: inspect → implement → tests → verify → docs → commit.
 - AI depends on a runtime evaluation; do not promise model availability on low-memory systems.
 - PDF generation will use the browser/OS print pipeline or a small reviewed library; no large bundled renderer.
 
-## 15. Implementation log and status matrix
+## 15. Current status (reported, not independently rerun)
 
-Statuses: NOT STARTED / IN PROGRESS / IMPLEMENTED / AUTOMATED TESTS PASSED / MANUAL VERIFICATION PENDING / FULLY VERIFIED / BLOCKED.
+| Phase | Status | Remaining work |
+|---|---|---|
+| 1 | Automated tests reported passed | Installed-app checks |
+| 2 | Partial | Hardware unlock; true streaming parsing not implemented; server has one vault per account |
+| 3 | Implemented as reported | Confirm module-specific coverage and parity |
+| 4A | Automated tests reported passed | Retain measured resource limits and regression coverage |
+| 4B | Implemented as reported | Reconcile untracked source/tests, server deletion evidence, fresh installer and full E2E counts |
+| 4C | In progress | On This Day dedicated tests/milestones; Time Capsule and Collections UI, server parity, backup and isolation tests |
+| 4D | Not started | PDF Memory Book and annual Wrapped |
+| 4E | Not started | Full Phase 4 integration and verification |
+| 5–8 | Not started | Follow approved sequence above |
+
+Latest supplied report: HEAD `4e0de7f`, origin/main `a3642cf`, dirty tree; 46 web and 68 vault tests reported passing, attachment E2E 2/2 per mode (other totals conflict). No fresh Tauri build established. Do not infer Phase 4C completion from these tests. Recheck actual repository before changing status.
+
+Time Capsule opening is an application-level date restriction, not a cryptographic time lock. Exclude unopened content and collection records from ordinary journal views/search/analytics. Verify opening is atomic or retry-safe. Collections reference original records; deleting a collection must not delete originals. Complete both modes before advancing. Preserve existing data and test migration if changing record classification.
+
+## 16. Design and engineering standard
+
+Follow root AGENTS.md. Original Apple-inspired desktop-first design: shared neutral surface/accent tokens, system typography, rounded surfaces, selective glass with solid fallback, purposeful interruptible motion, reduced motion/transparency, keyboard access, visible focus, accessible dialogs, responsive web, contextual toolbars and collapsible navigation. No Apple branding or unnecessary dependencies. Apply to new UI now; full redesign remains Phase 6. Reuse working code, targeted edits, no duplicate implementations. Each increment requires actual feature tests, truthful report, commit/push verification; no deployment, tags or releases without owner approval.
+
+## 17. Historical implementation evidence
+
+The following is the supplied historical log, not a fresh test run. Earlier limits and test totals are superseded by later entries where applicable.
 
 | Increment | Feature | Status | Evidence |
 |---|---|---|---|
@@ -198,7 +220,7 @@ Statuses: NOT STARTED / IN PROGRESS / IMPLEMENTED / AUTOMATED TESTS PASSED / MAN
 | `local-journal-ui` (this commit) | Local-mode Journal screen: multiple entries/day, titles, tags, category, mood, favourites, pinned, search, word count, encrypted drafts, revision history + restore, trash + restore + permanent delete | **AUTOMATED TESTS PASSED** | `apps/web/e2e-local/journal.spec.ts`; local E2E 2/2; web typecheck and lint PASS |
 | `server-journal-api` (this commit) | Server-mode v2 journal: additive `journal_entries`/`journal_revisions` tables + migration `0005`, client-generated opaque UUIDs, ciphertext-only metadata, ownership checks, mandatory `If-Match` concurrency, CSRF/session protection, trash/restore/permanent delete, drafts, revisions, legacy coexistence | **AUTOMATED TESTS PASSED** | `apps/api/test/journal.test.ts` (7 new tests); API suite 58/58; shared + API typecheck PASS; additive migration `0005_powerful_junta.sql` applied locally |
 | `server-journal-ui` (this commit) | One shared `JournalScreen` used by server web and local/desktop: create/edit, multiple entries/day, titles, tags, category, mood, favourites, pinned, search, word count, drafts, revisions + restore, trash + restore + permanent delete. Server source encrypts every field before transmission and uses If-Match. | **AUTOMATED TESTS PASSED** | `apps/web/e2e/journal.spec.ts`; server E2E 17/17, local E2E 2/2; web typecheck and lint PASS |
-| `rich-text-editor` (this commit) | Tiptap 3 WYSIWYG editor in both modes: bold/italic/underline/strike, headings, bullet/numbered/checklists, quotes, tables, inline code, code blocks, dividers, undo/redo, keyboard shortcuts, Markdown mode toggle, DOMPurify sanitization, versioned `markdown-v1` content format | **AUTOMATED TESTS PASSED** | `apps/web/test/markdown.test.ts` (3 new tests); web suite 23/23; server E2E 17/17, local E2E 2/2; builds + bundle separation PASS; decision in `docs/EDITOR_DECISION.md` |
+| `rich-text-editor` (this commit) | Tiptap 3 WYSIWYG editor in both modes: bold/italic/underline/strike, headings, bullet/numbered/checklists, quotes, tables, inline code, code blocks, dividers, undo/redo, keyboard shortcuts, Markdown mode toggle, DOMPurify sanitization, versioned `markdown-v1` content format | **AUTOMATED TESTS PASSED** | `apps/web/test/markdown.test.ts` (3 new tests); web suite 23/23; server E2E 17/17, local E2E 2/2; builds + bundle separation PASS; decision in `docs/JOURNAL_V2.md` |
 | `templates` (this commit) | Eight built-in templates; custom template create/edit/duplicate/delete/preview/use in both modes; custom name and body encrypted in vault records and server `journal_templates` (migration `0006`), offline in desktop | **AUTOMATED TESTS PASSED** | vault 25/25, API 59/59, web 23/23; server E2E 18/18, local E2E 3/3; migration 0006 applied locally |
 | `advanced-filters` (this commit) | Combined title/body/tag/category/mood/date/favourite/pinned filters with four sort orders, clear-all, trash opt-in, in-memory filtering only, sensitive state cleared on component unmount/lock; server/local list order parity | **AUTOMATED TESTS PASSED** | `apps/web/test/filters.test.ts` (3 new tests); web 26/26; server E2E 18/18, local E2E 3/3 |
 | `focus-mode` (this commit) | Fullscreen/focus writing, hide non-editor controls, adjustable width and font size, optional word count, visible save status, Ctrl/Cmd+Shift+F and Escape shortcuts, layout restored on exit, fullscreen unsupported gracefully in WebViews | **AUTOMATED TESTS PASSED** | new local E2E focus test; local E2E 4/4, server E2E 18/18; web typecheck and lint PASS |
@@ -209,11 +231,9 @@ Statuses: NOT STARTED / IN PROGRESS / IMPLEMENTED / AUTOMATED TESTS PASSED / MAN
 | `phase2-auto-backup` | Automatic encrypted desktop backups with configurable frequency and retention, atomic writes and pruning via existing BlobStore; configurable encrypted-trash retention; auto-lock now covers the Journal screen; browser build reports automatic backups as unavailable | **AUTOMATED TESTS PASSED** | vault 31/31 (new trash-prune test); local E2E 4/4; typecheck/lint, local + Tauri builds, bundle separation, cargo fmt/clippy PASS |
 | `phase2-lock-and-strength` | Lock on hidden/session-like events in both modes, best-effort sensitive clipboard clearing on lock, local password-strength indicator in vault creation and web password change; platform limits documented | **AUTOMATED TESTS PASSED** | `apps/web/test/security-ui.test.ts` (2 new tests); web 28/28; server E2E 19/19, local E2E 4/4; typecheck/lint/builds PASS |
 | `phase2-vaults` (this commit) | Multiple independent encrypted vaults with namespaced IndexedDB/Tauri stores and opaque-id registry; portable vaults via encrypted backup; Tauri build keeps default namespace backward compatible | **AUTOMATED TESTS PASSED** | `apps/web/test/vault-registry.test.ts` (2 new tests); web 30/30; local E2E 5/5; typecheck/lint PASS |
-| — | Biometric unlock, Linux credential storage, hardware security key | **BLOCKED** | No real platform/hardware verification available; facts and safe alternatives in `docs/PLATFORM_UNLOCK.md`; password + recovery key unchanged |
+| — | Biometric unlock, Linux credential storage, hardware security key | **BLOCKED** | No real platform/hardware verification available; facts and safe alternatives in `docs/SECURITY_CHECKLIST.md`; password + recovery key unchanged |
 | `phase2-verification` | Full Phase 2 gate: frozen install, lint, typecheck, all unit suites, both Playwright suites, three web builds, bundle separation, Rust fmt/clippy/4 tests, fresh Windows NSIS installer | **AUTOMATED TESTS PASSED** | installer 2.39 MiB (< 30 MB); server E2E 19/19; local E2E 5/5; vault 31/31, web 30/30, API 60/60; ports checked free before E2E |
 | `phase3-preflight` (this commit) | Confirmed Phase 2 had no streaming parser; added bounded streaming file read, 20,000-record cap and total decoded-byte cap; documented asymmetric multi-vault support; added Phase 3 record kind constants and Vault convenience methods; all 11 Phase 3 modules (mood, habit, food, sleep, goal, gratitude, dream, expense, tasks, timeline, achievements) implemented with vault integration | **AUTOMATED TESTS PASSED** | new vault bound test; details in `docs/JOURNAL_V2.md`; typecheck/lint PASS; 21 new record kind methods added to Vault class; 11 Phase 3 modules + pages added; backup bounds enforced (20,000-record cap, 512 MB total, 25 MB per-record) |
 | `phase4-preflight` | Verified bounded-memory backup processing; added attachment record kinds (`attachment`, `attachment-chunk`) and Vault methods (`createAttachment`, `listAttachments`); confirmed no critical regressions; hardware unlock deferred; test coverage maintained | **AUTOMATED TESTS PASSED** | typecheck/lint PASS; 2 new Vault methods for attachment handling; attachment record kinds added to constants and ALL_RECORD_KINDS; test suite unchanged (32/32 vault, 30/30 web, 60/60 API) |
 | `phase4a-verified` | Executable attachment acceptance suite; fixed `allOfKind` AAD-kind bug (also repaired Phase 3 life-module listing), authenticated manifest binding, per-chunk SHA-256, AAD identity binding, ciphertext-only storage, cross-attachment/vault isolation, cleanup/trash/prune, backup restore, audit, Local + Server DataSource parity | **AUTOMATED TESTS PASSED** | vault 61/61 (24 new acceptance + 3 measured-memory + 2 listing regression); web 33/33 (3 new server attachment tests); API 60/60; crypto 14/14; server E2E 19/19; local E2E 5/5; typecheck/lint/build/bundle PASS; fresh NSIS installer 2.39 MiB |
 | — | Dashboard, UI themes, import/export, AI, remaining Phase 4B/C/D/E features | NOT STARTED | later phases |
-
-Notes: v1 records stay readable and deduplicated; locked vaults still reject reads; no plaintext v2 metadata in stored bytes. Backup v2 (streaming, larger limits, chunked attachments) remains a Phase 2 task; the current importer now accepts v1 and v2 records but keeps the existing 5 MB validation limit.

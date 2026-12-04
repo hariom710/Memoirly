@@ -1,6 +1,6 @@
 # Deploy to Railway (single container + Neon Postgres)
 
-Run these yourself — I have no Railway/Neon account. Keep `OPAQUE_SERVER_SETUP` stable forever; changing it invalidates every account.
+Owner-only deployment procedure; not authorization to deploy. Check READY_GATE.md first. Keep `OPAQUE_SERVER_SETUP` stable forever; changing it invalidates every account.
 
 ## 1. Create the project and database
 
@@ -12,7 +12,7 @@ Run these yourself — I have no Railway/Neon account. Keep `OPAQUE_SERVER_SETUP
 ## 2. Generate the stable OPAQUE setup locally
 
 ```powershell
-cd D:\projets\encripted-daily-dairy
+ # Run from repository root
 pnpm --filter @memoirly/api gen:setup
 ```
 
@@ -71,4 +71,4 @@ curl https://<your-domain>/health          # {"ok":true}
 curl -I https://<your-domain>/              # strict CSP + HSTS headers
 ```
 
-Then use the app: register, write an entry, log out, log in, decrypt. Run the on-device Diagnostics screen and paste the output back for review.
+Then use the app: register, write an entry, log out, log in, decrypt. Record staging results; server diagnostics availability must be checked.
