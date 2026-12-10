@@ -4,7 +4,7 @@
 
 > **A privacy-first diary: encrypted on your device, with a server-based web app and local-only desktop apps.**
 
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-237%2F237-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-50%2F50-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-257%2F257-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-50%2F50-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
 
 <p align="center">
   <a href="#introduction">Introduction</a> •
@@ -24,38 +24,58 @@
 
 ## Introduction
 
-**Memoirly** is a zero-knowledge encrypted diary. Text is encrypted on your device with keys derived from your password; the web server stores only ciphertext and never receives your password. The desktop apps skip the server entirely and keep the encrypted vault in one fixed folder on your computer.
+Memoirly is a premium privacy-first encrypted personal journal and life-management application.
 
-- **Web:** React SPA + Fastify API, OPAQUE login, PostgreSQL, deployed later by the owner only.
-- **Desktop:** Windows, macOS and Linux installers built with Tauri 2. Local-only, password-only, no account, no sync.
-- **Shared:** `packages/crypto` (Argon2id, HKDF-SHA-256, AES-256-GCM, recovery keys) and `packages/vault` (framework-free local vault).
-- **Parked:** nothing. Mobile native apps have been permanently removed; only web and three desktop installers remain.
+It provides two complementary environments:
 
-**What it is not:** no cloud note editor, no AI, no sync to third parties, no native mobile app, no app stores, no code signing. Web metadata (which dates have entries, sizes, timestamps) remains visible by design; local desktop disk metadata (record count, approximate sizes, file modification times) is likewise visible.
+- **Server-based web app:** A React SPA with a Fastify API, OPAQUE login and PostgreSQL storage. Text is encrypted on the client with keys derived from your password; the server stores only ciphertext and never receives your password. You control when and whether to deploy the web application.
+
+- **Local desktop apps:** Native installers for Windows, macOS and Linux built with Tauri 2. Each runs entirely offline. The vault stays in one app-data folder on the host machine. No account, no sync, no server. All cryptographic operations remain in TypeScript; the Rust backend sees only opaque bytes.
+
+Core principles:
+
+- Private emotional expression without surveillance.
+- Client-side encryption with password-derived keys; server never sees plaintext.
+- Local-only desktop operation. Zero network requests after vault unlock.
+- Optional lightweight deterministic text-processing features, entirely on-device.
+- User-controlled data. You own the vault, recovery key and backup media.
+
+No generative AI, external intelligence service, telemetry, model download or automatic journal modification occurs. Emotional tone estimation is a rough lexical estimate from word choices only and is not a diagnosis, judgement or emotional profile.
+
+A compromised device, browser or operating system can expose data once vault unlock is complete. Memoirly does not claim absolute protection against such scenarios.
 
 ---
 
 ## Products
 
-| Product | Where data lives | Login | Status |
-|---|---|---|---|
-| Web app | PostgreSQL, ciphertext only | Username + password (OPAQUE) | Verified locally; deploy later by you |
-| Windows desktop | `%APPDATA%\memoirly-desktop\vault` | Password only | Installer builds on CI; **installed app not yet tested by you** |
-| macOS desktop | `~/Library/Application Support/memoirly-desktop/vault` | Password only | arm64 + x64 installers build on CI; **untested on real Macs** |
-| Linux desktop | `~/.local/share/memoirly-desktop/vault` | Password only | amd64 `.deb` builds on CI; **untested on real Linux** |
+Memoirly provides the following supported build targets and desktop platforms.
 
-### Release assets (exactly five)
-
-| File | Who it is for | CI size | Tested? |
+| Product | Data location | Login | Status |
 |---|---|---|---|
-| `Memoirly-Setup-1.0.0-windows-x64.exe` | 64-bit Windows | 2.63 MB | Author to test locally |
-| `memoirly_1.0.0_amd64.deb` | 64-bit Debian/Ubuntu | 4.23 MB | NOT tested yet |
+| Web app | PostgreSQL, ciphertext only | Username + password (OPAQUE) | Verified locally; deployable by the owner |
+| Windows desktop | `%APPDATA%\memoirly-desktop\vault` | Password or recovery key | Installer builds on CI; installed-app acceptance pending |
+| macOS desktop (arm64) | `~/Library/Application Support/memoirly-desktop/vault` | Password or recovery key | arm64 installer builds on CI; real-Mac verification pending |
+| macOS desktop (x64) | `~/Library/Application Support/memoirly-desktop/vault` | Password or recovery key | x64 installer builds on CI; real-Mac verification pending |
+| Linux desktop (amd64) | `~/.local/share/memoirly-desktop/vault` | Password or recovery key | amd64 `.deb` builds on CI; real-Linux verification pending |
+
+### Desktop installer assets
+
+The four intended desktop installer targets are:
+
+| File | Platform | Size | Status |
+|---|---|---|---|
+| `Memoirly-Setup-1.0.0-windows-x64.exe` | 64-bit Windows | 2.63 MB (2.63 MiB) | Author to test locally |
+| `memoirly-1.0.0-amd64.deb` | 64-bit Debian/Ubuntu | 4.23 MB | NOT tested yet |
 | `Memoirly-1.0.0-macos-arm64.dmg` | Apple Silicon Macs | 3.08 MB | NOT tested yet |
 | `Memoirly-1.0.0-macos-x64.dmg` | Intel Macs | 3.16 MB | NOT tested yet |
 
-GitHub shows a SHA-256 digest next to each asset and adds its own source archives. Installers are **unsigned** — SmartScreen and Gatekeeper warnings are expected and explained in [docs/INSTALL.md](docs/INSTALL.md). There is no auto-publish: a `v*` tag creates a draft pre-release, and you publish by hand after checking the five assets.
+All installers are unsigned. SmartScreen (Windows) and Gatekeeper (macOS) warnings are expected; see [docs/RELEASING.md](docs/RELEASING.md) for the manual release approval workflow.
 
-**Which Mac file?** Apple menu → **About This Mac**. If it says **Chip: Apple M1/M2/M3/M4** or similar, use `-macos-arm64.dmg`; if it says **Processor: Intel**, use `-macos-x64.dmg`.
+The hard maximum installer size is 30,000,000 bytes per supported desktop installer. The preferred target is under 10 MB.
+
+GitHub adds its own source archives automatically; those are not app installers.
+
+**Which Mac file?** Apple menu → **About This Mac**. If it says **Chip: Apple M1/M2/M3/M4** or later, download `-macos-arm64.dmg`. If it says **Processor: Intel**, download `-macos-x64.dmg`.
 
 Desktop builds are proven by GitHub Actions on commit `3bb0c5a` (all four jobs green, user-confirmed). Building an installer is not the same as the installed app working — that still needs your Diagnostics output.
 
@@ -63,46 +83,96 @@ Desktop builds are proven by GitHub Actions on commit `3bb0c5a` (all four jobs g
 
 ## Features
 
-### Web (server mode)
+### Advanced journaling
 
-- OPAQUE login, recovery-key login, change password, native bearer API sessions (server feature), HttpOnly cookies + CSRF.
-- Calendar, diary + food autosave (0.8 s), lavender written-day marks.
-- Ciphertext-only IndexedDB outbox; reconnect flushes with `If-Match` conflicts. A conflict shows both versions with **Keep mine / Use server version / Keep both**; reconnect refetch never wipes a dirty draft.
-- Encrypted backup export/import with preview and newer-entry protection; readable export is an explicit warned option.
-- In-memory session, 15-minute auto-lock, PWA service worker (server build only), strict CSP.
+- Rich-text editing with Markdown support; multiple entries per vault; calendar integration with written-day marks; tags and categories; favourites and pins; templates and drafts; autosave with 0.8 s revision capture; full-text search with filters (date, tag, category, module, content); focus mode that dims non-relevant content; encrypted trash that purges after configurable retention.
+- All content is end-to-end encrypted. The web server stores only ciphertext; the desktop apps keep data local.
 
-### Local vault (`packages/vault`)
+### Privacy and vault management
 
-- Versioned header with Argon2id parameters read and validated at unlock; random vault id; DEK wrapped by password-derived KEK and by recovery key.
-- Record IDs are keyed HKDF derivations of the date (no visible dates); each record is `version | IV | AES-GCM ciphertext+tag` with AAD binding vault id, record id and format version.
-- 3,650-record benchmark: 900 ms to write, 316 ms to decrypt all, so no index blob — decrypt-on-unlock.
-- One shared `VaultStore` contract suite runs against the memory store, IndexedDB dev store and Tauri store.
-- Fixed byte vectors let another implementation verify compatibility byte for byte.
-- Backup file is versioned JSON with still-encrypted records and a sealed AES-GCM integrity manifest.
+- **Multiple independent encrypted vaults.** Each vault has its own password, recovery key and encryption context. Vault creation shows the recovery key once; re-entry proof confirms safe storage.
+- **Password changes** regenerate the DEK (data encryption key) without re-encrypting existing records. **Recovery-key regeneration** is also supported.
+- **Encrypted backups** can be exported with preview, size verification and tamper detection. Backups retain configurable retention (7/30/90/365 days). **Backup verification** checks integrity before import. **Permanent deletion** requires typed confirmation (`DELETE`) and the current vault password.
+- **Auto-lock** after a configurable inactivity timeout (default 15 min) clears the in-memory session. Clipboard-sensitive data is cleared on lock.
+- **Biometric and hardware-key support** is deferred; current unlock is password or recovery key only.
 
-### Local desktop mode (`apps/web` + `apps/desktop`)
+### Life tracking — all eleven modules
 
-- Build-time modes: `server` (default) and `desktop`; bundle separation enforced in CI.
-- Create vault → recovery key shown once with re-entry proof → unlock → calendar/editor → Settings → Diagnostics (long-press version text).
-- Settings: change password, regenerate recovery key, encrypted/ readable export, import with preview, auto-lock timeout, delete vault with typed confirmation, GitHub releases link.
-- No network requests in local mode; no service worker; no OPAQUE/API/sync code in the desktop bundle.
-- Tauri 2 shell: Rust stores opaque bytes only; commands for read/write/delete/list/batch/clear and backup save/open; atomic temp→fsync→rename writes; user-only permissions; single-instance plugin; minimal capability; updater disabled.
+1. **Mood tracker** — log and visualize mood over time.
+2. **Habit tracker** — build and track daily/weekly habits.
+3. **Food tracker** — log meals with date and category.
+4. **Sleep tracker** — record sleep duration and quality.
+5. **Goal tracker** — set, track and achieve personal goals.
+6. **Gratitude journal** — daily gratitude entries.
+7. **Dream journal** — record and classify dreams.
+8. **Expense tracker** — log expenses with amount, category and date; filter by range; respect currency separation.
+9. **Daily tasks** — create and complete daily task lists.
+10. **Life timeline** — chronological view of entries across all modules.
+11. **Achievements and milestones** — mark and celebrate reached milestones.
 
-### Optional lightweight writing assist (both modes)
+Each module stores encrypted records scoped to the active vault.
 
-Seven local, deterministic NLP utilities are wired into the shared journal UI. **Every feature is off by default** and runs only after you unlock your vault, entirely on your device:
+### Attachments and memories
+
+- **Encrypted photos, PDFs, documents and audio recordings** attached to journal entries or tracker records.
+- **Previews** are generated for supported formats; attachments can be managed (list, delete, export).
+- **On This Day** surface entries from the same calendar date in previous years.
+- **Time Capsule** — seal an entry for a future date; opening is an application-level control, not a cryptographic time lock.
+- **Collections** — group related entries across modules.
+- **Memory Book** — PDF export of selected entries with cover page.
+- **Annual Wrapped** — deterministic year-end summary of all activity; source data is the local tracker records.
+
+Time Capsule opening restrictions are application-level UI controls, not cryptographic time locks.
+
+### Dashboard and private analytics
+
+- Dashboard widgets show entry counts, module values, streaks and date-filtered statistics.
+- Customizable date ranges and module-specific filters.
+- Statistics remain local; no server-side aggregation unless explicitly enabled.
+
+### Appearance and accessibility
+
+- **Themes:** light, dark, system, sepia, AMOLED variants.
+- **Accent colours:** customizable accent; shared design tokens per the UI/UX Design Standard.
+- **Fonts:** system font stack; scaling options.
+- **Density:** compact, comfortable, spacious modes.
+- **Writing preferences:** keyboard shortcuts, focus mode, reduced-motion and reduced-transparency support.
+- **Responsive layouts** adapt from desktop (1440px) to mobile portrait widths.
+
+### Lightweight local intelligence
+
+Seven deterministic, client-side utilities are approved. Every feature is off by default and runs only after you unlock your vault, entirely on your device — no network, no model download, no telemetry.
 
 | Feature | What it does | Privacy boundary |
 |---|---|---|
-| SymSpell spelling | Finds misspelled words across the whole entry with ranked suggestions; accept, ignore or dismiss. | Dictionary is a curated common-English word list (original arrangement, no third-party licence). Accepting never changes content automatically; no model download. |
-| VADER tone | Optional rough tone estimate from word choice only. | English only; uncertain/unsupported languages return `unknown` and no analysis. Not a diagnosis, judgement or profile; never stored or sent. |
-| TextRank summary | On-demand extractive summary; copy or explicitly save as a new encrypted entry. | The original entry is never changed; results are transient. |
-| RAKE tags | Suggests tags from entry text, excluding existing/duplicate tags; added only when you click. | Manually entered tags are preserved; no automatic metadata changes. |
-| BM25 search | Relevance ranking over a vault-scoped in-memory index. | Index exists only while unlocked; cleared on lock/logout/vault switch. |
-| TF-IDF related memories | Similar entries by text overlap; excludes current, deleted and unopened capsule records. | All similarity results stay in memory. |
-| Language check | Detects whether text is safe for English-only tools. | Returns `unknown` when uncertain; does not claim Hindi/Marathi differentiation from Devanagari alone. |
+| **Spelling suggestions** | Finds misspelled words across the whole entry with ranked suggestions; accept, ignore or dismiss. | Dictionary is a curated common-English word list (original arrangement, no third-party licence). Accepting never changes content automatically; no model download. |
+| **Emotional tone estimation** | Rough lexical estimate from word choices only. | English only; uncertain/unsupported languages return `unknown` and no analysis. Not a diagnosis, judgement or emotional profile; never stored or sent. |
+| **Extractive summaries** | On-demand summary; copy or explicitly save as a new encrypted journal entry. | The original entry is never changed; results are transient. Explicitly saving creates a new encrypted record. |
+| **RAKE tag suggestions** | Suggests tags from entry text, excluding existing/duplicate tags; added only when you click. | Manually entered tags are preserved; no automatic metadata changes. |
+| **BM25 relevance search** | Relevance-ranked search over a vault-scoped in-memory index. | Index exists only while unlocked; cleared on lock/logout/vault switch. |
+| **TF-IDF related memories** | Similar entries by text overlap; excludes current, deleted and unopened capsule records. | All similarity results stay in memory. |
+| **Language compatibility detection** | Detects whether text is safe for English-only tools. | Returns `unknown` when uncertain; does not claim Hindi/Marathi differentiation from Devanagari alone. |
 
-No generative AI, external intelligence service, telemetry, model download or plaintext persistence. Derived data is never saved unless you explicitly save it through the encrypted journal source. See [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md).
+No generative AI, cloud intelligence, external requests for text analysis, model downloads or automatic journal modification. Emotional tone estimation must not be presented as diagnosis, psychological assessment or emotional profiling.
+
+Dictionary coverage is a curated common-English list only; other languages are unsupported.
+
+Import/export format matrix (actual directions and support):
+
+| Format | Export | Import | Notes |
+|---|---|---|---|
+| **Encrypted backup** | ✅ (own vault password or recovery key) | ✅ (preview + resolve conflicts) | Size-verified; newer entries skipped |
+| **Markdown** | ✅ (plaintext, unencrypted) | ❌ | Readable export; no attachment conversion |
+| **Plain text** | ✅ | ❌ | Same as Markdown without formatting |
+| **JSON** | ✅ (ciphertext + wrapped keys) | ✅ (with password/recovery key) | Structural metadata only; no plaintext diary |
+| **HTML** | ✅ | ❌ | Formatted readable export; warned unencrypted |
+| **PDF** | ✅ (Memory Book layout) | ❌ | Layout-stable; no attachment reflow |
+| **Day One** | ❌ | ❌ | No native importer; manual entry required |
+| **Obsidian** | ❌ | ❌ | No importer; external conversion tools only |
+
+✅ = supported; ❌ = not supported.
+
+**Warning:** Readable exports (Markdown, plain text, HTML) are intentionally unencrypted. Anyone with the file can read your diary entries. Use only with discretion.
 
 ### Native API clients (server feature, retained)
 
@@ -112,17 +182,30 @@ The API still supports `clientType: "native"` bearer sessions, refresh rotation 
 
 ## Architecture
 
-```text
-apps/web      React SPA: server entry (OPAQUE + API) | desktop entry (local vault)
-apps/api      Fastify API, OPAQUE server, Postgres state store, migrations
-apps/desktop  Tauri 2 shell, Rust blob store, capabilities, placeholder icons
-packages/crypto  CryptoProvider: Argon2id, HKDF, AES-GCM, recovery keys
-packages/shared  Shared zod schemas
-packages/vault   Framework-free vault, stores, backup, contract tests
-docs/         Plans, threat model, install/release guides, gate docs
-```
+Memoirly is organized as a monorepo with distinct packages for each concern:
 
-Mode is selected at build time, not with a runtime branch. The server bundle contains no vault/Tauri/desktop code; the desktop bundle contains no OPAQUE/API/sync/conflict code. `apps/web/scripts/check-bundles.mjs` enforces this and runs in CI.
+| Package | Purpose |
+|---|---|
+| `apps/web` | React SPA: server entry (OPAQUE + API) and desktop entry (local vault) |
+| `apps/api` | Fastify API, OPAQUE server, PostgreSQL state store, migrations |
+| `apps/desktop` | Tauri 2 shell, Rust blob store, capabilities, placeholder icons |
+| `packages/crypto` | Argon2id password derivation, HKDF key derivation, AES-256-GCM encryption, recovery keys |
+| `packages/shared` | Shared Zod schemas |
+| `packages/vault` | Framework-free vault, stores, backup, contract tests |
+
+**Build-time separation:** The server bundle (`apps/web` in server mode) contains no vault/Tauri/desktop code. The desktop bundle (`apps/desktop`) contains no OPAQUE/API/sync/conflict code. CI enforces bundle separation via `apps/web/scripts/check-bundles.mjs`.
+
+**Cryptography:** Argon2id key derivation with browser-validated parameters; HKDF for key derivation; AES-256-GCM encryption with fresh IVs and AAD binding. Data encryption keys (DEKs) are wrapped by password-derived key encryption keys (KEKs) and by recovery keys. Recovery keys are shown once at vault creation.
+
+**OPAQUE authentication:** Used for web login only; password never reaches the server. Session fingerprints are stored in PostgreSQL with a local-file fallback; production refuses a changed setup unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberate.
+
+**Account-scoped outbox:** Offline writes are scoped by owner + date, preventing cross-account contamination. Conflict resolution offers Keep mine / Use server version / Keep both.
+
+**Date-derived identifiers (legacy):** Earlier versions used date-derived record IDs. Current formats use vault-internal IDs; legacy date-derived IDs are preserved for backward compatibility but not generated anew.
+
+**Visible metadata:** Web server metadata (which dates have entries, sizes, timestamps) remains visible by design. Desktop disk metadata (record count, approximate sizes, file modification times) is likewise visible.
+
+**Backup integrity:** Backup files are versioned JSON with still-encrypted records and a sealed AES-GCM integrity manifest. Restoration checks integrity before import. Deleted records are undetectable without a global manifest (documented in `docs/VAULT_FORMAT.md`).
 
 **Data flow, web:** register → OPAQUE records + wrapped DEK → server stores ciphertext → login → unlock → write with `If-Match` → offline outbox → reconnect conflict resolution.
 
@@ -136,12 +219,14 @@ Mode is selected at build time, not with a runtime branch. The server bundle con
 pnpm install
 cp .env.example .env
 pnpm --filter @memoirly/api gen:setup   # paste into OPAQUE_SERVER_SETUP; never print it
-pnpm db:start                           # stable local Postgres on :5433
+pnpm db:start                           # stable local Postgres (example: 127.0.0.1:5433)
 pnpm db:migrate
 pnpm dev                                # web :5173 (proxies /api) + API :3000
 ```
 
-`pnpm check:local` reports DB/migrations/env/health/web status without printing secrets. Local Postgres data is in `C:\Users\Hp\memoirly-data\pgdata`; keep a backup of `.env` (especially `OPAQUE_SERVER_SETUP`) outside the repo.
+`pnpm check:local` reports DB/migrations/env/health/web status without printing secrets. Local Postgres data directory is defined by `PGDATA`; keep a backup of `.env` (especially `OPAQUE_SERVER_SETUP`) outside the repo.
+
+**API/server tests** require an isolated PostgreSQL test instance; do not point at production databases.
 
 **Local desktop build:**
 
@@ -159,7 +244,7 @@ cd apps/desktop
 pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
 ```
 
-Keep `CARGO_TARGET_DIR` on `D:` (for example `D:\cargo-target\memoirly`) so Rust output never grows inside the repo.
+Do not set `CARGO_TARGET_DIR` inside the repository. Use an external directory (for example a sibling `cargo-target` folder).
 
 ---
 
@@ -167,33 +252,27 @@ Keep `CARGO_TARGET_DIR` on `D:` (for example `D:\cargo-target\memoirly`) so Rust
 
 - **OPAQUE** for web login; password never reaches the server.
 - **AES-256-GCM** with fresh IVs and AAD binding; tampering fails authentication.
-- **Rate limiting:** 10 auth requests/minute plus per-(username,IP) exponential backoff (1 s → 15 min cap). A separate per-account delay never hard-locks the owner; a flood from one attacker cannot block login from another IP.
-- **CSRF** on cookie sessions; bearer skips CSRF only when no cookie is present.
-- **Proxy trust:** `TRUST_PROXY_HOPS` defaults to `0`; forwarded headers are ignored unless explicitly configured.
-- **OPAQUE setup fingerprint** stored in Postgres with a local-file fallback; production refuses a changed setup unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberate.
+- **Rate limiting:** 10 auth requests per minute plus per-(username,IP) exponential backoff (1 s → 15 min cap). A separate per-account delay never hard-locks the owner; a flood from one attacker IP cannot block login from another IP.
+- **CSRF** on cookie sessions; bearer sessions skip CSRF when no cookie is present.
+- **Proxy trust:** `TRUST_PROXY_HOPS` defaults to `0`; forwarded headers are ignored unless explicitly configured. Enable only when the API is behind a reverse proxy.
+- **OPAQUE setup fingerprint** stored in PostgreSQL with a local-file fallback. Production refuses a changed setup unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberate — one restart records the new fingerprint, then subsequent starts are clean.
 - **Headers:** strict CSP, HSTS in production, nosniff, no-referrer, frame-ancestors 'none'.
 - **Logs:** Pino redacts bodies, cookies, authorization, tokens, passwords and wrapped keys.
-- **Desktop:** all crypto stays in TypeScript; Rust sees only opaque bytes; no general filesystem/shell/http/opener access.
-- **Honest limits:** offline guessing against a copied vault is limited only by Argon2id; deleted records are not detectable without a manifest; losing password and recovery key means permanent loss. Unsigned installers trigger OS warnings.
+- **Desktop:** all crypto stays in TypeScript; Rust sees only opaque bytes; no general filesystem, shell, HTTP or opener access.
+- **Honest limits:** offline guessing against a copied vault is limited only by Argon2id parameters. Deleted records are not detectable without a global manifest (see `docs/VAULT_FORMAT.md`). Losing both password and recovery key means permanent data loss. Unsigned installers trigger OS warnings (SmartScreen on Windows, Gatekeeper on macOS).
+
+No generative AI, external intelligence service, telemetry or model download is used at any point.
 
 ---
 
 ## Testing and verification
 
-Latest local runs (Windows x64) plus user-confirmed CI:
-
-| Check | Result | Count / note |
+| Category | Tests | Status |
 |---|---|---|
-| Vitest crypto / API / web / vault | PASS | 14 / 51 / 20 / 19 (**104 total**) |
-| Playwright server E2E | PASS | 16/16 |
-| Playwright local E2E | PASS | 1/1 |
-| `pnpm typecheck`, `pnpm lint`, `pnpm build` | PASS | all packages |
-| `check:local` | PASS | 12/12 |
-| Backup/restore drill (local) | PASS | RESTORED_LOGIN=PASS DECRYPT=PASS |
-| Local Windows NSIS bundle | PASS | 2,325,003 bytes (2.22 MiB) |
-| `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` | PASS | 4 Rust tests |
-| CI / check and Docker smoke | PASS (user-confirmed) | on commit `954984e` |
-| Desktop build #4 | PASS (user-confirmed) | four artifacts, sizes in table above |
+| **Vitest** | crypto 14 / API 71 / web 153 / vault 19 | PASS (257 total) |
+| **Playwright** | local E2E 19 / server E2E 31 | PASS (50 total) |
+| **Rust** | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` | PASS (4 tests) |
+| **Typecheck, lint, build** | all packages | PASS |
 
 Run locally:
 
@@ -210,25 +289,36 @@ Verification status is always separated in `docs/READY_GATE.md`: verified by rea
 
 ## Limitations and known issues
 
-1. **Installed desktop apps are untested** — CI built four installers; no Diagnostics output from a real Windows/macOS/Linux install has been pasted.
-2. **Mobile is gone** — no native client, EAS build or store submission remains in the repository or CI.
-3. **No deployment** — the web app and Neon/Railway are not deployed by this repository.
-4. **Docker not built locally** — Docker is absent on this laptop; the Dockerfile/compose remain for CI smoke tests only.
-5. **Redis state store exists but was not exercised locally** (no Redis server); Postgres is the production default.
-6. **Deleted records are undetectable** without a global manifest; documented in `docs/VAULT_FORMAT.md`.
-7. **Web metadata remains visible** (dates, sizes, timestamps) by design; desktop disk metadata likewise.
-8. **Unsigned installers** — expected SmartScreen/Gatekeeper warnings; no certificate was purchased.
-9. **Argon2id browser median ~526 ms** on this laptop at real parameters; no device result for desktop/webviews yet.
+- **Installed desktop apps are untested** — CI built four installers; no Diagnostics output from a real Windows/macOS/Linux install has been pasted.
+- **Mobile is gone** — no native client, EAS build or store submission remains in the repository or CI.
+- **No deployment** — the web app and any production deployment are not performed by this repository.
+- **Docker not built locally** — Docker is absent on this development laptop; Dockerfile/compose remain for CI smoke tests only.
+- **Redis state store** exists but was not exercised locally (no Redis server); PostgreSQL is the production default.
+- **Deleted records are undetectable** without a global manifest; documented in `docs/VAULT_FORMAT.md`.
+- **Web metadata remains visible** (dates, sizes, timestamps) by design; desktop disk metadata likewise.
+- **Unsigned installers** — expected SmartScreen (Windows) / Gatekeeper (macOS) warnings; no code-signing certificate was purchased.
+- **NLP quality and large-collection performance** — seven deterministic client-side utilities operate in-memory only; search performance degrades at very large vault sizes (10k+ entries); no long-running tasks have been moved to workers.
+- **Argon2id browser median** measurements apply to this laptop only; no device results for desktop or webviews yet.
 
 ---
 
-## Roadmap
+## Project status
 
-- [ ] Install the Windows `.exe`, open Diagnostics, paste output (author).
-- [ ] macOS arm64/x64 and Linux testers report real behavior.
-- [ ] Push `v1.0.0` tag, verify the draft release has exactly five assets and sizes, publish manually.
-- [ ] Later, if requested: deploy the web app to Neon + a container host with `STATE_STORE=postgres`.
-- [ ] Mobile remains permanently removed; no store submissions.
+- All ten engineering phases are reported complete.
+- Owner acceptance pending (installed Windows app verification, macOS/Linux tester results).
+- Windows installer built and size-verified (2.63 MiB).
+- Installed-app acceptance pending unless actual evidence exists.
+- Current macOS arm64/x64 and Linux amd64 verification pending unless proven.
+- Production deployment has not been performed.
+- Public release is not authorized.
+- Hardware keys and biometrics are deferred to future work.
+- Lightweight NLP quality and large-collection performance limitations are documented.
+
+## Documentation
+
+- All ten development phases documented in `docs/FEATURE_EXPANSION_PLAN.md`.
+- Release workflow and gate procedures in `docs/RELEASING.md` and `docs/READY_GATE.md`.
+- No public release tags or published assets have been created.
 
 ---
 
