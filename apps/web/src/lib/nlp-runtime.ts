@@ -10,6 +10,7 @@ import { tfIdfSearch, type TfIdfEntry } from './tfidf.js';
 import { tagSuggestions as rakeTagSuggestions } from './rake.js';
 import { summarize } from './textrank.js';
 import { detectLanguage } from './language.js';
+import { extractTokens } from './text-processing.js';
 import { checkSpelling, getSuggestions } from './spell-check.js';
 import { isNlpEnabled, nlpGeneration, type NlpFeature } from './nlp-settings.js';
 
@@ -93,6 +94,25 @@ export function spellingIssues(text: string): SpellingIssue[] {
   return issues;
 }
 
+/** Language compatibility result for display. Never guesses uncertain scripts. */
+export interface LanguageResult {
+  language: string;
+  englishToolsAvailable: boolean;
+  note: string;
+}
+export function languageCompatibility(text: string): NlpResult<LanguageResult> | null {
+  return gate('language', () => {
+    const language = nlpLanguage(text);
+    return {
+      language: language === 'en' ? 'English' : 'Unknown / unsupported',
+      englishToolsAvailable: language === 'en',
+      note: language === 'en'
+        ? 'English detected. Spelling and tone may be used if you enabled them.'
+        : 'Language could not be confidently identified as English. English-only spelling and tone were not applied; no Hindi/Marathi or Chinese/Japanese distinction is claimed.',
+    };
+  });
+}
+
 /** Emotional tone analysis. Disabled unless enabled AND language is English.
  * Returns uncertainty and limitation notes; never a diagnosis. */
 export interface ToneResult {
@@ -142,14 +162,27 @@ export function suggestedTags(content: string, existingTags: string[], limit: nu
   });
 }
 
-/** Vault-scoped in-memory ranking index. Holds only decrypted text while unlocked. */
+/** Vault-scoped in-memory ranking index. Holds only decrypted text while unlocked.
+ * Documents are tokenized once at construction and reused by every search so
+ * repeated queries over large collections never re-tokenize the whole vault.
+ */
 export class RankingIndex {
   private readonly entries: NlpEntry[];
+  private readonly tokens: Map<string, string[]>;
   readonly generation: number;
 
   constructor(entries: NlpEntry[]) {
     this.entries = entries.filter(isEligibleEntry);
+    this.tokens = new Map();
+    for (const entry of this.entries) {
+      this.tokens.set(entry.id, extractTokens(entry.content ?? '').map((token) => token.toLowerCase()));
+    }
     this.generation = nlpGeneration();
+  }
+
+  /** Aligned token arrays for a subset of entries (order preserved). */
+  private tokensFor(entries: NlpEntry[]): string[][] {
+    return entries.map((entry) => this.tokens.get(entry.id) ?? []);
   }
 
   /** BM25 relevance-ranked search. Empty queries return no results. */
@@ -157,12 +190,9 @@ export class RankingIndex {
     if (!isNlpEnabled('search')) return null;
     if (!query || !query.trim()) return withGeneration([]);
     const asBm25: Bm25Entry[] = this.entries.map((entry) => ({
-      id: entry.id,
-      title: entry.title,
-      content: entry.content,
-      date: entry.date,
+      id: entry.id, title: entry.title, content: entry.content, date: entry.date,
     }));
-    return withGeneration(bm25Search(query, asBm25).slice(0, limit));
+    return withGeneration(bm25Search(query, asBm25, undefined, undefined, this.tokensFor(this.entries)).slice(0, limit));
   }
 
   /** TF-IDF related memories, excluding the current entry. */
@@ -171,15 +201,12 @@ export class RankingIndex {
     const candidates = this.entries.filter((entry) => entry.id !== currentId);
     if (candidates.length === 0) return withGeneration([]);
     const asTfIdf: TfIdfEntry[] = candidates.map((entry) => ({
-      id: entry.id,
-      title: entry.title,
-      content: entry.content,
-      date: entry.date,
+      id: entry.id, title: entry.title, content: entry.content, date: entry.date,
     }));
     const source = this.entries.find((entry) => entry.id === currentId);
     const query = [source?.title, source?.content].filter(Boolean).join(' ');
     if (!query.trim()) return withGeneration([]);
-    return withGeneration(tfIdfSearch(query, asTfIdf, limit));
+    return withGeneration(tfIdfSearch(query, asTfIdf, limit, this.tokensFor(candidates)));
   }
 
   /** Number of indexed entries (for diagnostics/benchmarks). */

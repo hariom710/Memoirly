@@ -4,6 +4,8 @@ export type OutboxStatus = 'pending' | 'conflicted';
 
 export interface PendingWrite {
   date: string;
+  /** Browser profiles are shared across accounts; every row is owner-scoped. */
+  owner?: string;
   contentCt: string;
   foodCt: string | null;
   formatVersion: number;
@@ -45,23 +47,37 @@ export const mergeBoth = (mine: string, server: string): string => {
   return `${mine}${CONFLICT_DIVIDER}${server}`;
 };
 
+/** v2 uses an owner-scoped store. The legacy store is retained untouched for
+ * backward compatibility but is never read or written, so no pending data is
+ * deleted and no row can be flushed under the wrong account. */
+const STORE = 'outbox-v2';
 function open() {
-  return openDB('memoirly', 1, {
+  return openDB('memoirly', 2, {
     upgrade(database) {
-      if (!database.objectStoreNames.contains('outbox')) {
-        database.createObjectStore('outbox', { keyPath: 'date' });
+      if (!database.objectStoreNames.contains(STORE)) {
+        database.createObjectStore(STORE, { keyPath: ['owner', 'date'] });
       }
     },
   });
 }
 
+/** The active account. Set on login; only rows for this owner are flushed. */
+let activeOwner: string | null = null;
+export const setOutboxOwner = (owner: string | null): void => { activeOwner = owner; };
+
 export const queueWrite = async (write: PendingWrite): Promise<void> => {
-  await (await open()).put('outbox', write);
+  await (await open()).put(STORE, { ...write, owner: activeOwner ?? write.owner });
 };
 
-export const pendingWrites = async (): Promise<PendingWrite[]> =>
-  (await open()).getAll('outbox');
+/** Returns only rows belonging to the active account. Legacy rows written
+ * before owner scoping are invisible once an account is active, so a shared
+ * browser profile can never flush one account's ciphertext under another. */
+export const pendingWrites = async (): Promise<PendingWrite[]> => {
+  const rows: PendingWrite[] = await (await open()).getAll(STORE);
+  if (!activeOwner) return rows;
+  return rows.filter((row) => row.owner === activeOwner);
+};
 
 export const clearWrite = async (date: string): Promise<void> => {
-  await (await open()).delete('outbox', date);
+  await (await open()).delete(STORE, [activeOwner ?? '', date]);
 };

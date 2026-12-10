@@ -10,7 +10,7 @@ import { TableHeader } from '@tiptap/extension-table-header';
 import { TableRow } from '@tiptap/extension-table-row';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sanitizeMarkdown } from '../lib/markdown.js';
 import { Button } from './ui.js';
 import { isNlpEnabled } from '../lib/nlp-settings.js';
@@ -33,6 +33,8 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
   const [ignored, setIgnored] = useState<string[]>([]);
   const [spellNote, setSpellNote] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const contentVersion = useRef(0);
+  const [checkedVersion, setCheckedVersion] = useState(0);
 
   const editor = useEditor({
     extensions: [
@@ -48,7 +50,7 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
     content: sanitizeMarkdown(value),
     contentType: 'markdown',
     editorProps: { attributes: { 'aria-label': label, class: 'prose-editor' } },
-    onUpdate: ({ editor: current }) => onChange(current.getMarkdown()),
+    onUpdate: ({ editor: current }) => { contentVersion.current++; onChange(current.getMarkdown()); },
   });
 
   useEffect(() => {
@@ -57,6 +59,14 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
       editor.commands.setContent(sanitizeMarkdown(value), { contentType: 'markdown', emitUpdate: false });
     }
   }, [editor, value, mode]);
+
+  // Stored offsets only apply to the exact text that was checked. Clear them
+  // whenever the document changes (typing, entry switch, vault switch).
+  useEffect(() => {
+    setIssues([]);
+    setIgnored([]);
+    setSpellNote(null);
+  }, [value]);
 
   // Explicit, on-demand check across the whole entry. Never automatic.
   const checkSpelling = () => {
@@ -82,12 +92,19 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
       }
     });
     setIssues(located);
+    setCheckedVersion(contentVersion.current);
     setActiveIndex(0);
     setPanelOpen(true);
   };
 
   const accept = (suggestion: string, issue: LocatedIssue) => {
     if (!editor) return;
+    if (contentVersion.current !== checkedVersion) {
+      // Text changed since the check; offsets are no longer trustworthy.
+      setSpellNote('The entry changed since the check. Run spelling again.');
+      setIssues([]);
+      return;
+    }
     // Tiptap chain commands are part of the document's undo history.
     editor.chain().focus().insertContentAt({ from: issue.docFrom, to: issue.docTo }, suggestion).run();
     const remaining = issues.filter((candidate) => candidate !== issue);

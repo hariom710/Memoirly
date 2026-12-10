@@ -22,6 +22,8 @@ export interface RedisLike {
   incr(key: string): Promise<number>;
   pexpire(key: string, ttl: number): Promise<unknown>;
   pttl(key: string): Promise<number>;
+  /** Atomic GET+DELETE for one-time login states; mocked stores may omit it. */
+  eval?(script: string, numKeys: number, key: string): Promise<unknown>;
 }
 
 interface ThrottleRow {
@@ -58,8 +60,18 @@ export class RedisStateStore implements StateStore {
   }
 
   async takeLoginState(id: string): Promise<PendingLogin | undefined> {
-    const raw = await this.redis.get(`login:${id}`);
-    await this.redis.del(`login:${id}`);
+    const key = `login:${id}`;
+    // Atomic GET+DELETE when the client supports Lua; two concurrent finish
+    // requests can never both consume the same one-time OPAQUE login state.
+    // A mock without eval falls back to a single-threaded get-then-delete.
+    const raw = this.redis.eval
+      ? await this.redis.eval(
+          'local v = redis.call("GET", KEYS[1]); if v then redis.call("DEL", KEYS[1]); end; return v',
+          1,
+          key,
+        ) as string | null
+      : await this.redis.get(key);
+    if (!this.redis.eval && raw) await this.redis.del(key);
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as PendingLogin & { expiresAt: number };
     if (parsed.expiresAt < Date.now()) return undefined;

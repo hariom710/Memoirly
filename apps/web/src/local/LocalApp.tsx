@@ -88,6 +88,8 @@ export function LocalApp({
   }), [ds]);
   const pressTimer = useRef<number | null>(null);
   const skipNextSave = useRef(false);
+  const unlockingRef = useRef(false);
+  const lockBusyRef = useRef(false);
 
   useEffect(() => {
     ds.store.getHeader().then((h) => setScreen(h ? 'unlock' : 'create')).catch((error) => setMessage(String(error)));
@@ -97,10 +99,14 @@ export function LocalApp({
     if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
     let timer: number;
     const doLock = () => {
-      clearNlpSession();
-      ds.lock();
-      clearSensitiveClipboard();
-      setScreen('unlock');
+      if (lockBusyRef.current) return;
+      lockBusyRef.current = true;
+      void ds.waitForIdle().then(() => {
+        clearNlpSession();
+        ds.lock();
+        clearSensitiveClipboard();
+        setScreen('unlock');
+      }).catch((error) => setMessage(String(error))).finally(() => { lockBusyRef.current = false; });
     };
     const reset = () => {
       window.clearTimeout(timer);
@@ -125,14 +131,15 @@ export function LocalApp({
   useEffect(() => {
     if (!autoBackup || !autoBackupEnabled || !ds.isUnlocked()) return;
     if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
+    let current = true;
     const run = () => {
       void ds.exportBackup()
-        .then((text) => autoBackup(new TextEncoder().encode(text), backupRetention))
-        .catch((error) => setMessage(String(error)));
+        .then((text) => { if (current) return autoBackup(new TextEncoder().encode(text), backupRetention); })
+        .catch((error) => { if (current) setMessage(String(error)); });
     };
     run();
     const timer = window.setInterval(run, autoBackupMinutes * 60_000);
-    return () => window.clearInterval(timer);
+    return () => { current = false; window.clearInterval(timer); };
   }, [ds, screen, autoBackup, autoBackupEnabled, autoBackupMinutes, backupRetention]);
 
   useEffect(() => {
@@ -163,7 +170,8 @@ export function LocalApp({
     return () => window.clearTimeout(timer);
   }, [ds, date, content, food, screen]);
 
-  const switchVault = (id: string) => {
+  const switchVault = async (id: string) => {
+    await ds.waitForIdle();
     clearNlpSession();
     ds.lock();
     clearSensitiveClipboard();
@@ -172,7 +180,8 @@ export function LocalApp({
     setScreen('unlock');
   };
 
-  const createVault = () => {
+  const createVault = async () => {
+    await ds.waitForIdle();
     clearNlpSession();
     ds.lock();
     const id = crypto.randomUUID();
@@ -185,6 +194,7 @@ export function LocalApp({
   };
 
   const deleteCurrentVault = async () => {
+    await ds.waitForIdle();
     clearNlpSession();
     await ds.wipe();
     const remaining = removeVaultId(activeId ?? '');
@@ -198,6 +208,7 @@ export function LocalApp({
   const create = async () => {
     try {
       const made = await ds.create(password);
+      beginNlpSession(activeId ?? 'default');
       if (!activeId) {
         setActiveId('default');
         setVaultIds(addVaultId('default'));
@@ -208,18 +219,24 @@ export function LocalApp({
     } catch (error) { setMessage(String(error)); }
   };
 
-  const unlock = async () => {
+  const unlock = async (method: 'password' | 'recovery' = 'password') => {
+    if (unlockingRef.current) return;
+    unlockingRef.current = true;
+    const secret = method === 'recovery' ? recoveryKey : password;
     const delay = failureCount >= 2 ? Math.min(5000, 500 * 2 ** (failureCount - 2)) : 0;
     if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
     try {
-      await ds.unlock(password);
+      if (method === 'recovery') await ds.unlockRecovery(secret);
+      else await ds.unlock(secret);
       beginNlpSession(activeId ?? 'default');
       setFailureCount(0);
       setScreen('dashboard');
       setMessage('');
     } catch {
       setFailureCount((n) => n + 1);
-      setMessage('Incorrect password or recovery key.');
+      setMessage(method === 'recovery' ? 'Incorrect recovery key.' : 'Incorrect password.');
+    } finally {
+      unlockingRef.current = false;
     }
   };
 
@@ -306,7 +323,7 @@ export function LocalApp({
         {ds.isUnlocked() && (
           <div className="flex gap-2">
             <Button onClick={createVault}>New vault</Button>
-            <Button onClick={() => { clearNlpSession(); ds.lock(); clearSensitiveClipboard(); setScreen('unlock'); }}>Lock vault</Button>
+            <Button onClick={() => { void ds.waitForIdle().then(() => { clearNlpSession(); ds.lock(); clearSensitiveClipboard(); setScreen('unlock'); }).catch((error) => setMessage(String(error))); }}>Lock vault</Button>
           </div>
         )}
       </header>
@@ -316,7 +333,7 @@ export function LocalApp({
         <Card>
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor="vault-select">Vault</Label>
-            <select id="vault-select" value={activeId ?? ''} onChange={(e) => switchVault(e.target.value)} className="rounded-xl border p-2">
+            <select id="vault-select" value={activeId ?? ''} onChange={(e) => void switchVault(e.target.value)} className="rounded-xl border p-2">
               {vaultIds.map((id) => <option key={id} value={id}>{id.slice(0, 12)}</option>)}
             </select>
             <Button onClick={createVault}>New vault</Button>
@@ -357,7 +374,7 @@ export function LocalApp({
             <div><Label htmlFor="unlock-password">Password</Label><Input id="unlock-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
             <Button onClick={() => void unlock()}>Unlock</Button>
             <div><Label htmlFor="unlock-recovery">Recovery key</Label><Input id="unlock-recovery" value={recoveryKey} onChange={(e) => setRecoveryKey(e.target.value)} /></div>
-            <Button onClick={() => void unlock()}>Unlock with recovery key</Button>
+            <Button onClick={() => void unlock('recovery')}>Unlock with recovery key</Button>
           </div>
         </Card>
       )}
@@ -386,7 +403,7 @@ export function LocalApp({
             </Card>
           )}
           {screen === 'dashboard' && <DashboardScreen source={dashboardSource} isLocal onNavigate={(t) => setScreen(t === '/journal' ? 'journal' : t === '/trackers' ? 'trackers' : t === '/capsules' ? 'capsules' : 'collections')} />}
-          {screen === 'journal' && <JournalScreen source={journalSource} collectionSource={ds} />}
+          {screen === 'journal' && <JournalScreen source={journalSource} trackerSource={ds} collectionSource={ds} />}
           {screen === 'trackers' && <TrackerHub source={ds} />}
           {screen === 'capsules' && <TimeCapsuleScreen source={ds} journalSource={journalSource} />}
           {screen === 'collections' && <CollectionsScreen source={ds} />}

@@ -2,6 +2,8 @@
 
 Status: **Approved roadmap; implementation in progress. See current status below.**. This document does not deploy, tag or publish anything. It supersedes the "parked" language in earlier docs: native mobile is permanently removed and must never be reintroduced.
 
+> **Superseding rules (read first).** The permanent product rules in `AGENTS.md` override every historical AI reference in this plan. The generated-AI subsystem described in §4.8, §5, §6, §8 and the original Phase 8 was **permanently removed**; no AI runtime, model, generated-state record (`0007_ai_state`) or cloud inference exists or may be added without explicit product-owner approval. It is replaced by seven deterministic, default-disabled, in-memory-only lightweight NLP utilities (Phase 9). Sections 3-8 remain as the historical baseline record; do not implement their AI items.
+
 ## 1. Objective and scope
 
 Transform Memoirly into a complete, premium, privacy-first journaling, memory and life-tracking application while preserving its identity: **a private diary that belongs entirely to the user**.
@@ -303,3 +305,20 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 - Tests: `nlp-algorithms.test.ts` (17) and `nlp-integration.test.tsx` (9); local/server NLP Playwright specs. Benchmarks: `scripts/benchmark-nlp.ts` over 100/1,000/10,000 synthetic entries (results in `test-results/nlp-benchmark.json`).
 - Documentation: AGENTS.md, README.md and SECURITY_CHECKLIST.md updated with the feature matrix and privacy boundaries.
 
+
+## Phase 9 - product audit and hardening (completed on Windows)
+
+Privacy, security, state-machine, feature-acceptance, NLP, data-integrity, UI, performance and documentation audits were run against the Phase 9 baseline (`8b428f6`). Fixes applied (root causes, no new frameworks):
+
+- **P1** Offline outbox rows are now owner-scoped (`outbox-v2` store with `['owner','date']` key); the legacy store is retained but never read, so a shared browser profile cannot flush one account's ciphertext under another. Flush is cancelled on logout/lock. Session login/logout wires `setOutboxOwner`.
+- **P1** Local "Unlock with recovery key" now calls `unlockRecovery(key)` instead of the password path; double-click unlock is guarded.
+- **P1** Day One ZIP image import no longer uses Node `Buffer`; browser-safe `btoa` is used (Vitest previously masked the browser crash).
+- **P2** Vault lock/switch/create/delete wait for in-flight transitions (`waitForIdle`) so actions are not silently rejected by `guardedTransition`; auto-backup discards results after a vault switch; failed `wipe()` no longer leaves a stuck unlocked UI.
+- **P2** Journal list/search use a sequence guard against stale results; saving uses an in-flight guard; spelling offsets are invalidated on any content change; tracker edits preserve the original date; meal analytics respect the date range; Annual Wrapped receives the local tracker source; lock handling clears capsule titles; tracker lock listeners and StrictMode lifecycle are fixed; tracker required fields are enforced without breaking date fallbacks.
+- **P2** Redis login-state consumption uses an atomic GET+DEL Lua script; Tauri backup paths are validated (absolute, no traversal); blob writes/batches enforce the 50 MB cap at the native boundary.
+- **P3** Language compatibility is now an explicit user-visible action; progress bars expose `role="progressbar"`; themed borders replace disappearing black borders across dark/sepia/AMOLED; heatmap uses chronological order; portability and roadmap docs no longer contradict implementation.
+- NLP performance: `RankingIndex` tokenizes once per vault and reuses tokens for BM25/TF-IDF (cached 10k searches ~394 ms/421 ms vs ~1109 ms/1035 ms uncached); suggestions scan the compact dictionary by edit distance (~25-60 ms vs ~1.7 s edit-2 enumeration). Search remains in memory, generation-checked and cleared on lock.
+
+Verification: workspace typecheck, lint, crypto 14, vault 92, API 71, web 153, local E2E 19, server E2E 31, Rust fmt/clippy/4 tests, production/local/tauri builds, bundle separation, fresh Windows NSIS installer (2,755,360 bytes = 2.76 MB = 2.63 MiB), benchmark 100/1k/10k in `test-results/nlp-benchmark.json`.
+
+**Platform limits (honest):** only Windows installer was built and executed here. macOS (arm64/x64) and Linux (deb) installers, installed-app behavior, real hardware keys/biometrics and deployed-server behavior remain owner/CI verification tasks; they are NOT claimed as passed.

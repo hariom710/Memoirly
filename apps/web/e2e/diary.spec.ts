@@ -103,12 +103,12 @@ test('offline outbox stores ciphertext only and syncs on reconnect', async ({ pa
 
   const storage = await page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('memoirly', 1);
+      const open = indexedDB.open('memoirly', 2);
       open.onsuccess = () => resolve(open.result);
       open.onerror = () => reject(open.error);
     });
     const outbox = await new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
-      const request = database.transaction('outbox', 'readonly').objectStore('outbox').getAll();
+      const request = database.transaction('outbox-v2', 'readonly').objectStore('outbox-v2').getAll();
       request.onsuccess = () => resolve(request.result as Array<Record<string, unknown>>);
       request.onerror = () => reject(request.error);
     });
@@ -129,11 +129,11 @@ test('offline outbox stores ciphertext only and syncs on reconnect', async ({ pa
   await expect.poll(async () => {
     return page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve) => {
-        const open = indexedDB.open('memoirly', 1);
+        const open = indexedDB.open('memoirly', 2);
         open.onsuccess = () => resolve(open.result);
       });
       return new Promise<number>((resolve) => {
-        const request = database.transaction('outbox', 'readonly').objectStore('outbox').count();
+        const request = database.transaction('outbox-v2', 'readonly').objectStore('outbox-v2').count();
         request.onsuccess = () => resolve(request.result);
       });
     });

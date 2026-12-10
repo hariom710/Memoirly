@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NewEntryInput } from '@memoirly/vault';
 import type { JournalFilters, JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
-import { entrySummary, emotionalTone, suggestedTags, RankingIndex, isFresh } from '../lib/nlp-runtime.js';
+import { entrySummary, emotionalTone, suggestedTags, RankingIndex, isFresh, languageCompatibility } from '../lib/nlp-runtime.js';
 import { isNlpEnabled } from '../lib/nlp-settings.js';
-import type { ToneResult } from '../lib/nlp-runtime.js';
+import type { ToneResult, LanguageResult } from '../lib/nlp-runtime.js';
 import { CONTENT_FORMAT } from '../lib/markdown.js';
 import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
 import { Button, Card, Input, Label } from './ui.js';
@@ -73,21 +73,29 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   const [summary, setSummary] = useState<string | null>(null);
   const [related, setRelated] = useState<{ label: string; id: string; score: number }[] | null>(null);
   const [relatedForId, setRelatedForId] = useState<string | null>(null);
+  const [languageResult, setLanguageResult] = useState<LanguageResult | null>(null);
+  const [loading, setLoading] = useState(true);
 
+  const refreshSeq = useRef(0);
+  const savingRef = useRef(false);
   const refresh = useCallback(() => {
+    const seq = ++refreshSeq.current;
     source.listEntries()
       .then(async (entries) => {
+        const all = entries.some((entry) => (entry.attachments ?? []).length > 0)
+          ? await source.listAttachments() : [];
+        if (seq !== refreshSeq.current) return;
         setJournal(entries);
+        setLoading(false);
         const map: Record<string, AttachmentItem[]> = {};
         for (const entry of entries) {
           const ids = entry.attachments ?? [];
           if (!ids.length) continue;
-          const all = await source.listAttachments();
           map[entry.id] = all.filter((item) => ids.includes(item.id));
         }
         setEntryAttachments(map);
       })
-      .catch((error) => setMessage(String(error)));
+      .catch((error) => { if (seq === refreshSeq.current) setMessage(String(error)); });
   }, [source]);
 
   useEffect(() => { refresh(); }, [source, refresh]);
@@ -103,6 +111,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
     setSummary(null);
     setRelated(null);
     setRelatedForId(null);
+    setLanguageResult(null);
   }, [source]);
 
   // Tag suggestions from actual entry content; manually entered tags are kept.
@@ -180,7 +189,8 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   };
 
   const saveEditor = async () => {
-    if (!editor) return;
+    if (!editor || savingRef.current) return;
+    savingRef.current = true;
     const attachments = [...editor.attachments, ...editor.pending];
     const input: NewEntryInput = {
       title: editor.title,
@@ -205,6 +215,8 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
     } catch (error) {
       setSaveStatus('Error');
       setMessage(String(error));
+    } finally {
+      savingRef.current = false;
     }
   };
 
@@ -224,6 +236,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   };
 
   const runSearch = () => {
+    const seq = ++refreshSeq.current;
     if (isNlpEnabled('search')) {
       const query = (filters.query ?? '').trim();
       const result = rankingIndex.rankedSearch(query, 50);
@@ -233,6 +246,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
         // Keep the existing structural filters from the source, then order by BM25 score.
         source.queryEntries({ ...filters, query: undefined })
           .then((entries) => {
+            if (seq !== refreshSeq.current) return;
             const allowed = new Set(entries.map((entry) => entry.id));
             const ordered = result.value
               .filter((item) => allowed.has(item.id) && ids.has(item.id))
@@ -240,13 +254,21 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
               .filter((entry): entry is JournalRecord => Boolean(entry));
             setJournal(ordered);
           })
-          .catch((error) => setMessage(String(error)));
+          .catch((error) => { if (seq === refreshSeq.current) setMessage(String(error)); });
         return;
       }
     }
-    source.queryEntries(filters).then(setJournal).catch((error) => setMessage(String(error)));
+    source.queryEntries(filters)
+      .then((entries) => { if (seq === refreshSeq.current) setJournal(entries); })
+      .catch((error) => { if (seq === refreshSeq.current) setMessage(String(error)); });
   };
   const clearFilters = () => { setFilters({}); setRelated(null); setRelatedForId(null); refresh(); };
+
+  const runLanguageCheck = () => {
+    if (!editor) return;
+    const result = languageCompatibility(editor.content);
+    if (result && isFresh(result)) setLanguageResult(result.value);
+  };
 
   const runTone = () => {
     if (!editor) return;
@@ -450,7 +472,8 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
 
         <Card className="p-5">
           <h2 className="mb-3 text-xl font-semibold">Entries</h2>
-          {journal.length === 0 && <p className="text-sm text-muted">No entries yet.</p>}
+          {loading && <p role="status" className="text-sm text-muted">Loading entries…</p>}
+          {!loading && journal.length === 0 && <p className="text-sm text-muted">No entries yet.</p>}
           <div className="space-y-3">
             {journal.map((entry) => {
               const items = entryAttachments[entry.id] ?? [];
@@ -599,12 +622,22 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
             </div>
             {showWords && <p className="text-xs text-muted">{source.wordCount({ date, content: editor.content, food: editor.food, updatedAt: '' })} words</p>}
             <div className="flex flex-wrap gap-2" data-testid="nlp-editor-actions">
+              {isNlpEnabled('language') && <Button onClick={runLanguageCheck}>Check language</Button>}
               {isNlpEnabled('sentiment') && <Button onClick={runTone}>Emotional tone</Button>}
               {isNlpEnabled('summaries') && <Button onClick={() => runSummary(editor.content)}>Summarize</Button>}
-              <Button onClick={() => void saveEditor()}>Save entry</Button>
+              <Button onClick={() => void saveEditor()} disabled={saveStatus === 'Saving…'}>Save entry</Button>
               {editor.id && <Button onClick={() => { void source.saveDraft(date, { content: editor.content, title: editor.title }).then(() => setMessage('Draft saved encrypted.')).catch((e) => setMessage(String(e))); }}>Save draft</Button>}
               <Button className="bg-lavender text-ink" onClick={discardEditor}>Cancel</Button>
             </div>
+            {languageResult && (
+              <div className="mt-3 rounded-xl border border-black/5 bg-lavender/40 p-3 text-sm" data-testid="language-result">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong>Language: {languageResult.language}</strong>
+                  <Button className="px-2 py-1 text-xs" onClick={() => setLanguageResult(null)}>Dismiss</Button>
+                </div>
+                <p className="mt-1 text-xs text-muted">{languageResult.note}</p>
+              </div>
+            )}
             {tone && (
               <div className="mt-3 rounded-xl border border-black/5 bg-lavender/40 p-3 text-sm" data-testid="tone-result">
                 <div className="flex flex-wrap items-center gap-2">

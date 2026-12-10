@@ -7,6 +7,26 @@ use tauri::Manager;
 
 /// Bounded replacement for the old 5 MB gate: 512 MB total, still enforced on file I/O.
 const MAX_BACKUP_BYTES: usize = 512 * 1024 * 1024;
+/// Attachments are capped at 50 MB in the web/server layers; enforce the same
+/// bound at the native boundary so a compromised webview cannot fill the disk.
+const MAX_BLOB_BYTES: usize = 50 * 1024 * 1024;
+
+/// Backup paths come from a native dialog. Reject non-absolute or traversal
+/// paths as defense in depth; the dialog already guarantees a user choice.
+fn validate_backup_path(path: &str) -> Result<&std::path::Path, String> {
+    if path.is_empty() || path.contains('\0') {
+        return Err("Invalid backup path".to_string());
+    }
+    let candidate = std::path::Path::new(path);
+    if !candidate.is_absolute()
+        || candidate
+            .components()
+            .any(|c| c == std::path::Component::ParentDir)
+    {
+        return Err("Backup path must be absolute and contain no '..'".to_string());
+    }
+    Ok(candidate)
+}
 
 fn store(app: &tauri::AppHandle) -> Result<BlobStore, String> {
     let dir: PathBuf = app
@@ -26,6 +46,9 @@ fn blob_read(app: tauri::AppHandle, name: String) -> Result<Option<Vec<u8>>, Str
 
 #[tauri::command]
 fn blob_write(app: tauri::AppHandle, name: String, bytes: Vec<u8>) -> Result<(), String> {
+    if bytes.len() > MAX_BLOB_BYTES {
+        return Err("Record is too large".to_string());
+    }
     store(&app)?.write(&name, bytes)
 }
 
@@ -41,6 +64,9 @@ fn blob_list(app: tauri::AppHandle) -> Result<Vec<String>, String> {
 
 #[tauri::command]
 fn blob_batch(app: tauri::AppHandle, ops: Vec<BlobOp>) -> Result<(), String> {
+    if ops.iter().any(|op| op.bytes.len() > MAX_BLOB_BYTES) {
+        return Err("Record is too large".to_string());
+    }
     store(&app)?.batch(ops)
 }
 
@@ -54,12 +80,12 @@ fn backup_save(path: String, bytes: Vec<u8>) -> Result<(), String> {
     if bytes.len() > MAX_BACKUP_BYTES {
         return Err("Backup file is too large".to_string());
     }
-    std::fs::write(&path, bytes).map_err(|e| e.to_string())
+    std::fs::write(validate_backup_path(&path)?, bytes).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn backup_open(path: String) -> Result<Vec<u8>, String> {
-    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(validate_backup_path(&path)?).map_err(|e| e.to_string())?;
     if bytes.len() > MAX_BACKUP_BYTES {
         return Err("Backup file is too large".to_string());
     }

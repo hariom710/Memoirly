@@ -42,7 +42,9 @@ export function DataPortabilityScreen({ source, extraRecords = [] }: {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const clear = () => { setPreview(null); setOutcome(null); setError(''); setProgress(null); };
-  watchLockEvents(() => { setText(''); setPreview(null); setProgress(null); controller.current?.abort(); });
+  useEffect(() => watchLockEvents(() => {
+    setText(''); setPreview(null); setProgress(null); controller.current?.abort();
+  }), []);
 
   const readFile = async (file: File) => {
     try {

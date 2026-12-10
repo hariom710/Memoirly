@@ -94,6 +94,10 @@
   color-scheme: dark;
 }
 
+/* Older screens use Tailwind's black-alpha border utilities; map them to the
+   active theme token so dark, sepia and AMOLED surfaces keep visible borders. */
+.border-black\/5, .border-black\/10 { border-color: var(--m-border); }
+
 [data-accent="blue"] { --m-accent: #3b82c4; --m-accent-dark: #2d6aa3; --m-accent-soft: #e8f2fb; }
 [data-accent="rose"] { --m-accent: #b45f79; --m-accent-dark: #974a63; --m-accent-soft: #fbeaf0; }
 [data-accent="mint"] { --m-accent: #46896f; --m-accent-dark: #357058; --m-accent-soft: #e7f4ee; }

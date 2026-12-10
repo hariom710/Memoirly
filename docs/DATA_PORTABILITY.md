@@ -15,7 +15,7 @@ Open **Data** from the main navigation (local desktop and server web). The scree
 | Readable JSON | Yes | Yes | entries + tracker records + collections + milestone records, tags/category/favourite/pinned/attachments metadata | Versioned `memoirly-portability/v1`; not an encrypted backup |
 | HTML | Yes (sanitized to text) | Yes (standalone) | text formatting flattened to text on import; dates/titles on export | Scripts, event handlers, embeds and unsafe URLs removed; no remote fetches |
 | PDF | No | Yes | selected entries, title, date, page numbers, A4/Letter via Memory Book | Fonts are bundled/system; full Unicode coverage is not claimed |
-| Day One | Yes (JSON only) | No | text, creation date, tags, starred/favourite | Encrypted or undocumented Day One archive formats are not supported |
+| Day One | Yes (JSON only) | No | text, creation date, tags, starred/favourite | Day One .zip archives with JSON entries and photos are supported (bounded size/path validation) |
 | Obsidian | Yes (Markdown notes) | Yes (portable Markdown) | frontmatter, tags, note text | Nested folder trees, wiki link resolution, plugins, templates and embedded code are not supported |
 
 Encrypted Memoirly backup export/import remains in Settings and is the only format that preserves full encrypted fidelity (attachments, revisions, trash, all record kinds).
@@ -27,7 +27,7 @@ Encrypted Memoirly backup export/import remains in Settings and is the only form
 - Unsafe metadata keys (`__proto__`, `constructor`, `prototype`), unsupported versions/kinds and malformed records are rejected or reported as invalid.
 - Duplicate detection uses a stable content/date fingerprint; retries do not create duplicate records.
 - Cancellation uses an `AbortController`; progress and summaries are shown.
-- No archive extraction, path traversal handling, symlink resolution, ZIP-bomb protection or OCR: archive-based formats are not supported in this increment.
+- Archive import (Day One/Obsidian .zip) validates entry paths, rejects traversal and absolute paths, and enforces file-count/size limits; no OCR or executable extraction is performed.
 
 ## Verification
 

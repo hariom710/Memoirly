@@ -92,7 +92,9 @@ export function AppearanceSettings() {
       <div className="m-glass mt-4 rounded-2xl p-4" aria-label="Appearance preview">
         <p className="font-medium">Live preview</p>
         <p className="text-sm text-muted">Cards, controls and colours update as you choose.</p>
-        <Button className="m-press mt-3 px-4 py-2 text-sm">Preview button</Button>
+        <Button className="m-press mt-3 px-4 py-2 text-sm" onClick={() => update({ density: value.density === 'comfortable' ? 'compact' : 'comfortable' })}>
+          Toggle density
+        </Button>
       </div>
 
       <div className="mt-4 flex gap-2">

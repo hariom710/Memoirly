@@ -163,7 +163,7 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
             <Card className="p-5">
               <h3 className="m-title mb-3">Writing activity</h3>
               <div className="grid grid-cols-7 gap-1" data-testid="heatmap">
-                {Object.entries(stats.heatmap).slice(-70).map(([day, n]) => (
+                {Object.entries(stats.heatmap).sort(([a], [b]) => a.localeCompare(b)).slice(-70).map(([day, n]) => (
                   <span key={day} title={`${day}: ${n} entries`} aria-label={`${day}: ${n} entries`} className="aspect-square rounded-md bg-lavender text-center text-xs" style={{ opacity: Math.min(1, 0.25 + n * 0.25) }}>{n}</span>
                 ))}
               </div>

@@ -52,17 +52,15 @@ export function bm25Search(
   query: string,
   entries: Bm25Entry[],
   k1: number = BM25_K1,
-  b: number = BM25_B
+  b: number = BM25_B,
+  pretokenized?: string[][]
 ): { id: string; score: number; snippet: string }[] {
   if (!query || query.length === 0 || !entries || entries.length === 0) return [];
 
   const N: number = entries.length;
 
-  // Tokenize all documents
-  const docTokens: string[][] = entries.map((entry) => {
-    const content: string = entry.content || '';
-    return tokenizeDoc(content);
-  });
+  // Reuse pre-tokenized documents when a caller maintains a vault-scoped index.
+  const docTokens: string[][] = pretokenized ?? entries.map((entry) => tokenizeDoc(entry.content || ''));
 
   // Compute average document length
   const docLengths: number[] = docTokens.map((tokens) => tokens.length) as number[];

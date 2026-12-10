@@ -56,8 +56,8 @@ export function ProgressBar({ value, max = 100, className = '' }: { value: numbe
   const baseClass = 'm-progress w-full rounded-full bg-surface border border-black/10 h-2 overflow-hidden';
   const barClass = 'm-progress-bar bg-brand h-full transition-colors duration-300 ease-in-out';
   return (
-    <div className={baseClass + ' ' + className}>
-      <div className={barClass} style={{ width: percentage + '%' }} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}></div>
+    <div className={baseClass + ' ' + className} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
+      <div className={barClass} style={{ width: percentage + '%' }}></div>
     </div>
   );
 }

@@ -59,11 +59,12 @@ export function tfIdfSearch(
   query: string,
   entries: TfIdfEntry[],
   numResults: number = 5,
+  pretokenized?: string[][],
 ): Array<{ id: string; score: number; snippet: string }> {
   if (!query || !query.trim() || entries.length === 0) return [];
 
   const N = entries.length;
-  const docTokens: string[][] = entries.map((entry) =>
+  const docTokens: string[][] = pretokenized ?? entries.map((entry) =>
     extractTokens(entry.content ?? '').map((token) => token.toLowerCase()),
   );
 

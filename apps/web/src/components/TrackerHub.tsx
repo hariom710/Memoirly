@@ -16,10 +16,14 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  // Avoid late async writes after unmount (a source of parallel-test flakes).
+  // Avoid late async writes after unmount. Reset on mount so StrictMode's
+  // setup → cleanup → setup cycle cannot leave the flag permanently false.
   const alive = useRef(true);
   const refreshSeq = useRef(0);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
   const refresh = useCallback(() => {
     const seq = ++refreshSeq.current;
@@ -37,12 +41,21 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
   }), []);
 
   const submit = async () => {
+    const missing = config.fields.filter((f) => f.required && !String(form[f.key] ?? '').trim());
+    if (missing.length) { setMessage(`Please fill in: ${missing.map((f) => f.label).join(', ')}`); return; }
     try {
       setMessage('Saving…');
       if (editing) {
         const original = rows.find((r) => r.id === editing);
         if (!original) throw new Error('Record not found');
-        const value = { ...original.value, ...config.fromForm(form), createdAt: original.value.createdAt };
+        // Preserve the record's original date; fromForm uses today() for
+        // trackers without a date field and must not rewrite analytics dates.
+        const value = {
+          ...original.value,
+          ...config.fromForm(form),
+          date: original.value.date,
+          createdAt: original.value.createdAt,
+        };
         await source.updateTrackerRecord(editing, config.kind, value);
         setMessage(`${config.label} updated.`);
       } else {
@@ -85,13 +98,13 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
             <div key={field.key}>
               <Label htmlFor={`tracker-${field.key}`}>{field.label}</Label>
               {field.type === 'textarea' ? (
-                <textarea id={`tracker-${field.key}`} aria-label={field.label} className="w-full rounded-xl border p-2"
+                <textarea id={`tracker-${field.key}`} aria-label={field.label} required={field.required} className="w-full rounded-xl border p-2"
                   value={str(form[field.key])} onChange={(e) => setForm({ ...form, [field.key]: e.target.value })} />
               ) : field.type === 'checkbox' ? (
                 <input id={`tracker-${field.key}`} aria-label={field.label} type="checkbox" checked={Boolean(form[field.key])}
                   onChange={(e) => setForm({ ...form, [field.key]: e.target.checked })} />
               ) : (
-                <Input id={`tracker-${field.key}`} aria-label={field.label} type={field.type} placeholder={field.placeholder}
+                <Input id={`tracker-${field.key}`} aria-label={field.label} required={field.required} type={field.type} placeholder={field.placeholder}
                   value={str(form[field.key])} onChange={(e) => setForm({ ...form, [field.key]: field.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value })} />
               )}
             </div>

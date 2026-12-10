@@ -398,7 +398,14 @@ export async function readArchive(data: Uint8Array): Promise<ArchiveFile[]> {
 /** Day One archive: JSON entries plus referenced photos as embedded data URLs. */
 export async function parseDayOneArchive(data: Uint8Array, defaultDate: string): Promise<Preview> {
   const files = await readArchive(data);
-  const images = new Map(files.filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f.path) && f.bytes).map((f) => [f.path, `data:${f.path.endsWith('.png') ? 'image/png' : 'image/jpeg'};base64,${Buffer.from(f.bytes!).toString('base64')}`]));
+  const toBase64 = (bytes: Uint8Array): string => {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+  };
+  const images = new Map(files.filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f.path) && f.bytes).map((f) => [f.path, `data:${f.path.endsWith('.png') ? 'image/png' : 'image/jpeg'};base64,${toBase64(f.bytes!)}`]));
   const records: PortableRecord[] = [];
   const invalid: Preview['invalid'] = [];
   let index = 0;

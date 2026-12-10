@@ -304,9 +304,11 @@ export default function Diary() {
 
   // Flush pending rows; conflicted rows are never retried automatically.
   useEffect(() => {
+    let cancelled = false;
     const flush = async () => {
-      if (!navigator.onLine || !keys) return;
+      if (!navigator.onLine || !keys || cancelled) return;
       for (const write of rowsToFlush(await pendingWrites())) {
+        if (cancelled) return;
         try {
           // A row without a base version means "I created this": if the server
           // has an entry now, someone else wrote it first — conflict, not overwrite.
@@ -333,7 +335,9 @@ export default function Diary() {
             },
             write.version ? `"${write.version}"` : undefined,
           );
+          if (cancelled) return;
           await clearWrite(write.date);
+          if (cancelled) return;
           queryClient.setQueryData(['entry', write.date, username], data);
         } catch (error) {
           if (!(error instanceof ApiError && error.status === 409)) break;
@@ -373,7 +377,7 @@ export default function Diary() {
     };
     void flush();
     window.addEventListener('online', flush);
-    return () => window.removeEventListener('online', flush);
+    return () => { cancelled = true; window.removeEventListener('online', flush); };
   }, [queryClient, username, selectedDate, keys]);
 
   const resolveKeep = async (mode: 'mine' | 'both') => {

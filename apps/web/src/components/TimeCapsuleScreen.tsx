@@ -56,6 +56,7 @@ export function TimeCapsuleScreen({ source, journalSource }: { source: CapsuleSo
   // Clear decrypted state and previews when the vault locks
   useEffect(() => watchLockEvents(() => {
     setCapsules([]); setTrash([]); setLetter(''); setAttachments([]);
+    setTitle(''); setOpeningDate('');
     setEditing(null); setConfirmOpen(null); setConfirmDelete(null);
     setStatus('loading'); setMessage('Vault locked.');
   }), []);

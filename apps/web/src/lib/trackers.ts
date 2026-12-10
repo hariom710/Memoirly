@@ -36,7 +36,7 @@ export const TRACKERS: TrackerConfig[] = [
   {
     id: 'mood', label: 'Mood', kind: MOOD_KIND,
     fields: [
-      { key: 'date', label: 'Date', type: 'date', required: true },
+      { key: 'date', label: 'Date', type: 'date' },
       { key: 'mood', label: 'Mood', type: 'text', required: true },
       { key: 'intensity', label: 'Intensity', type: 'number' },
       { key: 'notes', label: 'Notes', type: 'textarea' },
@@ -114,7 +114,7 @@ export const TRACKERS: TrackerConfig[] = [
   {
     id: 'dream', label: 'Dream', kind: DREAM_KIND,
     fields: [
-      { key: 'date', label: 'Date', type: 'date', required: true },
+      { key: 'date', label: 'Date', type: 'date' },
       { key: 'recall', label: 'Recall', type: 'textarea' },
       { key: 'fragments', label: 'Fragments', type: 'textarea' },
       { key: 'lucid', label: 'Lucid', type: 'checkbox' },
@@ -137,7 +137,15 @@ export const TRACKERS: TrackerConfig[] = [
     fromForm: (f) => ({ date: today(), amount: Number(f.amount), currency: str(f.currency), category: str(f.category) || undefined, vendor: str(f.vendor) || undefined, createdAt: new Date().toISOString() }),
     toForm: (v) => ({ amount: v.amount, currency: str(v.currency), category: str(v.category), vendor: str(v.vendor) }),
     title: (v) => `${Number(v.amount) || 0} ${str(v.currency)} · ${str(v.category) || 'expense'}`,
-    stat: (v) => `${v.reduce((a, x) => a + Number(x.amount || 0), 0).toFixed(2)} total`,
+    stat: (v) => {
+      const byCurrency = new Map<string, number>();
+      for (const row of v) {
+        const currency = str(row.currency) || '—';
+        byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + Number(row.amount || 0));
+      }
+      const parts = [...byCurrency].map(([currency, total]) => `${total.toFixed(2)} ${currency}`);
+      return parts.length ? `${parts.join(' · ')} total` : '0 total';
+    },
   },
   {
     id: 'task', label: 'Daily Tasks', kind: TASK_KIND,
@@ -156,7 +164,7 @@ export const TRACKERS: TrackerConfig[] = [
   {
     id: 'timeline', label: 'Life Timeline', kind: TIMELINE_KIND,
     fields: [
-      { key: 'date', label: 'Date', type: 'date', required: true },
+      { key: 'date', label: 'Date', type: 'date' },
       { key: 'event', label: 'Event', type: 'text', required: true },
       { key: 'description', label: 'Description', type: 'textarea' },
     ],

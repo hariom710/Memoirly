@@ -42,12 +42,12 @@ async function settledValue(page: Page, expected: string) {
 async function outboxRows(page: Page): Promise<Array<Record<string, unknown>>> {
   return page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('memoirly', 1);
+      const open = indexedDB.open('memoirly', 2);
       open.onsuccess = () => resolve(open.result);
       open.onerror = () => reject(open.error);
     });
     return new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
-      const request = database.transaction('outbox', 'readonly').objectStore('outbox').getAll();
+      const request = database.transaction('outbox-v2', 'readonly').objectStore('outbox-v2').getAll();
       request.onsuccess = () => resolve(request.result as Array<Record<string, unknown>>);
       request.onerror = () => reject(request.error);
     });

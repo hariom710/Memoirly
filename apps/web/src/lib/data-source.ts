@@ -221,6 +221,14 @@ export class LocalDataSource implements DataSource {
     }
   }
 
+  /** Wait until no vault transition is in flight. UI callers await this before
+   * locking or switching so user actions are never silently rejected. */
+  async waitForIdle(): Promise<void> {
+    while (this.vaultTransitionState !== 'IDLE') {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+
   isUnlocked(): boolean {
     return this.vault !== null;
   }

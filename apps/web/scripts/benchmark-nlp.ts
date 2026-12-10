@@ -9,9 +9,21 @@ import { tfIdfSearch } from '../src/lib/tfidf.js';
 import { summarize } from '../src/lib/textrank.js';
 import { rake, tagSuggestions } from '../src/lib/rake.js';
 import { analyseSentiment } from '../src/lib/sentiment.js';
-import { spellingIssues } from '../src/lib/nlp-runtime.js';
+import { spellingIssues, RankingIndex } from '../src/lib/nlp-runtime.js';
 import { detectLanguage } from '../src/lib/language.js';
 import { DICTIONARY_SIZE } from '../src/lib/spell-check.js';
+import { saveNlpSettings, DEFAULT_NLP_SETTINGS } from '../src/lib/nlp-settings.js';
+
+// Minimal localStorage shim so the Node benchmark exercises the same
+// enabled-feature code paths as the browser (all features on for measuring).
+const store = new Map<string, string>();
+(globalThis as { localStorage?: unknown }).localStorage = {
+  getItem: (key: string) => store.get(key) ?? null,
+  setItem: (key: string, value: string) => { store.set(key, value); },
+  removeItem: (key: string) => { store.delete(key); },
+  clear: () => { store.clear(); },
+};
+saveNlpSettings({ ...DEFAULT_NLP_SETTINGS, search: true, related: true });
 
 interface Entry { id: string; content: string; title: string }
 
@@ -62,13 +74,19 @@ for (const count of [100, 1_000, 10_000]) {
   const tone = measure(() => analyseSentiment(sample.content));
   const spelling = measure(() => spellingIssues(sample.content));
   const language = measure(() => detectLanguage(sample.content));
+  // Cached vault-scoped index (the path used by the actual UI).
+  const index = new RankingIndex(entries);
+  const bm25Cached = measure(() => index.rankedSearch(query));
+  const tfidfCached = measure(() => index.relatedMemories(entries[1]!.id));
 
   const heapAfter = process.memoryUsage().heapUsed;
   const run = {
     entries: count,
     bm25Ms: Number(bm25.ms.toFixed(2)),
+    bm25CachedMs: Number(bm25Cached.ms.toFixed(2)),
     bm25Results: bm25.value.length,
     tfidfMs: Number(tfidf.ms.toFixed(2)),
+    tfidfCachedMs: Number(tfidfCached.ms.toFixed(2)),
     tfidfResults: tfidf.value.length,
     textRankMs: Number(summary.ms.toFixed(2)),
     rakeMs: Number(rakeRun.ms.toFixed(2)),

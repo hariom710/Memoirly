@@ -67,7 +67,8 @@ describe('Phase 3 tracker local integration (11 modules)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
       const first = tracker.fields[0]!;
       const input = screen.getByLabelText(first.label) as HTMLInputElement | HTMLTextAreaElement;
-      fireEvent.change(input, { target: { value: 'edited-value' } });
+      const editedValue = first.type === 'date' ? '2026-06-02' : first.type === 'number' ? '6' : first.type === 'time' ? '23:00' : 'edited-value';
+      fireEvent.change(input, { target: { value: editedValue } });
       fireEvent.click(screen.getByRole('button', { name: 'Update' }));
       await waitFor(() => expect(screen.getByText(/updated/i)).toBeInTheDocument());
 

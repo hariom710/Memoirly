@@ -128,7 +128,7 @@ export function computeDashboard(data: DashboardData, range: DateRange, today: s
     recentGratitudes: [...gratitudes].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 3),
     recentAchievements: [...milestones].filter((m) => m.achieved).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 3),
     recentEvents: [...timelines].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 3),
-    mealCategories: Object.entries(data.meals.reduce<Record<string, number>>((a, m) => { if (m.category) a[m.category] = (a[m.category] ?? 0) + 1; return a; }, {})),
+    mealCategories: Object.entries(r(data.meals).reduce<Record<string, number>>((a, m) => { if (m.category) a[m.category] = (a[m.category] ?? 0) + 1; return a; }, {})),
   };
 }
 
