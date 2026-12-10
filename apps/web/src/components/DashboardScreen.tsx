@@ -80,7 +80,7 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
 
   const grids = (key: string, title: string, entries: Array<[string, number]>, to?: string) => card(key, title,
     entries.length === 0 ? <span className="text-sm text-muted">No data in this period.</span> : (
-      <ul data-testid={`${key}-breakdown`}>{entries.slice(0, 8).map(([name, n]) => <li key={name} className="flex justify-between text-sm"><span>{name}</span><span className="tabular-nums">{n}</span></li>)}</ul>
+      <ul data-testid={`${key}-breakdown`}>{entries.slice(0, 8).map(([name, n]) => <li key={name} className="flex justify-between text-sm"><span className="flex items-center gap-2">{key.includes('mood') && <span className="m-mood-dot" data-mood={name.trim().toLowerCase()} aria-hidden="true" />}{name}</span><span className="tabular-nums">{n}</span></li>)}</ul>
     ), to);
 
   return (
@@ -181,7 +181,7 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
           <Card className="p-5">
             <h3 className="m-title mb-3">Quick actions</h3>
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => onNavigate?.("/journal")} className="rounded-xl bg-brand px-4 py-2 text-white">Write in Journal</button>
+              <button onClick={() => onNavigate?.("/journal")} className="rounded-xl bg-brand px-4 py-2 text-on-accent">Write in Journal</button>
               <button onClick={() => onNavigate?.("/trackers")} className="rounded-xl bg-lavender px-4 py-2">Open Trackers</button>
               <button onClick={() => onNavigate?.("/capsules")} className="rounded-xl bg-lavender px-4 py-2">Time Capsules</button>
               <button onClick={() => onNavigate?.("/collections")} className="rounded-xl bg-lavender px-4 py-2">Collections</button>

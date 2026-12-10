@@ -42,7 +42,7 @@ export function AttachmentGallery({
             <span className="truncate" title={item.value.name}>{item.value.name}</span>
             <div className="flex shrink-0 gap-1">
               <button type="button" className="text-brand hover:underline" onClick={() => onOpen(index)}>Preview</button>
-              <button type="button" className="text-red-600 hover:underline" onClick={() => onRemove(item)}>Remove</button>
+              <button type="button" className="text-danger hover:underline" onClick={() => onRemove(item)}>Remove</button>
             </div>
           </div>
         </li>
@@ -130,7 +130,7 @@ export function AttachmentPreviewDialog({
             <Button className="px-3 py-1 text-xs" onClick={onClose} aria-label="Close preview">Close</Button>
           </div>
         </div>
-        {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
         {!url && !error && <p className="p-8 text-center text-sm text-muted">Decrypting preview…</p>}
         {url && category === 'image' && (
           <div className="flex justify-center overflow-auto rounded-2xl bg-black/5 p-2">
@@ -139,7 +139,7 @@ export function AttachmentPreviewDialog({
         )}
         {url && category === 'pdf' && (
           <div className="rounded-2xl border p-2">
-            <p className="mb-2 text-xs text-red-600">Local preview only. PDFs may contain links — do not open untrusted documents.</p>
+            <p className="mb-2 text-xs text-danger">Local preview only. PDFs may contain links — do not open untrusted documents.</p>
             <iframe title={current.value.name} src={url} sandbox="" className="h-[70vh] w-full rounded-xl" />
           </div>
         )}
@@ -283,7 +283,7 @@ export function AudioRecorder({
     <div data-testid="audio-recorder">
     <Card className="p-4">
       <h3 className="mb-2 text-sm font-semibold">Record voice note</h3>
-      {state === 'error' && <p role="alert" className="mb-2 text-xs text-red-600">Microphone unavailable or permission denied.</p>}
+      {state === 'error' && <p role="alert" className="mb-2 text-xs text-danger">Microphone unavailable or permission denied.</p>}
       {state !== 'recording' && state !== 'preview' && (
         <Button className="px-3 py-1 text-xs" onClick={() => void start()}>Record</Button>
       )}

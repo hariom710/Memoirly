@@ -361,7 +361,7 @@ export default function Settings() {
           <Button onClick={rotateRecovery}>Generate a new recovery key</Button>
           {newRecoveryKey && (
             <div className="mt-4">
-              <p className="text-sm text-red-600">Save this now — it will not be shown again.</p>
+              <p className="text-sm text-danger">Save this now — it will not be shown again.</p>
               <pre className="mt-2 break-all rounded-xl bg-lavender p-3 font-mono text-xs">{newRecoveryKey}</pre>
             </div>
           )}
@@ -382,7 +382,7 @@ export default function Settings() {
               Export as readable text
             </Button>
           </div>
-          <p className="mt-3 text-xs text-red-600">
+          <p className="mt-3 text-xs text-danger">
             Warning: “Export as readable text” writes your diary in plain text. Anyone with the file can read it.
           </p>
         </Card>
@@ -397,7 +397,7 @@ export default function Settings() {
             type="file"
             accept="application/json,.json"
             aria-label="Backup file"
-            className="mb-3 block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-brand file:px-4 file:py-2 file:text-white"
+            className="mb-3 block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-brand file:px-4 file:py-2 file:text-on-accent"
             onChange={(event) => void chooseFile(event.target.files?.[0])}
           />
           {preview && (

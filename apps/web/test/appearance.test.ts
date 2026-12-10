@@ -25,4 +25,24 @@ describe('Phase 6 appearance tokens', () => {
     expect(resetAppearance()).toEqual(DEFAULT_APPEARANCE);
     expect(localStorage.length).toBe(0);
   });
+
+  it('ships Emotional Harmony as the default palette', () => {
+    expect(DEFAULT_APPEARANCE.palette).toBe('harmony');
+    expect(document.documentElement.dataset.palette).toBe('harmony');
+  });
+
+  it('persists and applies a named palette', () => {
+    saveAppearance({ ...DEFAULT_APPEARANCE, palette: 'sage', theme: 'light' });
+    expect(loadAppearance().palette).toBe('sage');
+    expect(document.documentElement.dataset.palette).toBe('sage');
+  });
+
+  it('maps preferences saved before palettes existed without losing light/dark intent', () => {
+    localStorage.setItem('memoirly-appearance', JSON.stringify({ theme: 'amoled', accent: 'lavender' }));
+    expect(loadAppearance().palette).toBe('noir');
+    localStorage.setItem('memoirly-appearance', JSON.stringify({ theme: 'dark' }));
+    expect(loadAppearance().palette).toBe('midnight');
+    localStorage.setItem('memoirly-appearance', JSON.stringify({ theme: 'sepia' }));
+    expect(loadAppearance().palette).toBe('vintage');
+  });
 });

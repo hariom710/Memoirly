@@ -525,7 +525,7 @@ export default function Diary() {
             void saveNow().then(() => selectDate(dateKey(date)));
           }}
           modifiers={{ written: writtenDays }}
-          modifiersClassNames={{ written: 'bg-lavender text-brand font-medium' }}
+          modifiersClassNames={{ written: 'bg-lavender text-ink font-semibold ring-1 ring-brand/60' }}
           classNames={{
             months: 'flex',
             month: 'w-full',
@@ -534,13 +534,13 @@ export default function Diary() {
             weekday: 'py-2 text-center',
             month_grid: 'grid grid-cols-7 gap-1',
             day: 'h-10 rounded-xl text-center hover:bg-brand/10',
-            selected: 'bg-brand text-white',
+            selected: 'bg-brand text-on-accent',
             today: 'ring-2 ring-brand/40',
             outside: 'opacity-30',
           }}
         />
         <p className="mt-4 text-center text-xs text-muted">Lavender = written · outline = empty</p>
-        {datesQuery.isError && <p className="mt-2 text-sm text-red-600">Could not load the calendar.</p>}
+        {datesQuery.isError && <p className="mt-2 text-sm text-danger">Could not load the calendar.</p>}
       </section>
 
       <section className="m-card p-6">
@@ -550,7 +550,7 @@ export default function Diary() {
             type="button"
             onClick={() => remove.mutate()}
             disabled={conflictHere}
-            className="rounded-xl p-2 text-muted hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+            className="rounded-xl p-2 text-muted hover:bg-[color:var(--m-danger-soft)] hover:text-danger disabled:opacity-40"
             aria-label="Delete entry"
             title={status.includes(selectedDate) ? 'Delete entry' : 'No entry yet'}
           >
@@ -567,7 +567,7 @@ export default function Diary() {
               Conflict detected — nothing was overwritten. Choose which version to keep.
             </p>
             <div className="mb-3 grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-black/5 bg-white p-3">
+              <div className="rounded-lg border border-black/5 bg-surface p-3">
                 <p className="mb-1 text-xs font-semibold uppercase text-muted">Your version</p>
                 <p className="whitespace-pre-wrap text-sm" data-testid="conflict-mine">
                   {conflict.mine.content || '—'}
@@ -576,7 +576,7 @@ export default function Diary() {
                   <p className="mt-2 text-xs text-muted">Food: {conflict.mine.food}</p>
                 )}
               </div>
-              <div className="rounded-lg border border-black/5 bg-white p-3">
+              <div className="rounded-lg border border-black/5 bg-surface p-3">
                 <p className="mb-1 text-xs font-semibold uppercase text-muted">Saved version</p>
                 <p className="whitespace-pre-wrap text-sm" data-testid="conflict-server">
                   {conflict.server.content || '—'}
@@ -595,7 +595,7 @@ export default function Diary() {
         )}
         <input
           aria-label="Food log"
-          className="mb-4 w-full rounded-xl border border-black/5 px-4 py-3 outline-none focus:border-brand disabled:bg-black/5"
+          className="mb-4 w-full rounded-xl border border-black/5 bg-paper px-4 py-3 outline-none focus:border-brand disabled:bg-black/5"
           placeholder="What did you eat today?"
           value={draft.food}
           disabled={conflictHere}
@@ -603,7 +603,7 @@ export default function Diary() {
         />
         <textarea
           aria-label="Diary entry"
-          className="h-[46vh] w-full resize-none rounded-xl border border-black/5 p-4 outline-none focus:border-brand disabled:bg-black/5"
+          className="h-[46vh] w-full resize-none rounded-xl border border-black/5 bg-paper p-4 outline-none focus:border-brand disabled:bg-black/5"
           placeholder="Capture a thought, preserve a memory…"
           value={draft.content}
           disabled={conflictHere}

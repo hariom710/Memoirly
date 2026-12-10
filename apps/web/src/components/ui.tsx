@@ -11,7 +11,7 @@ export function Button({ asChild, className = '', ...props }: ButtonProps) {
   const soft = className.includes('bg-lavender');
   return (
     <Component
-      className={`m-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 font-medium ${soft ? 'text-ink' : 'text-white'} shadow-sm hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`m-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 font-medium ${soft ? 'text-ink' : 'text-on-accent'} shadow-sm hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...props}
     />
   );
@@ -22,7 +22,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   return (
     <input
       ref={ref}
-      className={`w-full rounded-xl border border-black/10 bg-surface px-4 py-3 outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10 ${className}`}
+      className={`w-full rounded-xl border border-[color:var(--m-field-border)] bg-surface px-4 py-3 outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10 ${className}`}
       {...props}
     />
   );
@@ -47,13 +47,13 @@ export function Card({ children, className = '', ...props }: React.HTMLAttribute
 
 export function ErrorText({ children }: { children?: ReactNode }) {
   if (!children) return null;
-  return <p role="alert" className="mt-1 text-sm text-red-600">{children}</p>;
+  return <p role="alert" className="mt-1 text-sm text-danger">{children}</p>;
 }
 
 /** Progress bar for downloads and operations. */
 export function ProgressBar({ value, max = 100, className = '' }: { value: number; max?: number; className?: string }) {
   const percentage = (value / max) * 100;
-  const baseClass = 'm-progress w-full rounded-full bg-surface border border-black/10 h-2 overflow-hidden';
+  const baseClass = 'm-progress w-full rounded-full bg-surface border border-line h-2 overflow-hidden';
   const barClass = 'm-progress-bar bg-brand h-full transition-colors duration-300 ease-in-out';
   return (
     <div className={baseClass + ' ' + className} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>

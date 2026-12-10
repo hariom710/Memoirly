@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { BarChart3, BookOpen, Clock3, Database, FolderOpen, LayoutDashboard, Lock, LogOut, NotebookPen, Settings } from 'lucide-react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { post } from '../lib/api.js';
 import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
 import { useSession } from '../lib/session.js';
 import { Wordmark } from './Brand.js';
 
 const IDLE_MS = 15 * 60 * 1000;
+
+/** Selected nav items borrow the module tint; others stay neutral. */
+const navClass = (active: boolean, module?: string) =>
+  `rounded-xl p-2.5 ${active ? (module ? 'm-module-chip' : 'bg-lavender text-ink') : 'text-muted hover:bg-lavender hover:text-ink'}`;
 
 function useAutoLock() {
   const lock = useSession((state) => state.lock);
@@ -56,30 +60,30 @@ export function Layout() {
           onClick={() => setNavOpen((open) => !open)}
           className="m-press rounded-xl border border-black/10 px-3 py-2 text-sm md:hidden">Menu</button>
         <nav aria-label="Primary" className={`${navOpen ? 'flex' : 'hidden'} m-glass md:flex flex-wrap items-center gap-1 rounded-2xl p-1`}>
-          <Link to="/" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Dashboard" title="Dashboard">
+          <NavLink to="/" end aria-label="Dashboard" title="Dashboard" className={({ isActive }) => navClass(isActive)}>
             <LayoutDashboard size={19} />
-          </Link>
-          <Link to="/diary" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Diary" title="Diary">
+          </NavLink>
+          <NavLink to="/diary" aria-label="Diary" title="Diary" className={({ isActive }) => navClass(isActive)}>
             <NotebookPen size={19} />
-          </Link>
-          <Link to="/journal" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Journal" title="Journal">
+          </NavLink>
+          <NavLink to="/journal" aria-label="Journal" title="Journal" data-module="journal" className={({ isActive }) => navClass(isActive, 'journal')}>
             <BookOpen size={19} />
-          </Link>
-          <Link to="/trackers" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Trackers" title="Trackers">
+          </NavLink>
+          <NavLink to="/trackers" aria-label="Trackers" title="Trackers" className={({ isActive }) => navClass(isActive)}>
             <BarChart3 size={19} />
-          </Link>
-          <Link to="/capsules" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Time Capsules" title="Time Capsules">
+          </NavLink>
+          <NavLink to="/capsules" aria-label="Time Capsules" title="Time Capsules" data-module="capsules" className={({ isActive }) => navClass(isActive, 'capsules')}>
             <Clock3 size={19} />
-          </Link>
-          <Link to="/collections" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Collections" title="Collections">
+          </NavLink>
+          <NavLink to="/collections" aria-label="Collections" title="Collections" data-module="collections" className={({ isActive }) => navClass(isActive, 'collections')}>
             <FolderOpen size={19} />
-          </Link>
-          <Link to="/data" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Data" title="Import & export">
+          </NavLink>
+          <NavLink to="/data" aria-label="Data" title="Import & export" className={({ isActive }) => navClass(isActive)}>
             <Database size={19} />
-          </Link>
-          <Link to="/settings" className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Settings">
+          </NavLink>
+          <NavLink to="/settings" aria-label="Settings" className={({ isActive }) => navClass(isActive)}>
             <Settings size={19} />
-          </Link>
+          </NavLink>
           <button onClick={lockNow} className="rounded-xl p-2.5 text-muted hover:bg-lavender hover:text-ink" aria-label="Lock vault" title="Lock vault">
             <Lock size={19} />
           </button>

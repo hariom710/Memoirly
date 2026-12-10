@@ -137,29 +137,29 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
   const current = issues[activeIndex];
 
   return (
-    <div className="rounded-xl border border-black/5 bg-surface">
+    <div className="m-paper rounded-xl">
       <div className="flex flex-wrap items-center gap-1 border-b border-black/5 p-2">
-        <Button className="px-2 py-1 text-xs" onClick={() => switchMode(mode === 'rich' ? 'markdown' : 'rich')}>
+        <Button className="bg-lavender text-ink px-2 py-1 text-xs" onClick={() => switchMode(mode === 'rich' ? 'markdown' : 'rich')}>
           {mode === 'rich' ? 'Markdown mode' : 'Rich text mode'}
         </Button>
         {mode === 'rich' && (
           <>
-            <Button className="px-2 py-1 text-xs" aria-label="Bold" onClick={() => run((e) => { e.chain().focus().toggleBold().run(); })}>B</Button>
-            <Button className="px-2 py-1 text-xs italic" aria-label="Italic" onClick={() => run((e) => { e.chain().focus().toggleItalic().run(); })}>I</Button>
-            <Button className="px-2 py-1 text-xs underline" aria-label="Underline" onClick={() => run((e) => { e.chain().focus().toggleUnderline().run(); })}>U</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Check spelling in entry" data-testid="spell-check-button" onClick={checkSpelling}>ABC</Button>
-            <Button className="px-2 py-1 text-xs line-through" aria-label="Strikethrough" onClick={() => run((e) => { e.chain().focus().toggleStrike().run(); })}>S</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Heading" onClick={() => run((e) => { e.chain().focus().toggleHeading({ level: 2 }).run(); })}>H2</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Bullet list" onClick={() => run((e) => { e.chain().focus().toggleBulletList().run(); })}>• List</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Numbered list" onClick={() => run((e) => { e.chain().focus().toggleOrderedList().run(); })}>1. List</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Checklist" onClick={() => run((e) => { e.chain().focus().toggleTaskList().run(); })}>☑</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Blockquote" onClick={() => run((e) => { e.chain().focus().toggleBlockquote().run(); })}>❝</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Inline code" onClick={() => run((e) => { e.chain().focus().toggleCode().run(); })}>&lt;/&gt;</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Code block" onClick={() => run((e) => { e.chain().focus().toggleCodeBlock().run(); })}>Code</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Horizontal divider" onClick={() => run((e) => { e.chain().focus().setHorizontalRule().run(); })}>—</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Insert table" onClick={() => run((e) => { e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); })}>Table</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Undo" onClick={() => run((e) => { e.chain().focus().undo().run(); })}>↶</Button>
-            <Button className="px-2 py-1 text-xs" aria-label="Redo" onClick={() => run((e) => { e.chain().focus().redo().run(); })}>↷</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Bold" onClick={() => run((e) => { e.chain().focus().toggleBold().run(); })}>B</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs italic" aria-label="Italic" onClick={() => run((e) => { e.chain().focus().toggleItalic().run(); })}>I</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs underline" aria-label="Underline" onClick={() => run((e) => { e.chain().focus().toggleUnderline().run(); })}>U</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Check spelling in entry" data-testid="spell-check-button" onClick={checkSpelling}>ABC</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs line-through" aria-label="Strikethrough" onClick={() => run((e) => { e.chain().focus().toggleStrike().run(); })}>S</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Heading" onClick={() => run((e) => { e.chain().focus().toggleHeading({ level: 2 }).run(); })}>H2</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Bullet list" onClick={() => run((e) => { e.chain().focus().toggleBulletList().run(); })}>• List</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Numbered list" onClick={() => run((e) => { e.chain().focus().toggleOrderedList().run(); })}>1. List</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Checklist" onClick={() => run((e) => { e.chain().focus().toggleTaskList().run(); })}>☑</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Blockquote" onClick={() => run((e) => { e.chain().focus().toggleBlockquote().run(); })}>❝</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Inline code" onClick={() => run((e) => { e.chain().focus().toggleCode().run(); })}>&lt;/&gt;</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Code block" onClick={() => run((e) => { e.chain().focus().toggleCodeBlock().run(); })}>Code</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Horizontal divider" onClick={() => run((e) => { e.chain().focus().setHorizontalRule().run(); })}>—</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Insert table" onClick={() => run((e) => { e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); })}>Table</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Undo" onClick={() => run((e) => { e.chain().focus().undo().run(); })}>↶</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" aria-label="Redo" onClick={() => run((e) => { e.chain().focus().redo().run(); })}>↷</Button>
           </>
         )}
       </div>
@@ -167,7 +167,7 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
         <div className="mt-2 rounded-xl border border-black/5 bg-surface/40 p-3 text-sm" data-testid="spelling-panel">
           <div className="flex items-center justify-between gap-2">
             <strong>Spelling</strong>
-            <Button className="px-2 py-1 text-xs" onClick={dismiss}>Dismiss</Button>
+            <Button className="bg-lavender text-ink px-2 py-1 text-xs" onClick={dismiss}>Dismiss</Button>
           </div>
           {spellNote && <p className="mt-1 text-xs text-muted">{spellNote}</p>}
           {current && (
@@ -175,10 +175,10 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
               <p className="text-xs text-muted">{issues.length} possible {issues.length === 1 ? 'word' : 'words'} — “{current.word}”</p>
               <div className="mt-1 flex flex-wrap gap-1">
                 {current.suggestions.map((suggestion) => (
-                  <Button key={suggestion} className="px-2 py-1 text-xs" onClick={() => accept(suggestion, current)}>{suggestion}</Button>
+                  <Button key={suggestion} className="bg-lavender text-ink px-2 py-1 text-xs" onClick={() => accept(suggestion, current)}>{suggestion}</Button>
                 ))}
-                <Button className="px-2 py-1 text-xs" onClick={() => ignore(current)}>Ignore</Button>
-                <Button className="px-2 py-1 text-xs" onClick={() => setActiveIndex((index) => (index + 1) % issues.length)}>Next</Button>
+                <Button className="bg-lavender text-ink px-2 py-1 text-xs" onClick={() => ignore(current)}>Ignore</Button>
+                <Button className="bg-lavender text-ink px-2 py-1 text-xs" onClick={() => setActiveIndex((index) => (index + 1) % issues.length)}>Next</Button>
               </div>
             </div>
           )}

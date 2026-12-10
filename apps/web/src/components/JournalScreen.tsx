@@ -609,7 +609,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
                   {[...editor.attachments, ...editor.pending].map((id) => (
                     <li key={id} className="flex items-center gap-2 rounded-xl bg-lavender px-3 py-1 text-xs">
                       <span>Attachment {id.slice(0, 8)}</span>
-                      <button type="button" aria-label="Remove attachment" className="text-red-600" onClick={() => removeFromEditor(id)}>×</button>
+                      <button type="button" aria-label="Remove attachment" className="text-danger" onClick={() => removeFromEditor(id)}>×</button>
                     </li>
                   ))}
                 </ul>

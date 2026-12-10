@@ -124,7 +124,7 @@ export function AttachmentUpload({
                 )}
               </div>
               {item.error ? (
-                <p role="alert" className="mt-1 text-xs text-red-600">{item.error}</p>
+                <p role="alert" className="mt-1 text-xs text-danger">{item.error}</p>
               ) : (
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-lavender" role="progressbar" aria-valuenow={Math.round(item.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${Math.round(item.progress * 100)}%` }} />

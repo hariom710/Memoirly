@@ -77,21 +77,21 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
     <div className="space-y-4" data-testid="tracker-hub">
       <nav aria-label="Life trackers" className="flex flex-wrap gap-2">
         {TRACKERS.map((t) => (
-          <Button key={t.id} aria-current={t.id === activeId ? 'page' : undefined}
-            className={t.id === activeId ? 'bg-lavender text-ink' : ''}
+          <Button key={t.id} aria-current={t.id === activeId ? 'page' : undefined} data-module={t.id}
+            className={t.id === activeId ? 'm-module-chip' : 'm-module-wash'}
             onClick={() => setActiveId(t.id)}>{t.label}</Button>
         ))}
       </nav>
 
       <Card className="p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="m-title">{config.label}</h2>
+          <h2 className="m-title m-module-accent" data-module={config.id}>{config.label}</h2>
           <span className="text-sm text-muted" data-testid="tracker-stat">{status === 'ready' ? config.stat(rows.map((r) => r.value)) : ''}</span>
         </div>
 
-        {message && <p role="status" className="mb-3 rounded-xl bg-lavender p-3 text-sm">{message}</p>}
+        {message && <p role="status" data-module={config.id} className="mb-3 m-module-wash rounded-xl p-3 text-sm">{message}</p>}
         {status === 'loading' && <p role="status" className="text-sm text-muted">Loading…</p>}
-        {status === 'error' && <p role="alert" className="text-sm text-red-600">Could not load {config.label}.</p>}
+        {status === 'error' && <p role="alert" className="text-sm text-danger">Could not load {config.label}.</p>}
 
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {config.fields.map((field) => (
@@ -118,10 +118,11 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
 
       <Card className="p-5">
         <h3 className="m-title mb-2">History</h3>
-        {status === 'ready' && rows.length === 0 && <p className="text-sm text-muted">No {config.label.toLowerCase()} entries yet.</p>}
+        {status === 'ready' && rows.length === 0 && <p data-module={config.id} className="m-module-accent text-sm">No {config.label.toLowerCase()} entries yet.</p>}
         <ul className="space-y-2" data-testid="tracker-list">
           {rows.map((row) => (
             <li key={row.id} className="flex items-center gap-2 rounded-xl border p-2 text-sm" data-testid="tracker-row">
+              {config.id === 'mood' && <span className="m-mood-dot" data-mood={str(row.value.mood).trim().toLowerCase()} aria-hidden="true" />}
               <span className="font-medium">{config.title(row.value)}</span>
               <span className="ml-auto flex gap-2">
                 <Button onClick={() => edit(row)}>Edit</Button>

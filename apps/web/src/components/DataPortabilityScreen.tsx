@@ -144,7 +144,7 @@ export function DataPortabilityScreen({ source, extraRecords = [] }: {
         {preview && (
           <div className="mt-4 rounded-xl border border-black/10 p-3 text-sm" data-testid="import-preview">
             <p>{preview.records.length} records · {preview.invalid.length} invalid · {preview.duplicates.length} duplicates · {preview.totalBytes} bytes</p>
-            {preview.invalid.slice(0, 5).map((issue) => <p key={issue.index} className="text-red-600">Record {issue.index + 1}: {issue.reason}</p>)}
+            {preview.invalid.slice(0, 5).map((issue) => <p key={issue.index} className="text-danger">Record {issue.index + 1}: {issue.reason}</p>)}
           </div>
         )}
         {outcome && <p role="status" className="mt-2 text-sm" data-testid="import-summary">Imported {outcome.imported} · skipped {outcome.skipped} · failed {outcome.failed}{outcome.message ? ` · ${outcome.message}` : ''}</p>}

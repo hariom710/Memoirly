@@ -57,10 +57,10 @@ export function AttachmentManager({ source }: { source: JournalSource }) {
         </div>
       )}
       {confirm && (
-        <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm" role="alertdialog" aria-label="Confirm permanent deletion">
+        <div className="mt-3 rounded-xl border border-[color:var(--m-danger)] bg-[color:var(--m-danger-soft)] p-3 text-sm" role="alertdialog" aria-label="Confirm permanent deletion">
           <p>Permanently delete “{confirm.attachment.name}”? This cannot be undone.</p>
           <div className="mt-2 flex gap-2">
-            <Button className="bg-red-700 px-3 py-1 text-xs" onClick={() => {
+            <Button className="bg-danger px-3 py-1 text-xs text-on-accent" onClick={() => {
               void source.permanentlyDeleteAttachmentTrash(confirm.id).then(() => { setConfirm(null); setMessage('Deleted permanently.'); refresh(); }).catch((e) => setMessage(String(e)));
             }}>Confirm delete</Button>
             <Button className="bg-lavender px-3 py-1 text-xs text-ink" onClick={() => setConfirm(null)}>Cancel</Button>

@@ -359,7 +359,7 @@ export function LocalApp({
         <Card>
           <h2 className="mb-2 text-xl font-semibold">Save your recovery key</h2>
           <pre className="mb-3 break-all rounded-xl bg-lavender p-3 font-mono text-xs" data-testid="recovery-key">{recoveryKey}</pre>
-          <p className="mb-3 text-sm text-red-600">It is shown once. If you lose it together with your password, your data is gone.</p>
+          <p className="mb-3 text-sm text-danger">It is shown once. If you lose it together with your password, your data is gone.</p>
           <Label htmlFor="proof">Type the key again to continue</Label>
           <Input id="proof" value={proof} onChange={(e) => setProof(e.target.value)} />
           <div className="mt-3"><Button disabled={proof.trim() !== recoveryKey} onClick={() => setScreen('dashboard')}>I saved it — continue</Button></div>
@@ -382,14 +382,14 @@ export function LocalApp({
       {(screen === 'dashboard' || screen === 'diary' || screen === 'journal' || screen === 'trackers' || screen === 'capsules' || screen === 'collections' || screen === 'data' || screen === 'settings' || screen === 'diagnostics') && (
         <>
           <nav className="flex flex-wrap gap-2" aria-label="Main navigation">
-            <Button className={screen === 'dashboard' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('dashboard')}>Dashboard</Button>
-            <Button className={screen === 'diary' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('diary')}>Diary</Button>
-            <Button className={screen === 'journal' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('journal')}>Journal</Button>
-            <Button className={screen === 'trackers' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('trackers')}>Trackers</Button>
-            <Button className={screen === 'capsules' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('capsules')}>Time Capsules</Button>
-            <Button className={screen === 'collections' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('collections')}>Collections</Button>
-            <Button className={screen === 'data' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('data')}>Data</Button>
-            <Button className={screen === 'settings' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('settings')}>Settings</Button>
+            <Button aria-current={screen === 'dashboard' ? 'page' : undefined} className={screen === 'dashboard' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('dashboard')}>Dashboard</Button>
+            <Button aria-current={screen === 'diary' ? 'page' : undefined} className={screen === 'diary' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('diary')}>Diary</Button>
+            <Button aria-current={screen === 'journal' ? 'page' : undefined} data-module="journal" className={screen === 'journal' ? 'm-module-chip' : 'bg-lavender text-ink'} onClick={() => setScreen('journal')}>Journal</Button>
+            <Button aria-current={screen === 'trackers' ? 'page' : undefined} className={screen === 'trackers' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('trackers')}>Trackers</Button>
+            <Button aria-current={screen === 'capsules' ? 'page' : undefined} data-module="capsules" className={screen === 'capsules' ? 'm-module-chip' : 'bg-lavender text-ink'} onClick={() => setScreen('capsules')}>Time Capsules</Button>
+            <Button aria-current={screen === 'collections' ? 'page' : undefined} data-module="collections" className={screen === 'collections' ? 'm-module-chip' : 'bg-lavender text-ink'} onClick={() => setScreen('collections')}>Collections</Button>
+            <Button aria-current={screen === 'data' ? 'page' : undefined} className={screen === 'data' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('data')}>Data</Button>
+            <Button aria-current={screen === 'settings' ? 'page' : undefined} className={screen === 'settings' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('settings')}>Settings</Button>
           </nav>
           {screen === 'diary' && (
             <Card>
@@ -459,7 +459,7 @@ export function LocalApp({
                 </div>
                 {preview && <p className="mt-2 text-sm">Add {preview.added}, change {preview.changed}, skip {preview.skippedNewer} newer entries.</p>}
                 <Button className="mt-3 bg-lavender text-ink" onClick={() => { void ds.exportReadable().then((entries: Entry[]) => download('memoirly-local-readable.json', JSON.stringify(entries, null, 2))).catch((e) => setMessage(String(e))); }}>Export as readable text</Button>
-                <p className="mt-1 text-xs text-red-600">Readable export contains plaintext. Anyone with the file can read your diary.</p>
+                <p className="mt-1 text-xs text-danger">Readable export contains plaintext. Anyone with the file can read your diary.</p>
               </Card>
               <Card>
                 <h2 className="mb-3 text-xl font-semibold">App</h2>

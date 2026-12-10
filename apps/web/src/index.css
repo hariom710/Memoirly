@@ -4,30 +4,58 @@
 @import "@fontsource/inter/latin-600.css";
 @import "@fontsource/inter/latin-700.css";
 
-/* Memoirly design system — one source of truth for every screen. */
+/* Memoirly design system — one source of truth for every screen.
+   Palette reference colours are declared once here; feature components read
+   semantic tokens only (bg-canvas, text-ink, m-module-chip…). */
 @theme {
   --font-sans: var(--m-font), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --color-canvas: var(--m-canvas);
   --color-surface: var(--m-surface);
+  --color-surface2: var(--m-surface-2);
+  --color-elevated: var(--m-elevated);
+  --color-paper: var(--m-paper);
   --color-ink: var(--m-ink);
   --color-muted: var(--m-muted);
   --color-brand: var(--m-accent);
   --color-brand-dark: var(--m-accent-dark);
   --color-lavender: var(--m-accent-soft);
+  --color-on-accent: var(--m-on-accent);
+  --color-danger: var(--m-danger);
+  --color-success: var(--m-success);
+  --color-warning: var(--m-warning);
+  --color-info: var(--m-info);
+  --color-line: var(--m-border);
   --radius-m-card: 24px;
 }
 
+/* ── Semantic tokens ─────────────────────────────────────────────────────
+   Defaults are Emotional Harmony. Colour adjustments versus the reference
+   palette exist only to reach WCAG 2.2 AA (see docs report). */
 :root {
-  --m-canvas: #f5f5f7;
-  --m-surface: #ffffff;
-  --m-ink: #1d1d1f;
-  --m-muted: #6e6e73;
-  --m-border: rgba(0, 0, 0, 0.08);
-  --m-accent: #7a6ba8;
-  --m-accent-dark: #655793;
-  --m-accent-soft: #efeaf8;
-  --m-glass: rgba(255, 255, 255, 0.72);
-  --m-shadow: 0 12px 40px rgba(29, 29, 31, 0.06);
+  --m-canvas: #FFF8F3;
+  --m-surface: #FFFFFF;
+  --m-surface-2: #F6DFD9;
+  --m-elevated: #FFFFFF;
+  --m-paper: #FFFFFF;
+  --m-ink: #392B32;
+  --m-muted: #795B63;
+  --m-accent-seed: #A65D72;
+  --m-accent: #A65D72;
+  --m-accent-soft: #E8B8C1;
+  --m-on-accent: #FFFFFF;
+
+  /* Derived interaction + surface tokens adapt to whichever palette loaded. */
+  --m-accent-dark: color-mix(in srgb, var(--m-accent) 78%, var(--m-ink));
+  --m-border: color-mix(in srgb, var(--m-ink) 12%, var(--m-surface));
+  --m-field-border: color-mix(in srgb, var(--m-ink) 58%, var(--m-surface));
+  --m-glass: color-mix(in srgb, var(--m-surface) 76%, transparent);
+  --m-shadow: 0 12px 40px color-mix(in srgb, var(--m-ink) 10%, transparent);
+
+  --m-success: #3F6140; --m-success-soft: #E2ECD9;
+  --m-warning: #7A5A16; --m-warning-soft: #FFF0C9;
+  --m-danger: #9E3F3F;  --m-danger-soft: #F7E3E3;
+  --m-info: #3D5F78;    --m-info-soft: #E1EAF2;
+
   --m-font: "Inter";
   --m-base-size: 16px;
   --m-line-height: 1.5;
@@ -36,78 +64,223 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="sepia"]):not([data-theme="amoled"]) {
-    --m-canvas: #0f0f11;
-    --m-surface: #1d1d1f;
-    --m-ink: #f5f5f7;
-    --m-muted: #a1a1a6;
-    --m-border: rgba(255, 255, 255, 0.12);
-    --m-accent: #a694d4;
-    --m-accent-dark: #8e7cbf;
-    --m-accent-soft: #2c2938;
-    --m-glass: rgba(29, 29, 31, 0.72);
-    --m-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
-    color-scheme: dark;
-  }
+/* ── Theme presets ───────────────────────────────────────────────────────
+   Each preset only names its light tokens; dark variants are derived below
+   so System mode, Dark and AMOLED stay consistent across all presets. */
+[data-palette="harmony"] {
+  --m-canvas: #FFF8F3; --m-surface: #FFFFFF; --m-surface-2: #F6DFD9;
+  --m-ink: #392B32; --m-muted: #795B63;
+  --m-accent-seed: #A65D72; --m-accent: #A65D72; --m-accent-soft: #E8B8C1;
+  --m-on-accent: #FFFFFF; color-scheme: light;
+}
+[data-palette="blush"] {
+  --m-canvas: #FFF8F5; --m-surface: #FFFFFF; --m-surface-2: #F8E8E5;
+  --m-ink: #3A2B2E; --m-muted: #775A60;
+  --m-accent-seed: #A65D72; --m-accent: #A65D72; --m-accent-soft: #EBCBC6;
+  --m-on-accent: #FFFFFF; color-scheme: light;
+}
+[data-palette="peach"] {
+  --m-canvas: #FFF9F2; --m-surface: #FFFFFF; --m-surface-2: #FBE8D8;
+  --m-ink: #3B2D25; --m-muted: #7A6152;
+  --m-accent-seed: #A25D45; --m-accent: #A25D45; --m-accent-soft: #F3CCB5;
+  --m-on-accent: #FFFFFF; color-scheme: light;
+}
+[data-palette="lavender"] {
+  --m-canvas: #FAF7FF; --m-surface: #FFFFFF; --m-surface-2: #EEE6F7;
+  --m-ink: #332B40; --m-muted: #6A5D80;
+  --m-accent-seed: #6F4E9C; --m-accent: #6F4E9C; --m-accent-soft: #D9C8ED;
+  --m-on-accent: #FFFFFF; color-scheme: light;
+}
+[data-palette="sage"] {
+  --m-canvas: #F7F9F3; --m-surface: #FFFFFF; --m-surface-2: #E7EDDF;
+  --m-ink: #2C372D; --m-muted: #5A6A5C;
+  --m-accent-seed: #4F6B54; --m-accent: #4F6B54; --m-accent-soft: #CBD9C0;
+  --m-on-accent: #FFFFFF; color-scheme: light;
+}
+[data-palette="vintage"] {
+  --m-canvas: #FCF7ED; --m-surface: #FFFDF8; --m-surface-2: #F1E5D1;
+  --m-ink: #3A3128; --m-muted: #6F5D4A;
+  --m-accent-seed: #7A5C3C; --m-accent: #7A5C3C; --m-accent-soft: #DFCCAE;
+  --m-on-accent: #FFFFFF; color-scheme: light;
+}
+[data-palette="ocean"] {
+  --m-canvas: #F4F8FA; --m-surface: #FFFFFF; --m-surface-2: #DFEDF2;
+  --m-ink: #25313A; --m-muted: #546873;
+  --m-accent-seed: #3D7089; --m-accent: #3D7089; --m-accent-soft: #BCD5E0;
+  --m-on-accent: #FFFFFF; color-scheme: light;
+}
+[data-palette="midnight"] {
+  --m-canvas: #19151C; --m-surface: #27202B; --m-surface-2: #42303E;
+  --m-ink: #F4EEF1; --m-muted: #C4AFB8;
+  --m-accent-seed: #E1A9BD; --m-accent: #E1A9BD; --m-accent-soft: #4B3441;
+  --m-on-accent: #2A1D24; color-scheme: dark;
+}
+[data-palette="noir"] {
+  --m-canvas: #000000; --m-surface: #141414; --m-surface-2: #252525;
+  --m-ink: #FFFFFF; --m-muted: #B4B4B4;
+  --m-accent-seed: #E8E8E8; --m-accent: #E8E8E8; --m-accent-soft: #2E2E2E;
+  --m-on-accent: #0A0A0A; color-scheme: dark;
 }
 
+/* ── Dark variants ───────────────────────────────────────────────────────
+   A warm plum base with the selected preset's own accent hue, so every
+   light preset has a usable dark counterpart in System mode. */
 [data-theme="dark"] {
-  --m-canvas: #0f0f11;
-  --m-surface: #1d1d1f;
-  --m-ink: #f5f5f7;
-  --m-muted: #a1a1a6;
-  --m-border: rgba(255, 255, 255, 0.12);
-  --m-accent: #a694d4;
-  --m-accent-dark: #8e7cbf;
-  --m-accent-soft: #2c2938;
-  --m-glass: rgba(29, 29, 31, 0.72);
-  --m-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+  --m-canvas: #19151C; --m-surface: #27202B; --m-surface-2: #42303E;
+  --m-elevated: #2E2530; --m-paper: #221B24;
+  --m-ink: #F4EEF1; --m-muted: #C4AFB8;
+  --m-accent: color-mix(in srgb, var(--m-accent-seed) 74%, #FFFFFF);
+  --m-accent-soft: #4B3441; --m-on-accent: #241A22;
+  --m-field-border: color-mix(in srgb, var(--m-ink) 42%, var(--m-surface));
+  --m-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
-
-[data-theme="sepia"] {
-  --m-canvas: #f6f1e8;
-  --m-surface: #fffdf8;
-  --m-ink: #3a3128;
-  --m-muted: #7e7061;
-  --m-border: rgba(90, 70, 45, 0.14);
-  --m-accent: #8a6f52;
-  --m-accent-dark: #6f583f;
-  --m-accent-soft: #f0e7d8;
-  --m-glass: rgba(255, 253, 248, 0.72);
-  --m-shadow: 0 12px 40px rgba(90, 70, 45, 0.1);
-  color-scheme: light;
-}
-
 [data-theme="amoled"] {
-  --m-canvas: #000000;
-  --m-surface: #0a0a0b;
-  --m-ink: #ffffff;
-  --m-muted: #a1a1a6;
-  --m-border: rgba(255, 255, 255, 0.1);
-  --m-accent: #b6a6e6;
-  --m-accent-dark: #9d8bd6;
-  --m-accent-soft: #1b1824;
-  --m-glass: rgba(10, 10, 11, 0.82);
+  --m-canvas: #000000; --m-surface: #141414; --m-surface-2: #252525;
+  --m-elevated: #1D1D1D; --m-paper: #0F0F0F;
+  --m-ink: #FFFFFF; --m-muted: #B4B4B4;
+  --m-accent: color-mix(in srgb, var(--m-accent-seed) 82%, #FFFFFF);
+  --m-accent-soft: #2E2E2E; --m-on-accent: #0A0A0A;
+  --m-field-border: color-mix(in srgb, var(--m-ink) 42%, var(--m-surface));
   --m-shadow: none;
   color-scheme: dark;
 }
+/* Preset-specific dark accents keep the documented reference values. */
+[data-palette="midnight"][data-theme="dark"] { --m-accent: #E1A9BD; --m-accent-soft: #4B3441; }
+[data-palette="noir"][data-theme="amoled"] { --m-accent: #E8E8E8; --m-accent-soft: #2E2E2E; }
+
+/* ── Emotional module colours ───────────────────────────────────────────── */
+:root {
+  --m-mod-journal-bg: #F6DFD9;      --m-mod-journal-fg: #7E4655;
+  --m-mod-mood-bg: #EADDF5;         --m-mod-mood-fg: #6A4C87;
+  --m-mod-habits-bg: #E2ECD9;       --m-mod-habits-fg: #4A6A43;
+  --m-mod-food-bg: #FBE3D0;         --m-mod-food-fg: #8A5530;
+  --m-mod-sleep-bg: #DEE6F5;        --m-mod-sleep-fg: #475C82;
+  --m-mod-goals-bg: #DDEBDD;        --m-mod-goals-fg: #4A6A4F;
+  --m-mod-gratitude-bg: #FFF0C9;    --m-mod-gratitude-fg: #7E5F1F;
+  --m-mod-dreams-bg: #E5DAF3;       --m-mod-dreams-fg: #6A4C87;
+  --m-mod-expenses-bg: #DCECE8;     --m-mod-expenses-fg: #33685B;
+  --m-mod-tasks-bg: #E1EAF2;        --m-mod-tasks-fg: #415F77;
+  --m-mod-timeline-bg: #EEDFD0;     --m-mod-timeline-fg: #7C5A3E;
+  --m-mod-achievements-bg: #F8E8B9; --m-mod-achievements-fg: #7E5D18;
+  --m-mod-capsules-bg: #E1D9ED;     --m-mod-capsules-fg: #634C78;
+  --m-mod-collections-bg: #F1DCE5;  --m-mod-collections-fg: #7E4E65;
+}
+/* Dark variants: 20% hue over the canvas, foreground lifted for AA. */
+[data-theme="dark"], [data-theme="amoled"] {
+  --m-mod-journal-bg: color-mix(in srgb, #F6DFD9 20%, var(--m-canvas));
+  --m-mod-journal-fg: color-mix(in srgb, #7E4655 22%, #FFFFFF);
+  --m-mod-mood-bg: color-mix(in srgb, #EADDF5 20%, var(--m-canvas));
+  --m-mod-mood-fg: color-mix(in srgb, #6A4C87 22%, #FFFFFF);
+  --m-mod-habits-bg: color-mix(in srgb, #E2ECD9 20%, var(--m-canvas));
+  --m-mod-habits-fg: color-mix(in srgb, #4A6A43 22%, #FFFFFF);
+  --m-mod-food-bg: color-mix(in srgb, #FBE3D0 20%, var(--m-canvas));
+  --m-mod-food-fg: color-mix(in srgb, #8A5530 22%, #FFFFFF);
+  --m-mod-sleep-bg: color-mix(in srgb, #DEE6F5 20%, var(--m-canvas));
+  --m-mod-sleep-fg: color-mix(in srgb, #475C82 22%, #FFFFFF);
+  --m-mod-goals-bg: color-mix(in srgb, #DDEBDD 20%, var(--m-canvas));
+  --m-mod-goals-fg: color-mix(in srgb, #4A6A4F 22%, #FFFFFF);
+  --m-mod-gratitude-bg: color-mix(in srgb, #FFF0C9 20%, var(--m-canvas));
+  --m-mod-gratitude-fg: color-mix(in srgb, #7E5F1F 22%, #FFFFFF);
+  --m-mod-dreams-bg: color-mix(in srgb, #E5DAF3 20%, var(--m-canvas));
+  --m-mod-dreams-fg: color-mix(in srgb, #6A4C87 22%, #FFFFFF);
+  --m-mod-expenses-bg: color-mix(in srgb, #DCECE8 20%, var(--m-canvas));
+  --m-mod-expenses-fg: color-mix(in srgb, #33685B 22%, #FFFFFF);
+  --m-mod-tasks-bg: color-mix(in srgb, #E1EAF2 20%, var(--m-canvas));
+  --m-mod-tasks-fg: color-mix(in srgb, #415F77 22%, #FFFFFF);
+  --m-mod-timeline-bg: color-mix(in srgb, #EEDFD0 20%, var(--m-canvas));
+  --m-mod-timeline-fg: color-mix(in srgb, #7C5A3E 22%, #FFFFFF);
+  --m-mod-achievements-bg: color-mix(in srgb, #F8E8B9 20%, var(--m-canvas));
+  --m-mod-achievements-fg: color-mix(in srgb, #7E5D18 22%, #FFFFFF);
+  --m-mod-capsules-bg: color-mix(in srgb, #E1D9ED 20%, var(--m-canvas));
+  --m-mod-capsules-fg: color-mix(in srgb, #634C78 22%, #FFFFFF);
+  --m-mod-collections-bg: color-mix(in srgb, #F1DCE5 20%, var(--m-canvas));
+  --m-mod-collections-fg: color-mix(in srgb, #7E4E65 22%, #FFFFFF);
+
+  --m-success: #B9CFA3; --m-success-soft: color-mix(in srgb, #B9CFA3 16%, var(--m-surface));
+  --m-warning: #F5DF91; --m-warning-soft: color-mix(in srgb, #F5DF91 16%, var(--m-surface));
+  --m-danger: #E9A3A3;  --m-danger-soft: color-mix(in srgb, #C96B6B 20%, var(--m-surface));
+  --m-info: #A5BCD5;    --m-info-soft: color-mix(in srgb, #A5BCD5 16%, var(--m-surface));
+}
+
+/* ── Emotional mood colours ─────────────────────────────────────────────── */
+:root {
+  --m-mood-tint: 58%; --m-mood-base: var(--m-ink);
+  --m-mood-love-raw: #D88DA6;       --m-mood-happiness-raw: #E9C46A;
+  --m-mood-peace-raw: #91B49C;      --m-mood-excitement-raw: #E9A07B;
+  --m-mood-sadness-raw: #91ACC9;    --m-mood-anger-raw: #C96B6B;
+  --m-mood-anxiety-raw: #B5A1D0;    --m-mood-neutral-raw: #B8B3B0;
+  --m-mood-hope-raw: #B9CFA3;       --m-mood-nostalgia-raw: #D6B6A1;
+  --m-mood-gratitude-raw: #E8D19C;  --m-mood-loneliness-raw: #9EA9BF;
+
+  --m-mood-love: color-mix(in srgb, var(--m-mood-love-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-happiness: color-mix(in srgb, var(--m-mood-happiness-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-peace: color-mix(in srgb, var(--m-mood-peace-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-excitement: color-mix(in srgb, var(--m-mood-excitement-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-sadness: color-mix(in srgb, var(--m-mood-sadness-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-anger: color-mix(in srgb, var(--m-mood-anger-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-anxiety: color-mix(in srgb, var(--m-mood-anxiety-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-neutral: color-mix(in srgb, var(--m-mood-neutral-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-hope: color-mix(in srgb, var(--m-mood-hope-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-nostalgia: color-mix(in srgb, var(--m-mood-nostalgia-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-gratitude: color-mix(in srgb, var(--m-mood-gratitude-raw) var(--m-mood-tint), var(--m-mood-base));
+  --m-mood-loneliness: color-mix(in srgb, var(--m-mood-loneliness-raw) var(--m-mood-tint), var(--m-mood-base));
+}
+[data-theme="dark"], [data-theme="amoled"] { --m-mood-tint: 70%; --m-mood-base: #FFFFFF; }
 
 /* Older screens use Tailwind's black-alpha border utilities; map them to the
    active theme token so dark, sepia and AMOLED surfaces keep visible borders. */
 .border-black\/5, .border-black\/10 { border-color: var(--m-border); }
 
-[data-accent="blue"] { --m-accent: #3b82c4; --m-accent-dark: #2d6aa3; --m-accent-soft: #e8f2fb; }
-[data-accent="rose"] { --m-accent: #b45f79; --m-accent-dark: #974a63; --m-accent-soft: #fbeaf0; }
-[data-accent="mint"] { --m-accent: #46896f; --m-accent-dark: #357058; --m-accent-soft: #e7f4ee; }
-[data-accent="graphite"] { --m-accent: #5b5b61; --m-accent-dark: #44444a; --m-accent-soft: #eeeeef; }
+/* Accent choices — values adjusted where needed for WCAG AA on text and
+   buttons, with lighter counterparts for dark and AMOLED surfaces. */
+[data-accent="blue"] { --m-accent: #2F6FA8; --m-accent-soft: color-mix(in srgb, #2F6FA8 16%, var(--m-surface)); --m-on-accent: #FFFFFF; }
+[data-accent="rose"] { --m-accent: #9E4C64; --m-accent-soft: color-mix(in srgb, #9E4C64 16%, var(--m-surface)); --m-on-accent: #FFFFFF; }
+[data-accent="mint"] { --m-accent: #3C7A62; --m-accent-soft: color-mix(in srgb, #3C7A62 16%, var(--m-surface)); --m-on-accent: #FFFFFF; }
+[data-accent="graphite"] { --m-accent: #5b5b61; --m-accent-soft: color-mix(in srgb, #5b5b61 16%, var(--m-surface)); --m-on-accent: #FFFFFF; }
+[data-theme="dark"][data-accent="blue"], [data-theme="amoled"][data-accent="blue"] { --m-accent: #9CC6E8; --m-accent-soft: color-mix(in srgb, #9CC6E8 20%, var(--m-surface)); --m-on-accent: #101820; }
+[data-theme="dark"][data-accent="rose"], [data-theme="amoled"][data-accent="rose"] { --m-accent: #E3A8BB; --m-accent-soft: color-mix(in srgb, #E3A8BB 20%, var(--m-surface)); --m-on-accent: #101820; }
+[data-theme="dark"][data-accent="mint"], [data-theme="amoled"][data-accent="mint"] { --m-accent: #9CCDB7; --m-accent-soft: color-mix(in srgb, #9CCDB7 20%, var(--m-surface)); --m-on-accent: #101820; }
+[data-theme="dark"][data-accent="graphite"], [data-theme="amoled"][data-accent="graphite"] { --m-accent: #C9C9CF; --m-accent-soft: color-mix(in srgb, #C9C9CF 20%, var(--m-surface)); --m-on-accent: #101820; }
 
 [data-font="system"] { --m-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 [data-font="serif"] { --m-font: ui-serif, Georgia, "Times New Roman", serif; }
 
 [data-density="compact"] { --m-card-pad: 1rem; --m-base-size: 15px; }
 [data-density="comfortable"] { --m-card-pad: 1.75rem; --m-base-size: 16px; }
+
+/* Native checkboxes, radios and sliders follow the active accent. */
+input[type="checkbox"], input[type="radio"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1.5px solid var(--m-field-border);
+  border-radius: 0.35rem;
+  background: var(--m-surface);
+  cursor: pointer;
+}
+input[type="radio"] { border-radius: 9999px; }
+input[type="checkbox"]::before, input[type="radio"]::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  background: var(--m-on-accent);
+  transform: scale(0);
+  transition: transform 120ms var(--m-ease);
+}
+input[type="checkbox"]::before { clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); }
+input[type="radio"]::before { border-radius: 9999px; }
+input[type="checkbox"]:checked, input[type="radio"]:checked { background: var(--m-accent); border-color: var(--m-accent); }
+input[type="checkbox"]:checked::before, input[type="radio"]:checked::before { transform: scale(1); }
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, input[type="range"]:focus-visible {
+  outline: 2px solid var(--m-accent);
+  outline-offset: 2px;
+}
+input[type="range"] { accent-color: var(--m-accent); }
+@media (forced-colors: active) { input[type="checkbox"], input[type="radio"] { appearance: auto; } }
 
 html { font-size: var(--m-base-size); }
 body {
@@ -141,6 +314,7 @@ h2 { font-weight: 600; line-height: 1.15; }
 .m-enter { animation: m-enter 420ms var(--m-ease) both; }
 @keyframes m-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .m-editorial {
+  font-family: ui-serif, Georgia, "Times New Roman", serif; /* display headings stay editorial */
   font-size: clamp(2rem, 4.2vw, 3.75rem);
   line-height: 1.04;
   letter-spacing: -0.035em;
@@ -153,6 +327,64 @@ h2 { font-weight: 600; line-height: 1.15; }
   font-weight: 600;
 }
 .m-floating { box-shadow: 0 24px 60px rgba(29, 29, 31, 0.18); }
+
+/* Paper-like reading and writing surface. */
+.m-paper {
+  background: var(--m-paper);
+  border: 1px solid var(--m-border);
+  border-radius: 1rem;
+}
+
+/* Emotional module identity — set data-module, read --m-mod-bg / --m-mod-fg. */
+.m-module-chip {
+  background: var(--m-mod-bg);
+  color: var(--m-mod-fg);
+  border: 1px solid color-mix(in srgb, var(--m-mod-fg) 24%, transparent);
+}
+.m-module-wash {
+  background: color-mix(in srgb, var(--m-mod-bg) 55%, var(--m-surface));
+  color: var(--m-mod-fg);
+  border: 1px solid color-mix(in srgb, var(--m-mod-fg) 20%, transparent);
+}
+.m-module-accent { color: var(--m-mod-fg); }
+
+[data-module="journal"] { --m-mod-bg: var(--m-mod-journal-bg); --m-mod-fg: var(--m-mod-journal-fg); }
+[data-module="mood"] { --m-mod-bg: var(--m-mod-mood-bg); --m-mod-fg: var(--m-mod-mood-fg); }
+[data-module="habit"], [data-module="habits"] { --m-mod-bg: var(--m-mod-habits-bg); --m-mod-fg: var(--m-mod-habits-fg); }
+[data-module="food"] { --m-mod-bg: var(--m-mod-food-bg); --m-mod-fg: var(--m-mod-food-fg); }
+[data-module="sleep"] { --m-mod-bg: var(--m-mod-sleep-bg); --m-mod-fg: var(--m-mod-sleep-fg); }
+[data-module="goal"], [data-module="goals"] { --m-mod-bg: var(--m-mod-goals-bg); --m-mod-fg: var(--m-mod-goals-fg); }
+[data-module="gratitude"] { --m-mod-bg: var(--m-mod-gratitude-bg); --m-mod-fg: var(--m-mod-gratitude-fg); }
+[data-module="dream"], [data-module="dreams"] { --m-mod-bg: var(--m-mod-dreams-bg); --m-mod-fg: var(--m-mod-dreams-fg); }
+[data-module="expense"], [data-module="expenses"] { --m-mod-bg: var(--m-mod-expenses-bg); --m-mod-fg: var(--m-mod-expenses-fg); }
+[data-module="task"], [data-module="tasks"] { --m-mod-bg: var(--m-mod-tasks-bg); --m-mod-fg: var(--m-mod-tasks-fg); }
+[data-module="timeline"] { --m-mod-bg: var(--m-mod-timeline-bg); --m-mod-fg: var(--m-mod-timeline-fg); }
+[data-module="milestone"], [data-module="achievements"] { --m-mod-bg: var(--m-mod-achievements-bg); --m-mod-fg: var(--m-mod-achievements-fg); }
+[data-module="capsules"] { --m-mod-bg: var(--m-mod-capsules-bg); --m-mod-fg: var(--m-mod-capsules-fg); }
+[data-module="collections"] { --m-mod-bg: var(--m-mod-collections-bg); --m-mod-fg: var(--m-mod-collections-fg); }
+
+/* Mood dots always sit next to the written mood label, never alone. */
+.m-mood-dot {
+  display: inline-block;
+  height: 0.625rem;
+  width: 0.625rem;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--m-mood, var(--m-muted));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--m-ink) 18%, transparent);
+}
+[data-mood="love"] { --m-mood: var(--m-mood-love); }
+[data-mood="happiness"] { --m-mood: var(--m-mood-happiness); }
+[data-mood="peace"] { --m-mood: var(--m-mood-peace); }
+[data-mood="excitement"] { --m-mood: var(--m-mood-excitement); }
+[data-mood="sadness"] { --m-mood: var(--m-mood-sadness); }
+[data-mood="anger"] { --m-mood: var(--m-mood-anger); }
+[data-mood="anxiety"] { --m-mood: var(--m-mood-anxiety); }
+[data-mood="neutral"] { --m-mood: var(--m-mood-neutral); }
+[data-mood="hope"] { --m-mood: var(--m-mood-hope); }
+[data-mood="nostalgia"] { --m-mood: var(--m-mood-nostalgia); }
+[data-mood="gratitude"] { --m-mood: var(--m-mood-gratitude); }
+[data-mood="loneliness"] { --m-mood: var(--m-mood-loneliness); }
 
 /* Focus + motion accessibility. */
 :focus-visible { outline: 2px solid var(--m-accent); outline-offset: 2px; }
