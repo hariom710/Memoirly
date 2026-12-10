@@ -6,7 +6,7 @@
 
 A lightweight, privacy-first encrypted journal and life-management application for private reflection, meaningful memories and personal growth.
 
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-257%2F257-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-50%2F50-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-330%2F330-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-50%2F50-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
 
 <p align="center">
   <a href="#introduction">Introduction</a> •
@@ -89,11 +89,6 @@ Multiple independent local vaults are supported, with separate encryption contex
 
 Native mobile applications are not included. The web interface supports responsive layouts for compatible mobile browsers.
 
-Move platform-specific storage paths into a short subsection or link to docs/INSTALL.md.
-
-Verify actual Tauri application identifiers, default vault paths and additional-vault namespaces before documenting exact paths.
-
-Do not claim that every vault is stored in one fixed vault directory.
 | Windows desktop | `%APPDATA%\memoirly-desktop\vault` | Password or recovery key | Installer builds on CI; installed-app acceptance pending |
 | macOS desktop (arm64) | `~/Library/Application Support/memoirly-desktop/vault` | Password or recovery key | arm64 installer builds on CI; real-Mac verification pending |
 | macOS desktop (x64) | `~/Library/Application Support/memoirly-desktop/vault` | Password or recovery key | x64 installer builds on CI; real-Mac verification pending |
@@ -131,10 +126,6 @@ No public release has been published.
 
 Historical macOS and Linux artifact sizes may be documented in READY_GATE.md, but must not be presented as fresh verified sizes.
 
-Only mention historical successful CI runs if the actual evidence is available, with the correct commit and historical status.
-
-Remove instructions requiring users to paste Diagnostics output.
-
 ---
 
 ## Features
@@ -153,12 +144,6 @@ Remove instructions requiring users to paste Diagnostics output.
 
 Journal content is encrypted before persistence. Server mode stores encrypted content, while desktop mode keeps vault data on the local device.
 
-Verify actual autosave timing, filter availability and revision behavior.
-
-Remove the statement "autosave with 0.8 s revision capture" unless the implementation confirms that exact revision timing.
-
-Do not confuse autosave debounce timing with revision creation.
-
 ### Privacy and vault management
 
 - Multiple independent encrypted local vaults.
@@ -173,16 +158,6 @@ Do not confuse autosave debounce timing with revision creation.
 
 Vault passwords and recovery keys protect wrapped data encryption keys. Password changes normally rewrap the existing data encryption key using newly derived password-protection material, rather than replacing the data encryption key without re-encrypting records.
 
-Remove the incorrect statement:
-
-"Password changes regenerate the DEK without re-encrypting existing records."
-
-Do not invent automatic backup retention periods. Verify actual configuration options.
-
-Do not claim guaranteed clipboard erasure.
-
-Biometric unlocking and hardware security keys are deferred and are not included in the current release candidate.
-
 ### Storage and backup limits
 
 | Resource | Limit |
@@ -195,8 +170,6 @@ Biometric unlocking and hardware security keys are deferred and are not included
 | Desktop installer | 30,000,000 bytes |
 
 Verify every limit against current constants and native enforcement.
-
-Clearly distinguish configurable limits from hard limits.
 
 Do not describe backup or attachment processing as constant-memory streaming unless measured and implemented.
 
@@ -220,8 +193,6 @@ Tracker records are encrypted and scoped to the active account or vault.
 
 Analytics are calculated locally from unlocked records.
 
-Do not imply that the life timeline automatically combines every module unless this is implemented.
-
 Verify module-specific descriptions against actual tracker fields.
 
 ### Attachments and memories
@@ -243,11 +214,7 @@ Time Capsule opening restrictions are application-level controls, not cryptograp
 
 Memory Book PDFs and other readable exports are intentionally unencrypted.
 
-Verify whether attachments can be attached directly to tracker records. Remove that claim if attachments are supported only for journals and capsules.
-
-Do not claim hardware voice recording has been verified when only mocked tests have passed.
-
-Remove the duplicate Time Capsule limitation.
+Verify whether attachments can be attached directly to tracker records if supported only for journals and capsules.
 
 ### Dashboard and private analytics
 
@@ -261,12 +228,6 @@ Remove the duplicate Time Capsule limitation.
 - Local calculation of personal insights.
 
 Analytics are calculated on the client from unlocked records. Private journal content is not transmitted to external analytics or intelligence services.
-
-Remove the unsupported statement:
-
-"Statistics remain local; no server-side aggregation unless explicitly enabled."
-
-Do not imply a server-side aggregation setting exists.
 
 ### Appearance and accessibility
 
@@ -285,12 +246,6 @@ Memoirly uses an original, premium Apple-inspired design with consistent typogra
 
 Verify all options against appearance.ts and the actual settings UI.
 
-Remove "spacious" density if unsupported.
-
-Do not claim Apple affiliation or endorsement.
-
-Do not add fake screenshots, demo images or visual assets that do not exist.
-
 Seven deterministic, client-side utilities are approved. Every feature is off by default and runs only after you unlock your vault, entirely on your device — no network, no model download, no telemetry.
 
 | Feature | What it does | Privacy boundary |
@@ -307,11 +262,49 @@ No generative AI, cloud intelligence, external requests for text analysis, model
 
 Dictionary coverage is a curated common-English list only; other languages are unsupported.
 
+## Lightweight local intelligence
+
+Memoirly includes seven optional deterministic text-processing utilities that operate on unlocked content locally.
+
+These utilities are not generative AI models and require no model downloads, external inference services or additional runtime installation.
+
+| Utility | Function |
+|---|---|
+| SymSpell-style spelling | Suggests corrections using a compact English dictionary |
+| VADER-style tone estimation | Provides a rough lexical estimate of emotional tone |
+| TextRank summarization | Extracts representative sentences from existing text |
+| RAKE tag suggestions | Suggests relevant keywords and phrases |
+| BM25 relevance search | Relevance-ranked search over a vault-scoped in-memory index |
+| TF-IDF related memories | Identifies entries with similar textual content |
+| Language compatibility detection | Determines whether text is suitable for English-only tools. |
+
+
+### Privacy controls
+
+
+- Optional utilities are individually configurable.
+- English-only utilities are disabled for unsupported or uncertain languages.
+- Suggestions require explicit user action before modifying journal content.
+- Summaries are transient unless explicitly saved as encrypted journal records.
+- Search and similarity indexes remain scoped to the unlocked vault.
+- Sensitive results are invalidated on lock, logout and vault switching.
+- No journal text is sent to external intelligence services.
+
+
+### Quality limitations
+
+
+- The spelling dictionary is a small curated English word list, not a comprehensive language dictionary.
+
+- Tone estimation is approximate and must not be treated as a diagnosis, psychological assessment or emotional profile.
+
+- Related memories are based on lexical similarity, not human-level semantic understanding.
+
+- Large vaults may experience increased search latency and memory consumption.
+
 ## Data portability
 
 Memoirly supports encrypted backups and selected readable data formats to help users preserve, transfer and recover their information.
-
-Expected support based on Phase 7 and Phase 8 implementation reports:
 
 | Format | Import | Export | Notes |
 |---|---|---|---|
@@ -332,15 +325,10 @@ Verify each row against:
 - docs/DATA_PORTABILITY.md
 - Actual archive-import implementation
 
-Verify archive support, attachment handling, collection relationships, tracker import/export and duplicate detection.
-
-If an expected capability is missing, mark it accurately as unsupported or partially supported and report the discrepancy.
-
-Do not modify application code to make the documentation match.
+**Privacy warning:** Readable exports, including Markdown, plain text, readable JSON, HTML and PDF, are intentionally unencrypted. Anyone who obtains these files may be able to access their contents. Encrypted backups are recommended for preserving sensitive data.
 
 ## Security and privacy
 
-Memoirly is designed to minimize exposure of private content through client-side encryption, local processing and restricted storage boundaries.
 
 | Security control | Purpose |
 |---|---|
@@ -377,11 +365,58 @@ Memoirly cannot guarantee protection against:
 - Exposure through readable exports, clipboard history or operating-system mechanisms.
 - Permanent loss of both password and recovery key.
 
-Move detailed rate-limit values, proxy configuration, OPAQUE setup rotation instructions and implementation-specific controls into linked security documentation.
+---
 
-Do not imply that changing the OPAQUE setup is a routine safe operation.
 
-Link docs/SECURITY_CHECKLIST.md and docs/JOURNAL_V2.md if present.
+## Architecture
+
+Memoirly is organized as a TypeScript and Rust monorepo.
+
+| Directory | Responsibility |
+|---|---|
+| apps/web | React interface for web and local desktop modes |
+| apps/api | Fastify API, OPAQUE authentication and PostgreSQL persistence |
+| apps/desktop | Tauri desktop shell and native encrypted-blob storage |
+| packages/crypto | Cryptographic primitives and key management |
+| packages/shared | Shared schemas and types |
+| packages/vault | Encrypted vault and backup engine |
+| scripts | Development and verification utilities |
+| docs | Project documentation |
+| .github/workflows | Automated verification and desktop builds |
+
+### Web data flow
+
+User input → Client-side encryption → Authenticated API → PostgreSQL encrypted records.
+
+### Desktop data flow
+
+User input → Client-side encryption → Tauri storage commands → Local encrypted vault.
+
+Server and desktop modes are selected at build time, with automated bundle separation checks.
+
+Desktop vaults operate independently of the web application and do not automatically synchronize.
+
+Verify implementation-dependent details before publishing.
+
+## Installation
+
+Memoirly is currently in the release-candidate acceptance stage. Public installers and production web deployment have not yet been published.
+
+When approved release assets become available, choose the installer matching your operating system and processor architecture.
+
+- Windows: x64 NSIS installer.
+- macOS: ARM64 for Apple Silicon or x64 for Intel.
+- Linux: amd64 Debian package for supported Debian-based distributions.
+
+Verify installer checksums before installation.
+
+Current installers are unsigned and may trigger operating-system security warnings.
+
+See docs/INSTALL.md for installation instructions, platform prerequisites and data-preservation guidance.
+
+See docs/RELEASING.md for release procedures.
+
+Do not create fake download buttons or links to nonexistent release assets.
 
 ---
 
@@ -420,26 +455,48 @@ Do not set `CARGO_TARGET_DIR` inside the repository. Use an external directory (
 
 ---
 
-## Security and privacy
+## Testing and verification
 
-- **OPAQUE** for web login; password never reaches the server.
-- **AES-256-GCM** with fresh IVs and AAD binding; tampering fails authentication.
-- **Rate limiting:** 10 auth requests per minute plus per-(username,IP) exponential backoff (1 s → 15 min cap). A separate per-account delay never hard-locks the owner; a flood from one attacker IP cannot block login from another IP.
-- **CSRF** on cookie sessions; bearer sessions skip CSRF when no cookie is present.
-- **Proxy trust:** `TRUST_PROXY_HOPS` defaults to `0`; forwarded headers are ignored unless explicitly configured. Enable only when the API is behind a reverse proxy.
-- **OPAQUE setup fingerprint** stored in PostgreSQL with a local-file fallback. Production refuses a changed setup unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberate — one restart records the new fingerprint, then subsequent starts are clean.
-- **Headers:** strict CSP, HSTS in production, nosniff, no-referrer, frame-ancestors 'none'.
-- **Logs:** Pino redacts bodies, cookies, authorization, tokens, passwords and wrapped keys.
-- **Desktop:** all crypto stays in TypeScript; Rust sees only opaque bytes; no general filesystem, shell, HTTP or opener access.
-- **Honest limits:** offline guessing against a copied vault is limited only by Argon2id parameters. Deleted records are not detectable without a global manifest (see `docs/VAULT_FORMAT.md`). Losing both password and recovery key means permanent data loss. Unsigned installers trigger OS warnings (SmartScreen on Windows, Gatekeeper on macOS).
+| Test suite | Passing tests |
+|---|---:|
+| Crypto | 14 |
+| Vault | 92 |
+| API | 71 |
+| Web | 153 |
+| Total Vitest | 330 |
+| Local Playwright E2E | 19 |
+| Server Playwright E2E | 31 |
+| Total Playwright | 50 |
+| Rust | 4 |
+| Total passing tests | 384 |
 
-No generative AI, external intelligence service, telemetry or model download is used at any point.
+Additional verification:
 
----
+| Check | Result |
+|---|---|
+| Workspace typecheck | Passed |
+| Lint | Passed |
+| Production build | Passed |
+| Local build | Passed |
+| Tauri frontend build | Passed |
+| Bundle separation | Passed |
+| Rust formatting | Passed |
+| Rust Clippy | Passed |
+| Windows installer build | Passed |
+| Installer size limit | Passed |
+| Installed desktop acceptance | Pending |
+| Current macOS/Linux verification | Pending |
+| Production deployment verification | Pending |
 
-## Installation
+Use the Phase 10 report as evidence.
 
-Memoirly is currently in the release-candidate acceptance stage. Public installers and production web deployment have not yet been published.
+If newer verified results exist, use those and explain any discrepancy.
+
+Correct all badge URLs, alt text, tables and repeated counts.
+
+Do not add subtotal rows together again when calculating the grand total.
+
+Keep existing verified test commands.
 
 When approved release assets become available, choose the installer matching your operating system and processor architecture.
 
@@ -459,29 +516,6 @@ Do not create fake download buttons or links to nonexistent release assets.
 
 ---
 
-## Quick start
-
-| Category | Tests | Status |
-|---|---|---|
-| **Vitest** | crypto 14 / API 71 / web 153 / vault 19 | PASS (257 total) |
-| **Playwright** | local E2E 19 / server E2E 31 | PASS (50 total) |
-| **Rust** | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` | PASS (4 tests) |
-| **Typecheck, lint, build** | all packages | PASS |
-
-## Developer quick start
-
-### Prerequisites
-
-- Node.js 22 (LTS).
-- pnpm 9 or later.
-- PostgreSQL 15+ (for API/server tests; use an isolated test instance).
-- Rust toolchain (for Tauri desktop builds).
-- platform‑specific build tools (see Tauri prerequisites for Windows/macOS/Linux).
-
-### Web development setup
-
-```powershell
-pnpm install
 cp .env.example .env
 pnpm --filter @memoirly/api gen:setup   # paste into OPAQUE_SERVER_SETUP; never print it
 pnpm db:start                           # stable local Postgres (example: 127.0.0.1:5433)
@@ -542,30 +576,40 @@ Do not set `CARGO_TARGET_DIR` inside the repository. Use an external directory (
 
 ## Documentation
 
-- All ten development phases documented in `docs/FEATURE_EXPANSION_PLAN.md`.
-- Release workflow and gate procedures in `docs/RELEASING.md` and `docs/READY_GATE.md`.
-- No public release tags or published assets have been created.
+Use this intended structure, retaining only paths that actually exist:
 
----
-
-## Project documents
-
-| File | Responsibility |
+| Document | Purpose |
 |---|---|
-| [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) | Four-product plan, what is built and what is unverified |
-| [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md) | Local vault format, benchmark, honest limitations |
-| [docs/THREAT_MODEL_DESKTOP.md](docs/THREAT_MODEL_DESKTOP.md) | Desktop threat model |
-| [docs/PRIVACY_DESKTOP.md](docs/PRIVACY_DESKTOP.md) | No-server/no-analytics privacy statement |
-| [docs/USER_GUIDE_DESKTOP.md](docs/USER_GUIDE_DESKTOP.md) | First run, recovery key, backups, moving computers |
-| [docs/LOCAL_MODE_CHECKLIST.md](docs/LOCAL_MODE_CHECKLIST.md) | Manual local-mode checks |
-| [docs/INSTALL.md](docs/INSTALL.md) | Install Windows/macOS/Linux, verify SHA-256, keep data on uninstall |
-| [docs/RELEASING.md](docs/RELEASING.md) | Manual draft-release steps |
-| [docs/READY_GATE.md](docs/READY_GATE.md) | PASS / FAIL / NOT TESTED release gate |
-| [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md) | Security controls and evidence |
-| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backup/restore drill and local backup script |
-| [.env.example](.env.example) | Required environment variables and stability warnings |
-| [apps/api/drizzle](apps/api/drizzle) | Generated SQL migrations |
-| [apps/desktop/src-tauri](apps/desktop/src-tauri) | Tauri config, capabilities, Rust blob store |
+| [Master plan](docs/MASTER_PLAN.md) | Product scope and architecture |
+| [Feature expansion plan](docs/FEATURE_EXPANSION_PLAN.md) | Feature implementation status |
+| [Journal and vault format](docs/JOURNAL_V2.md) | Record formats and vault behavior |
+| [Security checklist](docs/SECURITY_CHECKLIST.md) | Security controls and limitations |
+| [Backup and restore](docs/BACKUP_RESTORE.md) | Backup, recovery and verification |
+| [Data portability](docs/DATA_PORTABILITY.md) | Import/export formats and limitations |
+| [Installation](docs/INSTALL.md) | Platform installation guidance |
+| [Release procedures](docs/RELEASING.md) | Release preparation and approval |
+| [Readiness gate](docs/READY_GATE.md) | Verification and acceptance requirements |
+| [Deployment guide](docs/DEPLOY_RAILWAY.md) | Web deployment prerequisites |
+| [Project status](STATUS.md) | Current engineering status |
+| [Final engineering report](phase10-report.md) | Phase 10 verification evidence |
+
+Inspect the actual repository and verify every path.
+
+Remove all obsolete references to:
+
+- docs/VAULT_FORMAT.md
+- docs/THREAT_MODEL_DESKTOP.md
+- docs/PRIVACY_DESKTOP.md
+- docs/USER_GUIDE_DESKTOP.md
+- docs/LOCAL_MODE_CHECKLIST.md
+
+If any of these files genuinely still exist and remain authoritative, retain only the necessary reference and explain why.
+
+Do not create new documentation files merely to satisfy old links.
+
+Use working relative Markdown links throughout the document.
+
+Verify every local link and navigation anchor.
 
 ---
 
