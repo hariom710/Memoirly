@@ -50,7 +50,6 @@
     "macOS": { "minimumSystemVersion": "11.0" }
   },
   "plugins": {
-    "updater": { "active": false },
-    "dialog": {}
+    "updater": { "active": false }
   }
 }
