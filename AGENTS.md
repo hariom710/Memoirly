@@ -22,6 +22,29 @@
 - No deployment, tags or publishing without approval; preserve existing Git and release approval rules.
 - Never sacrifice security, correctness, privacy, accessibility or offline functionality to save tokens.
 
+## Permanent product rules (AI prohibition)
+
+- Privacy is the highest priority.
+- No generative AI integration.
+- No external AI providers.
+- No AI runtime binaries or large model weights.
+- No mandatory external services.
+- No telemetry or tracking.
+- No transmission of private journal content to external intelligence services.
+- Complete offline desktop functionality.
+- Maximum installer size: 30,000,000 bytes per supported desktop installer.
+- Lightweight local NLP requires a separate implementation instruction.
+- Never reintroduce the removed AI architecture without explicit product-owner approval.
+
+## Lightweight local NLP (implemented)
+
+- Seven deterministic, client-side utilities are approved: SymSpell spelling, VADER tone, TextRank summaries, RAKE tags, BM25 search, TF-IDF related memories and language compatibility. All are off by default, enabled individually in Settings, and run only inside the unlocked client.
+- Never apply English-only algorithms (spelling, tone) to unsupported languages; return `unknown` when language detection is uncertain and never claim Hindi/Marathi differentiation from Devanagari alone.
+- Never modify journal content automatically. Spelling accept/ignore, tag selection, summary saving and related-navigation are explicit user actions.
+- Never diagnose, judge, censor, restrict expression, build emotional profiles or trigger external alerts. Tone results are approximate and explained as such.
+- Keep all indexes and derived results in memory, scoped to one vault. Cancel and invalidate stale results, and clear on lock, logout and vault switching. Exclude deleted entries and unopened time capsules.
+- Curated common-English dictionary; no third-party licence obligations, no downloads. Preserve ciphertext-only server storage and offline operation.
+
 ## Verification and reporting
 
 - Run targeted tests during implementation and the full verification gate at phase completion.

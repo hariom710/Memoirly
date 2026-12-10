@@ -37,7 +37,12 @@ return {
           start_url: '/',
           icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
         },
-        workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'] },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+          // Main bundle exceeds the 2 MiB workbox default; keep offline
+          // caching working within the documented 30 MB installer gate.
+          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        },
       }),
     ]),
   ],

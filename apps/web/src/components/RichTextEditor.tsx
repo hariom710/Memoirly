@@ -1,3 +1,6 @@
+/** Rich text editor – Tiptap based, with optional on-demand spelling support.
+ * Markdown is the canonical, versioned format; rich mode is an editing view over it.
+ */
 import { Markdown } from '@tiptap/markdown';
 import { TaskItem } from '@tiptap/extension-task-item';
 import { TaskList } from '@tiptap/extension-task-list';
@@ -10,6 +13,8 @@ import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useState } from 'react';
 import { sanitizeMarkdown } from '../lib/markdown.js';
 import { Button } from './ui.js';
+import { isNlpEnabled } from '../lib/nlp-settings.js';
+import { nlpLanguage, spellingIssues, type SpellingIssue } from '../lib/nlp-runtime.js';
 
 interface Props {
   value: string;
@@ -18,10 +23,17 @@ interface Props {
 }
 
 type Mode = 'rich' | 'markdown';
+interface LocatedIssue extends SpellingIssue { docFrom: number; docTo: number }
 
 /** Markdown is the canonical, versioned format; rich mode is an editing view over it. */
 export function RichTextEditor({ value, onChange, label = 'Journal content' }: Props) {
   const [mode, setMode] = useState<Mode>('rich');
+  const [issues, setIssues] = useState<LocatedIssue[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [ignored, setIgnored] = useState<string[]>([]);
+  const [spellNote, setSpellNote] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ link: false, underline: {} }),
@@ -46,17 +58,66 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
     }
   }, [editor, value, mode]);
 
+  // Explicit, on-demand check across the whole entry. Never automatic.
+  const checkSpelling = () => {
+    setSpellNote(null);
+    if (!isNlpEnabled('spelling')) {
+      setSpellNote('Spelling is off. Enable it in Settings › Writing assist.');
+      setPanelOpen(true);
+      return;
+    }
+    if (!editor) return;
+    if (nlpLanguage(editor.getMarkdown()) !== 'en') {
+      setSpellNote('Spelling support is English-only and could not confidently identify English. No check was run.');
+      setPanelOpen(true);
+      setIssues([]);
+      return;
+    }
+    const located: LocatedIssue[] = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isText || !node.text) return;
+      for (const issue of spellingIssues(node.text)) {
+        if (ignored.some((word) => word.toLowerCase() === issue.word.toLowerCase())) continue;
+        located.push({ ...issue, docFrom: pos + issue.from, docTo: pos + issue.to });
+      }
+    });
+    setIssues(located);
+    setActiveIndex(0);
+    setPanelOpen(true);
+  };
+
+  const accept = (suggestion: string, issue: LocatedIssue) => {
+    if (!editor) return;
+    // Tiptap chain commands are part of the document's undo history.
+    editor.chain().focus().insertContentAt({ from: issue.docFrom, to: issue.docTo }, suggestion).run();
+    const remaining = issues.filter((candidate) => candidate !== issue);
+    setIssues(remaining);
+    setActiveIndex(0);
+  };
+
+  const ignore = (issue: LocatedIssue) => {
+    setIgnored((current) => [...current, issue.word]);
+    const remaining = issues.filter((candidate) => candidate !== issue);
+    setIssues(remaining);
+    setActiveIndex(0);
+  };
+
+  const dismiss = () => { setPanelOpen(false); setIssues([]); setSpellNote(null); };
+
   const switchMode = (next: Mode) => {
     if (next === 'rich' && editor && mode === 'markdown') {
       editor.commands.setContent(sanitizeMarkdown(value), { contentType: 'markdown', emitUpdate: false });
     }
     setMode(next);
+    dismiss();
   };
 
   const run = (command: (chain: NonNullable<typeof editor>) => void) => {
     if (!editor || mode !== 'rich') return;
     command(editor);
   };
+
+  const current = issues[activeIndex];
 
   return (
     <div className="rounded-xl border border-black/5 bg-surface">
@@ -69,6 +130,7 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
             <Button className="px-2 py-1 text-xs" aria-label="Bold" onClick={() => run((e) => { e.chain().focus().toggleBold().run(); })}>B</Button>
             <Button className="px-2 py-1 text-xs italic" aria-label="Italic" onClick={() => run((e) => { e.chain().focus().toggleItalic().run(); })}>I</Button>
             <Button className="px-2 py-1 text-xs underline" aria-label="Underline" onClick={() => run((e) => { e.chain().focus().toggleUnderline().run(); })}>U</Button>
+            <Button className="px-2 py-1 text-xs" aria-label="Check spelling in entry" data-testid="spell-check-button" onClick={checkSpelling}>ABC</Button>
             <Button className="px-2 py-1 text-xs line-through" aria-label="Strikethrough" onClick={() => run((e) => { e.chain().focus().toggleStrike().run(); })}>S</Button>
             <Button className="px-2 py-1 text-xs" aria-label="Heading" onClick={() => run((e) => { e.chain().focus().toggleHeading({ level: 2 }).run(); })}>H2</Button>
             <Button className="px-2 py-1 text-xs" aria-label="Bullet list" onClick={() => run((e) => { e.chain().focus().toggleBulletList().run(); })}>• List</Button>
@@ -84,6 +146,29 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
           </>
         )}
       </div>
+      {panelOpen && (
+        <div className="mt-2 rounded-xl border border-black/5 bg-surface/40 p-3 text-sm" data-testid="spelling-panel">
+          <div className="flex items-center justify-between gap-2">
+            <strong>Spelling</strong>
+            <Button className="px-2 py-1 text-xs" onClick={dismiss}>Dismiss</Button>
+          </div>
+          {spellNote && <p className="mt-1 text-xs text-muted">{spellNote}</p>}
+          {current && (
+            <div className="mt-2">
+              <p className="text-xs text-muted">{issues.length} possible {issues.length === 1 ? 'word' : 'words'} — “{current.word}”</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {current.suggestions.map((suggestion) => (
+                  <Button key={suggestion} className="px-2 py-1 text-xs" onClick={() => accept(suggestion, current)}>{suggestion}</Button>
+                ))}
+                <Button className="px-2 py-1 text-xs" onClick={() => ignore(current)}>Ignore</Button>
+                <Button className="px-2 py-1 text-xs" onClick={() => setActiveIndex((index) => (index + 1) % issues.length)}>Next</Button>
+              </div>
+            </div>
+          )}
+          {!current && !spellNote && <p className="mt-1 text-xs text-muted">No spelling issues found.</p>}
+          <p className="mt-2 text-xs text-muted">Nothing changes unless you choose a suggestion.</p>
+        </div>
+      )}
       {mode === 'rich' ? (
         <EditorContent editor={editor} className="p-4" />
       ) : (

@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NewEntryInput } from '@memoirly/vault';
 import type { JournalFilters, JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
+import { entrySummary, emotionalTone, suggestedTags, RankingIndex, isFresh } from '../lib/nlp-runtime.js';
+import { isNlpEnabled } from '../lib/nlp-settings.js';
+import type { ToneResult } from '../lib/nlp-runtime.js';
 import { CONTENT_FORMAT } from '../lib/markdown.js';
 import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
 import { Button, Card, Input, Label } from './ui.js';
@@ -63,6 +66,13 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   const [preview, setPreview] = useState<{ items: AttachmentItem[]; index: number } | null>(null);
   const [showManager, setShowManager] = useState(false);
   const [showHighlights, setShowHighlights] = useState(false);
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
+  const [showTagSuggestions, setShowTagSuggestions] = useState(false);
+  const [editingTags, setEditingTags] = useState('');
+  const [tone, setTone] = useState<ToneResult | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [related, setRelated] = useState<{ label: string; id: string; score: number }[] | null>(null);
+  const [relatedForId, setRelatedForId] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     source.listEntries()
@@ -81,6 +91,29 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   }, [source]);
 
   useEffect(() => { refresh(); }, [source, refresh]);
+
+  // Vault-scoped, in-memory ranking index. Rebuilt on every change to the
+  // decrypted entry set (edits, deletions, restoration, vault switching).
+  const rankingIndex = useMemo(() => new RankingIndex(journal), [journal]);
+  // Transient NLP results must never survive a vault/source change.
+  useEffect(() => {
+    setTagSuggestions([]);
+    setShowTagSuggestions(false);
+    setTone(null);
+    setSummary(null);
+    setRelated(null);
+    setRelatedForId(null);
+  }, [source]);
+
+  // Tag suggestions from actual entry content; manually entered tags are kept.
+  useEffect(() => {
+    if (!isNlpEnabled('tags') || !editingTags) { setTagSuggestions([]); return; }
+    const result = suggestedTags(editor?.content ?? '', editor?.tagsText.split(',').map((t) => t.trim()).filter(Boolean) ?? [], 5);
+    if (result && isFresh(result)) {
+      setTagSuggestions(result.value);
+      setShowTagSuggestions(true);
+    }
+  }, [editingTags, editor?.content, editor?.tagsText]);
 
   useEffect(() => {
     source.templates.list()
@@ -190,8 +223,82 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
     setEditor({ ...editor, attachments: editor.attachments.filter((a) => a !== id), pending: editor.pending.filter((a) => a !== id) });
   };
 
-  const runSearch = () => { source.queryEntries(filters).then(setJournal).catch((error) => setMessage(String(error))); };
-  const clearFilters = () => { setFilters({}); refresh(); };
+  const runSearch = () => {
+    if (isNlpEnabled('search')) {
+      const query = (filters.query ?? '').trim();
+      const result = rankingIndex.rankedSearch(query, 50);
+      if (result && isFresh(result)) {
+        if (!query) { refresh(); return; }
+        const ids = new Set(result.value.map((item) => item.id));
+        // Keep the existing structural filters from the source, then order by BM25 score.
+        source.queryEntries({ ...filters, query: undefined })
+          .then((entries) => {
+            const allowed = new Set(entries.map((entry) => entry.id));
+            const ordered = result.value
+              .filter((item) => allowed.has(item.id) && ids.has(item.id))
+              .map((item) => entries.find((entry) => entry.id === item.id))
+              .filter((entry): entry is JournalRecord => Boolean(entry));
+            setJournal(ordered);
+          })
+          .catch((error) => setMessage(String(error)));
+        return;
+      }
+    }
+    source.queryEntries(filters).then(setJournal).catch((error) => setMessage(String(error)));
+  };
+  const clearFilters = () => { setFilters({}); setRelated(null); setRelatedForId(null); refresh(); };
+
+  const runTone = () => {
+    if (!editor) return;
+    const result = emotionalTone(editor.content);
+    if (result && isFresh(result)) setTone(result.value);
+  };
+
+  const runSummary = (text: string) => {
+    const result = entrySummary(text);
+    if (result && isFresh(result)) setSummary(result.value);
+  };
+
+  const runRelated = (entry: JournalRecord) => {
+    const result = rankingIndex.relatedMemories(entry.id, 5);
+    if (!result) return;
+    if (!isFresh(result)) return;
+    const ordered = result.value
+      .map((item) => ({ item, entry: journal.find((candidate) => candidate.id === item.id) }))
+      .filter((row) => row.entry)
+      .map((row) => ({ id: row.item.id, label: row.entry!.title || row.entry!.date || row.item.id, score: row.item.score }));
+    setRelated(ordered);
+    setRelatedForId(entry.id);
+  };
+
+  const addTagSuggestion = (tag: string) => {
+    if (!editor) return;
+    const current = editor.tagsText.split(',').map((t) => t.trim()).filter(Boolean);
+    if (current.some((t) => t.toLowerCase() === tag.toLowerCase())) return;
+    setEditingTags([...current, tag].join(', '));
+    setEditor({ ...editor, tagsText: [...current, tag].join(', ') });
+    setTagSuggestions((existing) => existing.filter((candidate) => candidate.toLowerCase() !== tag.toLowerCase()));
+  };
+
+  const saveSummary = async () => {
+    if (!summary) return;
+    try {
+      await source.createEntry(todayKey(), {
+        title: 'Summary',
+        content: summary,
+        contentFormat: CONTENT_FORMAT,
+        food: '',
+        tags: ['summary'],
+        category: '',
+        mood: '',
+        favourite: false,
+        pinned: false,
+        attachments: [],
+      });
+      setMessage('Summary saved as a new encrypted entry.');
+      refresh();
+    } catch (error) { setMessage(String(error)); }
+  };
 
   const useTemplate = (template: JournalTemplate) => {
     setEditor({
@@ -379,8 +486,23 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button onClick={() => startEdit(entry)}>Edit</Button>
                     <Button onClick={() => { void source.listRevisions(entry.id).then(setRevisions).catch((e) => setMessage(String(e))); }}>History</Button>
+                    {isNlpEnabled('related') && <Button onClick={() => runRelated(entry)}>Related memories</Button>}
+                    {isNlpEnabled('summaries') && <Button onClick={() => runSummary(entry.content ?? '')}>Summarize</Button>}
                     <Button className="bg-lavender text-ink" onClick={() => { void source.moveToTrash(entry.id).then(() => { setMessage('Entry moved to trash.'); refresh(); }).catch((e) => setMessage(String(e))); }}>Move to trash</Button>
                   </div>
+                  {related && relatedForId === entry.id && related.length > 0 && (
+                    <div className="mt-3 rounded-xl border border-black/5 bg-lavender/40 p-3 text-sm" data-testid="related-memories">
+                      <div className="flex items-center gap-2"><strong>Related memories</strong><Button className="px-2 py-1 text-xs" onClick={() => { setRelated(null); setRelatedForId(null); }}>Dismiss</Button></div>
+                      <ul className="mt-1 space-y-1">
+                        {related.map((item) => (
+                          <li key={item.id} className="flex items-center justify-between gap-2">
+                            <span className="truncate">{item.label}</span>
+                            <Button className="px-2 py-1 text-xs" onClick={() => { const found = journal.find((candidate) => candidate.id === item.id); if (found) startEdit(found); }}>Open</Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -425,7 +547,28 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
           <div className="space-y-3">
             <div><Label htmlFor="entry-title">Title</Label><Input id="entry-title" value={editor.title} onChange={(e) => setEditor({ ...editor, title: e.target.value })} /></div>
             <RichTextEditor value={editor.content} onChange={(content) => setEditor({ ...editor, content })} />
-            <div><Label htmlFor="entry-tags">Tags (comma separated)</Label><Input id="entry-tags" value={editor.tagsText} onChange={(e) => setEditor({ ...editor, tagsText: e.target.value })} /></div>
+            <div><Label htmlFor="entry-tags">Tags (comma separated)</Label>
+              <Input
+                id="entry-tags"
+                value={editor.tagsText}
+                onChange={(e) => setEditor({ ...editor, tagsText: e.target.value })}
+                onFocus={() => setEditingTags(editor.tagsText)}
+                onBlur={() => setShowTagSuggestions(false)}
+              />
+              {showTagSuggestions && tagSuggestions.length > 0 && (
+                <div className="mt-2 rounded-xl border border-black/5 bg-surface/40 p-2 text-xs" data-testid="tag-suggestions">
+                  <span className="mr-2 text-muted">Suggested tags (click to add):</span>
+                  {tagSuggestions.map((tag) => (
+                    <Button
+                      key={tag}
+                      className="mr-1 px-2 py-1 text-xs"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => addTagSuggestion(tag)}
+                    >{tag}</Button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="flex flex-wrap gap-3">
               <div><Label htmlFor="entry-category">Category</Label><Input id="entry-category" value={editor.category} onChange={(e) => setEditor({ ...editor, category: e.target.value })} /></div>
               <div><Label htmlFor="entry-mood">Mood</Label><Input id="entry-mood" value={editor.mood} onChange={(e) => setEditor({ ...editor, mood: e.target.value })} /></div>
@@ -455,12 +598,38 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
               />
             </div>
             {showWords && <p className="text-xs text-muted">{source.wordCount({ date, content: editor.content, food: editor.food, updatedAt: '' })} words</p>}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2" data-testid="nlp-editor-actions">
+              {isNlpEnabled('sentiment') && <Button onClick={runTone}>Emotional tone</Button>}
+              {isNlpEnabled('summaries') && <Button onClick={() => runSummary(editor.content)}>Summarize</Button>}
               <Button onClick={() => void saveEditor()}>Save entry</Button>
               {editor.id && <Button onClick={() => { void source.saveDraft(date, { content: editor.content, title: editor.title }).then(() => setMessage('Draft saved encrypted.')).catch((e) => setMessage(String(e))); }}>Save draft</Button>}
               <Button className="bg-lavender text-ink" onClick={discardEditor}>Cancel</Button>
             </div>
+            {tone && (
+              <div className="mt-3 rounded-xl border border-black/5 bg-lavender/40 p-3 text-sm" data-testid="tone-result">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong>Emotional tone: {tone.supported ? tone.classification : 'unavailable'}</strong>
+                  {tone.supported && <span className="text-muted">(rough score {tone.compound.toFixed(2)})</span>}
+                  <Button className="px-2 py-1 text-xs" onClick={() => setTone(null)}>Dismiss</Button>
+                </div>
+                <p className="mt-1 text-xs text-muted">{tone.note}</p>
+              </div>
+            )}
           </div>
+          </div>
+        </Card>
+      )}
+      {summary && (
+        <Card className="p-5">
+          <div className="rounded-xl border border-black/5 bg-lavender/40 p-3 text-sm" data-testid="summary-result">
+            <div className="flex flex-wrap items-center gap-2">
+              <strong>Summary</strong>
+              <Button className="px-2 py-1 text-xs" onClick={() => void navigator.clipboard.writeText(summary)}>Copy</Button>
+              <Button className="px-2 py-1 text-xs" onClick={() => void saveSummary()}>Save as encrypted entry</Button>
+              <Button className="px-2 py-1 text-xs" onClick={() => setSummary(null)}>Dismiss</Button>
+            </div>
+            <p className="mt-1 whitespace-pre-wrap break-words">{summary}</p>
+            <p className="mt-1 text-xs text-muted">Only a copy is saved; the original entry is never changed.</p>
           </div>
         </Card>
       )}

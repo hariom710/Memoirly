@@ -291,3 +291,15 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 - Final gate: crypto 14, vault 92, API 71, web 105 (282); server E2E 30, local E2E 18 (48). Typecheck/lint/build/bundle, Rust fmt/clippy/tests, fresh installer pass.
 - Documented in docs/DATA_PORTABILITY.md (format matrix, unsupported fields, safety).
 
+
+## Phase 9 — lightweight local NLP (implemented)
+
+- Shared `lib/nlp-runtime.ts` + `lib/nlp-settings.ts` used by both local desktop and server web. Seven features, each off by default with an individual toggle in the shared `NlpSettings` component: SymSpell spelling, VADER tone, TextRank summaries, RAKE tags, BM25 search, TF-IDF related memories and language compatibility.
+- Spelling checks the whole entry (or selected text) with exact occurrence offsets, ranked suggestions and explicit accept/ignore/dismiss; replacements use Tiptap chain commands so formatting, cursor position and undo history survive. Never automatic.
+- RAKE tags come from actual entry content, exclude existing/duplicate tags, preserve manual tags and clear on entry/vault change. TextRank summaries are on-demand, dismissible, copyable and can be saved explicitly as a new encrypted entry. VADER tone is English-only, explains uncertainty and is never a diagnosis or profile.
+- BM25 uses a vault-scoped in-memory index rebuilt on edits/deletions/restoration and cleared on lock/logout/vault switch; structural filters are preserved. TF-IDF related memories exclude current, deleted and unopened capsule records and support navigation while keeping results in memory.
+- Language gate returns `unknown` when uncertain, does not differentiate Hindi/Marathi from Devanagari alone and blocks English-only algorithms for unsupported languages.
+- Privacy: no external services, telemetry, model downloads, plaintext persistence or sensitive logging. Curated common-English dictionary with no third-party licence. Stale results rejected by generation counter; state cleared on lock, logout and vault switching. Ciphertext-only server storage unchanged. Legacy AI stubs (`ai.ts`, `audio-transcription.ts`, `reflection.ts`, `semantic-search.ts`, `tagging.ts`, `summarization.ts`) removed.
+- Tests: `nlp-algorithms.test.ts` (17) and `nlp-integration.test.tsx` (9); local/server NLP Playwright specs. Benchmarks: `scripts/benchmark-nlp.ts` over 100/1,000/10,000 synthetic entries (results in `test-results/nlp-benchmark.json`).
+- Documentation: AGENTS.md, README.md and SECURITY_CHECKLIST.md updated with the feature matrix and privacy boundaries.
+

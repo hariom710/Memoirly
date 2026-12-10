@@ -8,9 +8,11 @@ import { TimeCapsuleScreen } from '../components/TimeCapsuleScreen.js';
 import { CollectionsScreen } from '../components/CollectionsScreen.js';
 import { DashboardScreen } from '../components/DashboardScreen.js';
 import { AppearanceSettings } from '../components/AppearanceSettings.js';
+import { NlpSettings } from '../components/NlpSettings.js';
 import { DataPortabilityScreen } from '../components/DataPortabilityScreen.js';
 import { getBackupLimitBytes } from '../lib/backup-limit.js';
 import { readBackupText } from '../lib/backup-file.js';
+import { beginNlpSession, clearNlpSession } from '../lib/nlp-settings.js';
 import { todayKey } from '../lib/date.js';
 import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
 import { passwordStrength } from '../lib/password-strength.js';
@@ -95,6 +97,7 @@ export function LocalApp({
     if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
     let timer: number;
     const doLock = () => {
+      clearNlpSession();
       ds.lock();
       clearSensitiveClipboard();
       setScreen('unlock');
@@ -161,6 +164,7 @@ export function LocalApp({
   }, [ds, date, content, food, screen]);
 
   const switchVault = (id: string) => {
+    clearNlpSession();
     ds.lock();
     clearSensitiveClipboard();
     dsRef.current = new LocalDataSource(storeFor(id));
@@ -169,6 +173,7 @@ export function LocalApp({
   };
 
   const createVault = () => {
+    clearNlpSession();
     ds.lock();
     const id = crypto.randomUUID();
     dsRef.current = new LocalDataSource(storeFor(id));
@@ -180,6 +185,7 @@ export function LocalApp({
   };
 
   const deleteCurrentVault = async () => {
+    clearNlpSession();
     await ds.wipe();
     const remaining = removeVaultId(activeId ?? '');
     setVaultIds(remaining);
@@ -207,6 +213,7 @@ export function LocalApp({
     if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
     try {
       await ds.unlock(password);
+      beginNlpSession(activeId ?? 'default');
       setFailureCount(0);
       setScreen('dashboard');
       setMessage('');
@@ -299,7 +306,7 @@ export function LocalApp({
         {ds.isUnlocked() && (
           <div className="flex gap-2">
             <Button onClick={createVault}>New vault</Button>
-            <Button onClick={() => { ds.lock(); clearSensitiveClipboard(); setScreen('unlock'); }}>Lock vault</Button>
+            <Button onClick={() => { clearNlpSession(); ds.lock(); clearSensitiveClipboard(); setScreen('unlock'); }}>Lock vault</Button>
           </div>
         )}
       </header>
@@ -387,6 +394,7 @@ export function LocalApp({
           {screen === 'settings' && (
             <div className="space-y-6">
               <AppearanceSettings />
+              <NlpSettings />
               <Card>
                 <h2 className="mb-3 text-xl font-semibold">Security</h2>
                 <div className="space-y-3">

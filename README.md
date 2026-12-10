@@ -88,6 +88,22 @@ Desktop builds are proven by GitHub Actions run #4 on commit `954984e` (all four
 - No network requests in local mode; no service worker; no OPAQUE/API/sync code in the desktop bundle.
 - Tauri 2 shell: Rust stores opaque bytes only; commands for read/write/delete/list/batch/clear and backup save/open; atomic temp→fsync→rename writes; user-only permissions; single-instance plugin; minimal capability; updater disabled.
 
+### Optional lightweight writing assist (both modes)
+
+Seven local, deterministic NLP utilities are wired into the shared journal UI. **Every feature is off by default** and runs only after you unlock your vault, entirely on your device:
+
+| Feature | What it does | Privacy boundary |
+|---|---|---|
+| SymSpell spelling | Finds misspelled words across the whole entry with ranked suggestions; accept, ignore or dismiss. | Dictionary is a curated common-English word list (original arrangement, no third-party licence). Accepting never changes content automatically; no model download. |
+| VADER tone | Optional rough tone estimate from word choice only. | English only; uncertain/unsupported languages return `unknown` and no analysis. Not a diagnosis, judgement or profile; never stored or sent. |
+| TextRank summary | On-demand extractive summary; copy or explicitly save as a new encrypted entry. | The original entry is never changed; results are transient. |
+| RAKE tags | Suggests tags from entry text, excluding existing/duplicate tags; added only when you click. | Manually entered tags are preserved; no automatic metadata changes. |
+| BM25 search | Relevance ranking over a vault-scoped in-memory index. | Index exists only while unlocked; cleared on lock/logout/vault switch. |
+| TF-IDF related memories | Similar entries by text overlap; excludes current, deleted and unopened capsule records. | All similarity results stay in memory. |
+| Language check | Detects whether text is safe for English-only tools. | Returns `unknown` when uncertain; does not claim Hindi/Marathi differentiation from Devanagari alone. |
+
+No generative AI, external intelligence service, telemetry, model download or plaintext persistence. Derived data is never saved unless you explicitly save it through the encrypted journal source. See [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md).
+
 ### Native API clients (server feature, retained)
 
 The API still supports `clientType: "native"` bearer sessions, refresh rotation and revocation for non-browser clients. This is server functionality, kept intact; no native mobile client ships from this repository.

@@ -80,3 +80,20 @@ No fake biometric or hardware-key UI is exposed. No platform secret is stored in
 ## Manifest limitation
 
 Vault audit decrypts and parses every record to detect corruption or tampering. It does **not** detect deletion of a whole set of records or rollback to an older valid snapshot; an authenticated global manifest would be required for that ; attachment manifests do not establish whole-vault rollback protection.
+
+## Optional lightweight NLP (client-side only)
+
+Seven deterministic writing-assist features are integrated in both local desktop and server web modes, all off by default and enabled individually in Settings:
+
+| Feature | Processing location | Privacy evidence |
+|---|---|---|
+| SymSpell spelling | Unlocked client memory | Curated common-English dictionary, no downloads, no network. Accept/ignore/dismiss are explicit; content is never changed automatically. |
+| VADER tone | Unlocked client memory | English only, off by default, `unknown` for uncertain/unsupported languages. Approximate and non-diagnostic; never stored, profiled or sent. |
+| TextRank summary | Unlocked client memory | Extractive only; original entry untouched. Copy or explicit save through the encrypted journal source. |
+| RAKE tags | Unlocked client memory | Existing/duplicate tags excluded; explicit selection only. |
+| BM25 search | Vault-scoped in-memory index | Rebuilt from decrypted entries after unlock; cleared on lock/logout/vault switch. |
+| TF-IDF related memories | Vault-scoped in-memory index | Current, deleted and unopened capsule records excluded; results stay in memory. |
+| Language check | Unlocked client memory | Returns `unknown` when uncertain; no Hindi/Marathi claim from Devanagari alone; gates English-only tools. |
+
+Boundaries verified by `apps/web/test/nlp-algorithms.test.ts` and `apps/web/test/nlp-integration.test.tsx`, and by local/server NLP Playwright specs: zero external requests, no plaintext persistence of derived data, no telemetry, no sensitive logging, stale results rejected by session generation, and isolation across vault switching. Server writes remain ciphertext-only; no NLP-derived text is transmitted or stored by the API.
+
