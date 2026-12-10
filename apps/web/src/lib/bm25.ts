@@ -76,11 +76,20 @@ export function bm25Search(
     idfMap.set(term, idf(term, docTokens, N));
   }
 
+  // Precompute document term frequency maps so the inner term loop
+  // uses O(1) map lookups instead of O(doc_length) .filter() calls.
+  // Each inner map goes from term → frequency in that single document.
+  const docFreqMaps: Map<string, number>[] = docTokens.map((docTokensOfEntry) => {
+    const m = new Map<string, number>();
+    for (const t of docTokensOfEntry) m.set(t, (m.get(t) || 0) + 1);
+    return m;
+  });
+
   // Compute BM25 score for each document
   const scores: Map<string, number> = new Map();
   for (let i: number = 0; i < N; i++) {
-    const doc: string[] = docTokens[i] as string[];
     const docLen: number = docLengths[i] as number;
+    const docFreqMap: Map<string, number> = docFreqMaps[i]!;
 
     let score = 0;
     // Count term frequencies in query (each unique term appears once in query freq)
@@ -89,7 +98,7 @@ export function bm25Search(
 
     for (const [term, qf] of qFreq) {
       const idfVal: number = idfMap.get(term)!;
-      const freqInDoc: number = doc.filter((t: string) => t.toLowerCase() === term.toLowerCase()).length;
+      const freqInDoc: number = docFreqMap.get(term) || 0;
       const denom: number = freqInDoc + k1 * (1 - b + b * docLen / avgdl);
       // A term absent from the document contributes zero, never a phantom score.
       if (freqInDoc > 0 && denom > 0) {

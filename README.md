@@ -4,7 +4,7 @@
 
 > **A privacy-first diary: encrypted on your device, with a server-based web app and local-only desktop apps.**
 
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-104%2F104-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-17%2F17-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-237%2F237-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-50%2F50-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
 
 <p align="center">
   <a href="#introduction">Introduction</a> •
@@ -48,7 +48,7 @@
 
 | File | Who it is for | CI size | Tested? |
 |---|---|---|---|
-| `Memoirly-Setup-1.0.0-windows-x64.exe` | 64-bit Windows | 2.2 MB | Author to test locally |
+| `Memoirly-Setup-1.0.0-windows-x64.exe` | 64-bit Windows | 2.63 MB | Author to test locally |
 | `memoirly_1.0.0_amd64.deb` | 64-bit Debian/Ubuntu | 4.23 MB | NOT tested yet |
 | `Memoirly-1.0.0-macos-arm64.dmg` | Apple Silicon Macs | 3.08 MB | NOT tested yet |
 | `Memoirly-1.0.0-macos-x64.dmg` | Intel Macs | 3.16 MB | NOT tested yet |
@@ -57,7 +57,7 @@ GitHub shows a SHA-256 digest next to each asset and adds its own source archive
 
 **Which Mac file?** Apple menu → **About This Mac**. If it says **Chip: Apple M1/M2/M3/M4** or similar, use `-macos-arm64.dmg`; if it says **Processor: Intel**, use `-macos-x64.dmg`.
 
-Desktop builds are proven by GitHub Actions run #4 on commit `954984e` (all four jobs green, user-confirmed). Building an installer is not the same as the installed app working — that still needs your Diagnostics output.
+Desktop builds are proven by GitHub Actions on commit `3bb0c5a` (all four jobs green, user-confirmed). Building an installer is not the same as the installed app working — that still needs your Diagnostics output.
 
 ---
 
