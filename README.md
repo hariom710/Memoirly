@@ -2,20 +2,27 @@
 
 ![header](https://capsule-render.vercel.app/api?type=waving&color=7A6BA8&height=200&section=header&text=Memoirly&fontSize=55&fontColor=ffffff&fontAlignY=38&desc=Your+memories.+Your+privacy.&descSize=15&descAlignY=58&descColor=EFEAF8)
 
-> **A privacy-first diary: encrypted on your device, with a server-based web app and local-only desktop apps.**
+**Your life. Your thoughts. Your privacy.**
+
+A lightweight, privacy-first encrypted journal and life-management application for private reflection, meaningful memories and personal growth.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=for-the-badge) ![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white&style=for-the-badge) ![Fastify](https://img.shields.io/badge/Fastify-5.12-000000?logo=fastify&logoColor=white&style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2.12.4-24C8DB?logo=tauri&logoColor=white&style=for-the-badge) ![Vitest](https://img.shields.io/badge/Vitest-257%2F257-729B1B?logo=vitest&logoColor=white&style=for-the-badge) ![Playwright](https://img.shields.io/badge/Playwright-50%2F50-2EAD33?logo=playwright&logoColor=white&style=for-the-badge) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white&style=for-the-badge)
 
 <p align="center">
   <a href="#introduction">Introduction</a> •
+  <a href="#highlights">Highlights</a> •
   <a href="#products">Products</a> •
   <a href="#features">Features</a> •
-  <a href="#architecture">Architecture</a> •
-  <a href="#quick-start">Quick start</a> •
+  <a href="#local-intelligence">Local Intelligence</a> •
+  <a href="#data-portability">Data Portability</a> •
   <a href="#security-and-privacy">Security</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#quick-start">Quick start</a> •
   <a href="#testing-and-verification">Testing</a> •
-  <a href="#limitations-and-known-issues">Limitations</a> •
-  <a href="#project-documents">Documents</a>
+  <a href="#limitations">Limitations</a> •
+  <a href="#project-status">Project status</a> •
+  <a href="#documentation">Documentation</a>
 </p>
 
 </div>
@@ -46,38 +53,87 @@ A compromised device, browser or operating system can expose data once vault unl
 
 ---
 
+## Highlights
+
+| Feature | Description |
+|---|---|
+| Privacy-first | Client-side encryption and user-controlled data |
+| Offline desktop | Core desktop functionality works without internet access |
+| Lightweight | Latest Windows installer is approximately 2.76 MB |
+| Advanced journaling | Rich-text entries, templates, revisions and organization |
+| Life management | Eleven integrated life-tracking modules |
+| Encrypted memories | Photos, documents, audio, collections and time capsules |
+| Private analytics | Personal statistics calculated on the client |
+| Local intelligence | Seven optional deterministic text-processing utilities |
+| Personalization | Premium interface with customizable themes and writing preferences |
+| Data portability | Encrypted backups and supported readable import/export formats |
+| No surveillance | No telemetry or external text-analysis services |
+
+Avoid claiming that the entire application uses only 2.76 MB of disk space or RAM. This measurement is the compressed Windows installer size.
+
+---
+
 ## Products
 
-Memoirly provides the following supported build targets and desktop platforms.
-
-| Product | Data location | Login | Status |
+| Product | Storage | Authentication | Verification status |
 |---|---|---|---|
-| Web app | PostgreSQL, ciphertext only | Username + password (OPAQUE) | Verified locally; deployable by the owner |
+| Web application | PostgreSQL with encrypted private content | Username and password using OPAQUE; supported recovery flow | Local automated verification passed; production deployment pending |
+| Windows x64 | Local encrypted vault | Password or recovery key | Installer built; installed-app acceptance pending |
+| macOS ARM64 | Local encrypted vault | Password or recovery key | Supported build target; current platform verification pending |
+| macOS x64 | Local encrypted vault | Password or recovery key | Supported build target; current platform verification pending |
+| Linux amd64 | Local encrypted vault | Password or recovery key | Supported build target; current platform verification pending |
+
+Desktop and web modes are independent. Desktop vaults do not automatically synchronize with the web application.
+
+Multiple independent local vaults are supported, with separate encryption contexts and recovery credentials.
+
+Native mobile applications are not included. The web interface supports responsive layouts for compatible mobile browsers.
+
+Move platform-specific storage paths into a short subsection or link to docs/INSTALL.md.
+
+Verify actual Tauri application identifiers, default vault paths and additional-vault namespaces before documenting exact paths.
+
+Do not claim that every vault is stored in one fixed vault directory.
 | Windows desktop | `%APPDATA%\memoirly-desktop\vault` | Password or recovery key | Installer builds on CI; installed-app acceptance pending |
 | macOS desktop (arm64) | `~/Library/Application Support/memoirly-desktop/vault` | Password or recovery key | arm64 installer builds on CI; real-Mac verification pending |
 | macOS desktop (x64) | `~/Library/Application Support/memoirly-desktop/vault` | Password or recovery key | x64 installer builds on CI; real-Mac verification pending |
 | Linux desktop (amd64) | `~/.local/share/memoirly-desktop/vault` | Password or recovery key | amd64 `.deb` builds on CI; real-Linux verification pending |
 
-### Desktop installer assets
+### Desktop installer targets
 
-The four intended desktop installer targets are:
-
-| File | Platform | Size | Status |
+| Platform | Architecture | Format | Current verification |
 |---|---|---|---|
-| `Memoirly-Setup-1.0.0-windows-x64.exe` | 64-bit Windows | 2.63 MB (2.63 MiB) | Author to test locally |
-| `memoirly-1.0.0-amd64.deb` | 64-bit Debian/Ubuntu | 4.23 MB | NOT tested yet |
-| `Memoirly-1.0.0-macos-arm64.dmg` | Apple Silicon Macs | 3.08 MB | NOT tested yet |
-| `Memoirly-1.0.0-macos-x64.dmg` | Intel Macs | 3.16 MB | NOT tested yet |
+| Windows | x64 | NSIS .exe | Fresh local build verified |
+| macOS | ARM64 | .dmg | Current build and acceptance pending |
+| macOS | x64 | .dmg | Current build and acceptance pending |
+| Linux | amd64 | .deb | Current build and acceptance pending |
 
-All installers are unsigned. SmartScreen (Windows) and Gatekeeper (macOS) warnings are expected; see [docs/RELEASING.md](docs/RELEASING.md) for the manual release approval workflow.
+### Latest verified Windows artifact
 
-The hard maximum installer size is 30,000,000 bytes per supported desktop installer. The preferred target is under 10 MB.
+| Property | Value |
+|---|---|
+| Installer size | 2,756,729 bytes |
+| Decimal size | 2.76 MB |
+| Binary size | 2.63 MiB |
+| Maximum permitted size | 30,000,000 bytes |
+| Preferred installer size | Under 10 MB |
+| Installed-app acceptance | Pending |
 
-GitHub adds its own source archives automatically; those are not app installers.
+SHA-256:
 
-**Which Mac file?** Apple menu → **About This Mac**. If it says **Chip: Apple M1/M2/M3/M4** or later, download `-macos-arm64.dmg`. If it says **Processor: Intel**, download `-macos-x64.dmg`.
+D2A309C89AB80199A1DC849E572C13B121535585E35B8E200D19EE9D653F81EF
 
-Desktop builds are proven by GitHub Actions on commit `3bb0c5a` (all four jobs green, user-confirmed). Building an installer is not the same as the installed app working — that still needs your Diagnostics output.
+Verify the checksum and artifact against the Phase 10 evidence.
+
+All installers are currently unsigned. Windows SmartScreen and macOS Gatekeeper warnings may occur.
+
+No public release has been published.
+
+Historical macOS and Linux artifact sizes may be documented in READY_GATE.md, but must not be presented as fresh verified sizes.
+
+Only mention historical successful CI runs if the actual evidence is available, with the correct commit and historical status.
+
+Remove instructions requiring users to paste Diagnostics output.
 
 ---
 
@@ -85,61 +141,155 @@ Desktop builds are proven by GitHub Actions on commit `3bb0c5a` (all four jobs g
 
 ### Advanced journaling
 
-- Rich-text editing with Markdown support; multiple entries per vault; calendar integration with written-day marks; tags and categories; favourites and pins; templates and drafts; autosave with 0.8 s revision capture; full-text search with filters (date, tag, category, module, content); focus mode that dims non-relevant content; encrypted trash that purges after configurable retention.
-- All content is end-to-end encrypted. The web server stores only ciphertext; the desktop apps keep data local.
+- Rich-text editing with Markdown support.
+- Multiple journal entries, including multiple entries on the same date.
+- Calendar-based navigation.
+- Tags, categories, favourites and pinned entries.
+- Built-in and custom journal templates.
+- Autosave, encrypted drafts and revision history.
+- Full-text search and supported structural filters.
+- Focus mode and customizable writing preferences.
+- Encrypted trash, restoration and permanent deletion.
+
+Journal content is encrypted before persistence. Server mode stores encrypted content, while desktop mode keeps vault data on the local device.
+
+Verify actual autosave timing, filter availability and revision behavior.
+
+Remove the statement "autosave with 0.8 s revision capture" unless the implementation confirms that exact revision timing.
+
+Do not confuse autosave debounce timing with revision creation.
 
 ### Privacy and vault management
 
-- **Multiple independent encrypted vaults.** Each vault has its own password, recovery key and encryption context. Vault creation shows the recovery key once; re-entry proof confirms safe storage.
-- **Password changes** regenerate the DEK (data encryption key) without re-encrypting existing records. **Recovery-key regeneration** is also supported.
-- **Encrypted backups** can be exported with preview, size verification and tamper detection. Backups retain configurable retention (7/30/90/365 days). **Backup verification** checks integrity before import. **Permanent deletion** requires typed confirmation (`DELETE`) and the current vault password.
-- **Auto-lock** after a configurable inactivity timeout (default 15 min) clears the in-memory session. Clipboard-sensitive data is cleared on lock.
-- **Biometric and hardware-key support** is deferred; current unlock is password or recovery key only.
+- Multiple independent encrypted local vaults.
+- Password-based unlocking and recovery-key unlocking.
+- Password changes and recovery-key regeneration.
+- Encrypted backup creation, verification and restoration.
+- Configurable automatic backups and retention where supported.
+- Configurable inactivity-based auto-lock.
+- Best-effort clearing of sensitive clipboard content.
+- Vault isolation and confirmed permanent deletion.
+- Encrypted trash management and supported retention controls.
 
-### Life tracking — all eleven modules
+Vault passwords and recovery keys protect wrapped data encryption keys. Password changes normally rewrap the existing data encryption key using newly derived password-protection material, rather than replacing the data encryption key without re-encrypting records.
 
-1. **Mood tracker** — log and visualize mood over time.
-2. **Habit tracker** — build and track daily/weekly habits.
-3. **Food tracker** — log meals with date and category.
-4. **Sleep tracker** — record sleep duration and quality.
-5. **Goal tracker** — set, track and achieve personal goals.
-6. **Gratitude journal** — daily gratitude entries.
-7. **Dream journal** — record and classify dreams.
-8. **Expense tracker** — log expenses with amount, category and date; filter by range; respect currency separation.
-9. **Daily tasks** — create and complete daily task lists.
-10. **Life timeline** — chronological view of entries across all modules.
-11. **Achievements and milestones** — mark and celebrate reached milestones.
+Remove the incorrect statement:
 
-Each module stores encrypted records scoped to the active vault.
+"Password changes regenerate the DEK without re-encrypting existing records."
+
+Do not invent automatic backup retention periods. Verify actual configuration options.
+
+Do not claim guaranteed clipboard erasure.
+
+Biometric unlocking and hardware security keys are deferred and are not included in the current release candidate.
+
+### Storage and backup limits
+
+| Resource | Limit |
+|---|---|
+| Encrypted backup | 512 MiB |
+| Individual backup record | 25 MiB |
+| Backup record count | 20,000 |
+| Individual attachment | 50 MiB |
+| Attachment chunk | 1 MiB |
+| Desktop installer | 30,000,000 bytes |
+
+Verify every limit against current constants and native enforcement.
+
+Clearly distinguish configurable limits from hard limits.
+
+Do not describe backup or attachment processing as constant-memory streaming unless measured and implemented.
+
+### Life tracking
+
+| Module | Purpose |
+|---|---|
+| Mood tracker | Record moods and review emotional trends |
+| Habit tracker | Track habits and consistency |
+| Food tracker | Record meals and food-related information |
+| Sleep tracker | Record sleep duration and quality |
+| Goal tracker | Manage personal goals and progress |
+| Gratitude journal | Preserve moments of gratitude |
+| Dream journal | Record and organize dreams |
+| Expense tracker | Record expenses and review currency-separated totals |
+| Daily tasks | Organize and complete personal tasks |
+| Life timeline | Record and review important life events |
+| Achievements and milestones | Preserve accomplishments and milestones |
+
+Tracker records are encrypted and scoped to the active account or vault.
+
+Analytics are calculated locally from unlocked records.
+
+Do not imply that the life timeline automatically combines every module unless this is implemented.
+
+Verify module-specific descriptions against actual tracker fields.
 
 ### Attachments and memories
 
-- **Encrypted photos, PDFs, documents and audio recordings** attached to journal entries or tracker records.
-- **Previews** are generated for supported formats; attachments can be managed (list, delete, export).
-- **On This Day** surface entries from the same calendar date in previous years.
-- **Time Capsule** — seal an entry for a future date; opening is an application-level control, not a cryptographic time lock.
-- **Collections** — group related entries across modules.
-- **Memory Book** — PDF export of selected entries with cover page.
-- **Annual Wrapped** — deterministic year-end summary of all activity; source data is the local tracker records.
+| Feature | Description |
+|---|---|
+| Encrypted attachments | Store supported images, PDFs, documents and audio files |
+| Attachment previews | Preview supported formats and download original files |
+| Voice recording | Record audio where device permissions and supported hardware permit |
+| On This Day | Rediscover entries from the same calendar date in previous years |
+| Time Capsule | Preserve a journal entry for a future opening date |
+| Collections | Organize related memories without unnecessarily duplicating original records |
+| Memory Book | Generate a readable PDF from selected memories |
+| Annual Wrapped | Review deterministic annual statistics and personal highlights |
 
-Time Capsule opening restrictions are application-level UI controls, not cryptographic time locks.
+Attachments are encrypted before storage and verified during supported reconstruction operations.
+
+Time Capsule opening restrictions are application-level controls, not cryptographic time locks.
+
+Memory Book PDFs and other readable exports are intentionally unencrypted.
+
+Verify whether attachments can be attached directly to tracker records. Remove that claim if attachments are supported only for journals and capsules.
+
+Do not claim hardware voice recording has been verified when only mocked tests have passed.
+
+Remove the duplicate Time Capsule limitation.
 
 ### Dashboard and private analytics
 
-- Dashboard widgets show entry counts, module values, streaks and date-filtered statistics.
-- Customizable date ranges and module-specific filters.
-- Statistics remain local; no server-side aggregation unless explicitly enabled.
+- Personal dashboard with supported summary widgets.
+- Journal activity and tracker statistics.
+- Mood, habit, sleep, goal and expense trends where supported.
+- Calendar heatmaps and activity summaries.
+- Date-range filtering.
+- Supported widget customization.
+- Currency-separated expense totals.
+- Local calculation of personal insights.
+
+Analytics are calculated on the client from unlocked records. Private journal content is not transmitted to external analytics or intelligence services.
+
+Remove the unsupported statement:
+
+"Statistics remain local; no server-side aggregation unless explicitly enabled."
+
+Do not imply a server-side aggregation setting exists.
 
 ### Appearance and accessibility
 
-- **Themes:** light, dark, system, sepia, AMOLED variants.
-- **Accent colours:** customizable accent; shared design tokens per the UI/UX Design Standard.
-- **Fonts:** system font stack; scaling options.
-- **Density:** compact, comfortable, spacious modes.
-- **Writing preferences:** keyboard shortcuts, focus mode, reduced-motion and reduced-transparency support.
-- **Responsive layouts** adapt from desktop (1440px) to mobile portrait widths.
+Memoirly uses an original, premium Apple-inspired design with consistent typography, spacing, rounded surfaces and restrained visual effects.
 
-### Lightweight local intelligence
+| Setting | Available options |
+|---|---|
+| Themes | Light, Dark, System, Sepia, AMOLED |
+| Accent colour | Customizable supported accent colours |
+| Typography | Inter, System and Serif |
+| Interface density | Comfortable and Compact |
+| Writing preferences | Supported font size, line spacing and editor width controls |
+| Calendar | Configurable supported week-start preference |
+| Navigation | Keyboard shortcuts and focus mode |
+| Accessibility | Reduced motion, reduced transparency, keyboard focus and responsive layouts |
+
+Verify all options against appearance.ts and the actual settings UI.
+
+Remove "spacious" density if unsupported.
+
+Do not claim Apple affiliation or endorsement.
+
+Do not add fake screenshots, demo images or visual assets that do not exist.
 
 Seven deterministic, client-side utilities are approved. Every feature is off by default and runs only after you unlock your vault, entirely on your device — no network, no model download, no telemetry.
 
@@ -157,59 +307,81 @@ No generative AI, cloud intelligence, external requests for text analysis, model
 
 Dictionary coverage is a curated common-English list only; other languages are unsupported.
 
-Import/export format matrix (actual directions and support):
+## Data portability
 
-| Format | Export | Import | Notes |
+Memoirly supports encrypted backups and selected readable data formats to help users preserve, transfer and recover their information.
+
+Expected support based on Phase 7 and Phase 8 implementation reports:
+
+| Format | Import | Export | Notes |
 |---|---|---|---|
-| **Encrypted backup** | ✅ (own vault password or recovery key) | ✅ (preview + resolve conflicts) | Size-verified; newer entries skipped |
-| **Markdown** | ✅ (plaintext, unencrypted) | ❌ | Readable export; no attachment conversion |
-| **Plain text** | ✅ | ❌ | Same as Markdown without formatting |
-| **JSON** | ✅ (ciphertext + wrapped keys) | ✅ (with password/recovery key) | Structural metadata only; no plaintext diary |
-| **HTML** | ✅ | ❌ | Formatted readable export; warned unencrypted |
-| **PDF** | ✅ (Memory Book layout) | ❌ | Layout-stable; no attachment reflow |
-| **Day One** | ❌ | ❌ | No native importer; manual entry required |
-| **Obsidian** | ❌ | ❌ | No importer; external conversion tools only |
+| Encrypted Memoirly backup | Yes | Yes | Encrypted vault records and integrity verification |
+| Markdown | Yes | Yes | Supported frontmatter and journal content |
+| Plain text | Yes | Yes | Basic readable text |
+| Readable JSON | Yes | Yes | Versioned Memoirly portability format |
+| HTML | Yes | Yes | Sanitized supported HTML content |
+| PDF | No | Yes | Readable document and Memory Book export |
+| Day One | Yes | No | Supported JSON and archive structures |
+| Obsidian | Yes | Yes | Supported Markdown and frontmatter |
 
-✅ = supported; ❌ = not supported.
+Verify each row against:
 
-**Warning:** Readable exports (Markdown, plain text, HTML) are intentionally unencrypted. Anyone with the file can read your diary entries. Use only with discretion.
+- apps/web/src/lib/portability.ts
+- DataPortabilityScreen.tsx
+- Existing portability tests
+- docs/DATA_PORTABILITY.md
+- Actual archive-import implementation
 
-### Native API clients (server feature, retained)
+Verify archive support, attachment handling, collection relationships, tracker import/export and duplicate detection.
 
-The API still supports `clientType: "native"` bearer sessions, refresh rotation and revocation for non-browser clients. This is server functionality, kept intact; no native mobile client ships from this repository.
+If an expected capability is missing, mark it accurately as unsupported or partially supported and report the discrepancy.
 
----
+Do not modify application code to make the documentation match.
 
-## Architecture
+## Security and privacy
 
-Memoirly is organized as a monorepo with distinct packages for each concern:
+Memoirly is designed to minimize exposure of private content through client-side encryption, local processing and restricted storage boundaries.
 
-| Package | Purpose |
+| Security control | Purpose |
 |---|---|
-| `apps/web` | React SPA: server entry (OPAQUE + API) and desktop entry (local vault) |
-| `apps/api` | Fastify API, OPAQUE server, PostgreSQL state store, migrations |
-| `apps/desktop` | Tauri 2 shell, Rust blob store, capabilities, placeholder icons |
-| `packages/crypto` | Argon2id password derivation, HKDF key derivation, AES-256-GCM encryption, recovery keys |
-| `packages/shared` | Shared Zod schemas |
-| `packages/vault` | Framework-free vault, stores, backup, contract tests |
+| Argon2id | Password-based key derivation |
+| HKDF-SHA-256 | Derivation of purpose-specific keys |
+| AES-256-GCM | Authenticated encryption of private records |
+| Wrapped encryption keys | Password and recovery-key protection |
+| OPAQUE | Password-authenticated web login |
+| Secure sessions | Protected session cookies and CSRF controls |
+| Account isolation | Ownership checks and account-scoped offline operations |
+| Vault isolation | Independent local vault encryption contexts |
+| Backup integrity | Authenticated backup manifest and record verification |
+| Atomic storage | Safer local writes using temporary files and atomic replacement |
+| Restricted desktop permissions | Minimal Tauri capabilities |
+| Local intelligence | On-device processing without external inference services |
 
-**Build-time separation:** The server bundle (`apps/web` in server mode) contains no vault/Tauri/desktop code. The desktop bundle (`apps/desktop`) contains no OPAQUE/API/sync/conflict code. CI enforces bundle separation via `apps/web/scripts/check-bundles.mjs`.
+### What remains visible
 
-**Cryptography:** Argon2id key derivation with browser-validated parameters; HKDF for key derivation; AES-256-GCM encryption with fresh IVs and AAD binding. Data encryption keys (DEKs) are wrapped by password-derived key encryption keys (KEKs) and by recovery keys. Recovery keys are shown once at vault creation.
+The web server requires operational metadata such as account identifiers, record identifiers, supported record kinds, dates, timestamps, versions and ciphertext sizes.
 
-**OPAQUE authentication:** Used for web login only; password never reaches the server. Session fingerprints are stored in PostgreSQL with a local-file fallback; production refuses a changed setup unless `ALLOW_OPAQUE_SETUP_CHANGE=1` is deliberate.
+The operating system may expose file names, file counts, approximate sizes and modification times.
 
-**Account-scoped outbox:** Offline writes are scoped by owner + date, preventing cross-account contamination. Conflict resolution offers Keep mine / Use server version / Keep both.
+Verify the exact visible metadata against current schemas.
 
-**Date-derived identifiers (legacy):** Earlier versions used date-derived record IDs. Current formats use vault-internal IDs; legacy date-derived IDs are preserved for backward compatibility but not generated anew.
+### Security boundaries
 
-**Visible metadata:** Web server metadata (which dates have entries, sizes, timestamps) remains visible by design. Desktop disk metadata (record count, approximate sizes, file modification times) is likewise visible.
+Memoirly cannot guarantee protection against:
 
-**Backup integrity:** Backup files are versioned JSON with still-encrypted records and a sealed AES-GCM integrity manifest. Restoration checks integrity before import. Deleted records are undetectable without a global manifest (documented in `docs/VAULT_FORMAT.md`).
+- Compromised operating systems or browsers.
+- Malicious browser extensions.
+- Unauthorized access while a vault is unlocked.
+- Offline password guessing against copied encrypted data.
+- Complete rollback or deletion detection without trusted external state.
+- Exposure through readable exports, clipboard history or operating-system mechanisms.
+- Permanent loss of both password and recovery key.
 
-**Data flow, web:** register → OPAQUE records + wrapped DEK → server stores ciphertext → login → unlock → write with `If-Match` → offline outbox → reconnect conflict resolution.
+Move detailed rate-limit values, proxy configuration, OPAQUE setup rotation instructions and implementation-specific controls into linked security documentation.
 
-**Data flow, desktop:** create vault → local header + encrypted records in one app-data folder → autosave → export encrypted backup to move or recover data. No server.
+Do not imply that changing the OPAQUE setup is a routine safe operation.
+
+Link docs/SECURITY_CHECKLIST.md and docs/JOURNAL_V2.md if present.
 
 ---
 
@@ -265,7 +437,29 @@ No generative AI, external intelligence service, telemetry or model download is 
 
 ---
 
-## Testing and verification
+## Installation
+
+Memoirly is currently in the release-candidate acceptance stage. Public installers and production web deployment have not yet been published.
+
+When approved release assets become available, choose the installer matching your operating system and processor architecture.
+
+- Windows: x64 NSIS installer.
+- macOS: ARM64 for Apple Silicon or x64 for Intel.
+- Linux: amd64 Debian package for supported Debian-based distributions.
+
+Verify installer checksums before installation.
+
+Current installers are unsigned and may trigger operating-system security warnings.
+
+See docs/INSTALL.md for installation instructions, platform prerequisites and data-preservation guidance.
+
+See docs/RELEASING.md for release procedures.
+
+Do not create fake download buttons or links to nonexistent release assets.
+
+---
+
+## Quick start
 
 | Category | Tests | Status |
 |---|---|---|
@@ -274,16 +468,48 @@ No generative AI, external intelligence service, telemetry or model download is 
 | **Rust** | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` | PASS (4 tests) |
 | **Typecheck, lint, build** | all packages | PASS |
 
-Run locally:
+## Developer quick start
+
+### Prerequisites
+
+- Node.js 22 (LTS).
+- pnpm 9 or later.
+- PostgreSQL 15+ (for API/server tests; use an isolated test instance).
+- Rust toolchain (for Tauri desktop builds).
+- platform‑specific build tools (see Tauri prerequisites for Windows/macOS/Linux).
+
+### Web development setup
 
 ```powershell
-pnpm typecheck && pnpm lint && pnpm test && pnpm build
-pnpm --filter @memoirly/web e2e
-pnpm --filter @memoirly/web e2e:local
-pnpm check:local
+pnpm install
+cp .env.example .env
+pnpm --filter @memoirly/api gen:setup   # paste into OPAQUE_SERVER_SETUP; never print it
+pnpm db:start                           # stable local Postgres (example: 127.0.0.1:5433)
+pnpm db:migrate
+pnpm dev                                # web :5173 (proxies /api) + API :3000
 ```
 
-Verification status is always separated in `docs/READY_GATE.md`: verified by real runs, waiting for your manual check, and not tested anywhere.
+`pnpm check:local` reports DB/migrations/env/health/web status without printing secrets. Local Postgres data directory is defined by `PGDATA`; keep a backup of `.env` (especially `OPAQUE_SERVER_SETUP`) outside the repo.
+
+**API/server tests** require an isolated PostgreSQL test instance; do not point at production databases.
+
+### Local desktop build
+
+```powershell
+pnpm --filter @memoirly/web build:local
+pnpm --filter @memoirly/web preview:local   # http://localhost:4174
+pnpm --filter @memoirly/web e2e:local
+```
+
+**Build the Windows desktop installer**
+
+```powershell
+pnpm --filter @memoirly/web build:tauri
+cd apps/desktop
+pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
+```
+
+Do not set `CARGO_TARGET_DIR` inside the repository. Use an external directory (for example a sibling `cargo-target` folder).
 
 ---
 
