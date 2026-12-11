@@ -14,6 +14,8 @@ async function boot(page: Page) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
   await expect(page.getByTestId('dashboard-screen')).toBeVisible();
+  await page.getByTestId('onboarding').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Skip' }).click();
 }
 test('phase 6B polished server screens and responsive review', async ({ page }) => {
   test.setTimeout(120_000);
@@ -26,8 +28,18 @@ test('phase 6B polished server screens and responsive review', async ({ page }) 
     expect(overflow, `overflow on ${name}`).toBe(false);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Toggle navigation' }).click();
-  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  const toggle = page.getByRole('button', { name: 'Toggle navigation' });
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav).toBeVisible();
+  await nav.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await expect(page.getByTestId('dashboard-screen')).toBeVisible();
+  await page.waitForTimeout(600); // let entrance motion settle before capture
   await page.screenshot({ path: 'test-results/p6b-server-dashboard-mobile.png', fullPage: false });
 });

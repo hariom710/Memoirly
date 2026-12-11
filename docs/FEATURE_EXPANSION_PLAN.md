@@ -442,3 +442,8 @@ CI run #90 failure `prunes expired trash with configurable retention` was reprod
 New deterministic vault regression coverage: zero-day same-millisecond removal, newer-than-cutoff retention, exact-cutoff and expired removal, non-deleted entries untouched, invalid retention/clock values rejected, and cross-vault isolation.
 
 Verification: affected vault tests 12/12; full vault suite 99/99; workspace typecheck and lint PASS; full workspace suite once — web 183/183, vault 99/99, crypto 15/15, API 71/71. Local Postgres at 127.0.0.1:5433 used only for API tests; production credentials/data untouched. GitHub Actions status checked after push from the repository Actions page; no CI success is claimed for a run that did not complete.
+### Server mobile navigation CI closure
+
+CI run #91 server E2E failure at 390×844 was reproduced: the Toggle navigation control intentionally starts expanded (`aria-expanded="true"`), so one click hid the module row before the test queried the Dashboard link. Application behaviour was correct; the test assumed a closed drawer. Updated the test to assert expanded state, collapse, re-expand, then navigate through the actual accessible link, and to dismiss first-run onboarding before capturing the mobile Dashboard screenshot after entrance motion settles.
+
+Verification: failing test 1/1 PASS; related local navigation/responsive tests 4/4 PASS; full server E2E 32/32 PASS; web typecheck and ESLint PASS. No application-code change, dependency change or installer rebuild.
