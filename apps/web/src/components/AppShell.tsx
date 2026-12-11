@@ -153,9 +153,9 @@ export function AppShell(props: Props) {
                 setPrefs(next);
                 saveNavPrefs(next);
               }}
-              className="mb-2 hidden w-full items-center justify-center rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink md:flex">
+              className="mb-2 flex w-full items-center justify-center rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink">
               {prefs.collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-              {!prefs.collapsed && <span className="ml-2 text-sm">Collapse</span>}
+              {!prefs.collapsed && <span className="ml-2 hidden text-sm md:inline">Collapse</span>}
             </button>
             <nav aria-label="Main navigation" className="flex flex-row flex-wrap gap-1 md:flex-col">
               {modules.map((module) => {

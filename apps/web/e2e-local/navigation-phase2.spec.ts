@@ -48,6 +48,10 @@ test('shared shell, responsive sidebar, history, quick-create and lock isolation
   await expect(nav(page).getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'test-results/p2-local-shell-mobile.png' });
+  await page.getByRole('button', { name: 'Compact sidebar' }).click();
+  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
 
   await nav(page).getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Account menu' }).click();

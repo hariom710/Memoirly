@@ -1,6 +1,7 @@
 import type { Entry } from '@memoirly/vault';
 import type { JournalRecord } from './journal-source.js';
 import { wordCount, localDateKey, computeStreaks } from './analytics.js';
+import { filterPrivateProfiles } from './profile.js';
 
 /** Shared, offline dashboard analytics. No external services; pure client-side calculations. */
 
@@ -155,11 +156,12 @@ export async function loadDashboard(source: DashboardSource): Promise<DashboardD
     source.listCollections().catch(() => []),
     source.listAttachments().catch(() => []),
   ]);
+  const ordinaryEntries = filterPrivateProfiles(entries);
   const l = lists as unknown as Array<Array<{ id: string; value: Record<string, unknown> }>>;
   const [moods, habits, meals, sleeps, goals, gratitudes, dreams, expenses, tasks, timelines, milestones, capsules, collections, attachments] = l;
   const pick = <T,>(rows: Array<{ id: string; value: Record<string, unknown> }> | undefined) => (rows ?? []).map((r) => r.value as unknown as T);
   return {
-    entries,
+    entries: ordinaryEntries,
     moods: pick(moods), habits: pick(habits), meals: pick(meals), sleeps: pick(sleeps),
     goals: pick(goals), gratitudes: pick(gratitudes), dreams: pick(dreams),
     expenses: pick(expenses), tasks: pick(tasks), timelines: pick(timelines), milestones: pick(milestones),

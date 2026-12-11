@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label, PasswordField } from '../components/ui.js';
 import { AppShell } from '../components/AppShell.js';
 import { type ModuleId } from '../lib/navigation.js';
-import { localProfileSource } from '../lib/profile.js';
+import { loadScopedProfile, localProfileSource } from '../lib/profile.js';
+import { deleteVaultSession } from '../lib/vault-deletion.js';
 import { getProfileName, setProfileName, subscribeProfileName } from '../lib/profile-cache.js';
 import { useSyncExternalStore } from 'react';
 import type { PrivateProfile } from '@memoirly/vault';
@@ -264,20 +265,20 @@ export function LocalApp({
   };
 
   const deleteCurrentVault = async () => {
-    const gen = securityGen.current;
-    try { await ds.waitForIdle(IDLE_WAIT_MS); } catch { /* force below */ }
-    if (!isCurrent(gen)) return;
-    clearNlpSession();
-    ds.forceLock();
-    await ds.wipe();
-    const remaining = removeVaultId(activeId ?? '');
-    setVaultIds(remaining);
-    const next = remaining[0] ?? null;
-    dsRef.current = new LocalDataSource(storeFor(next));
-    setActiveId(next);
-    invalidate();
-    setMessage('Vault deleted.');
-    setScreen(next ? 'unlock' : 'create');
+    await deleteVaultSession(ds, isCurrent, {
+      invalidate,
+      onLocked: () => { clearNlpSession(); setScreen('unlock'); },
+      onSuccess: () => {
+        const remaining = removeVaultId(activeId ?? '');
+        setVaultIds(remaining);
+        const next = remaining[0] ?? null;
+        dsRef.current = new LocalDataSource(storeFor(next));
+        setActiveId(next);
+        setMessage('Vault deleted.');
+        setScreen(next ? 'unlock' : 'create');
+      },
+      onError: setMessage,
+    }, IDLE_WAIT_MS);
   };
 
   const create = async () => {
@@ -328,26 +329,21 @@ export function LocalApp({
   };
 
   const loadProfile = async () => {
+    const gen = securityGen.current;
+    const current = () => isCurrent(gen);
     try {
-      const existing = await profileSource.read();
-      if (existing) {
-        setPrivateProfile(existing);
-        setProfileName(existing.preferredName ?? '');
-        setShowOnboarding(false);
-        return;
-      }
-      // Existing vaults from earlier versions are never forced through onboarding.
-      const dates = await ds.listDates().catch(() => []);
-      if (dates.length > 0) {
-        const migrated: PrivateProfile = { preferredName: '', interests: [], onboardingDone: true };
-        await ds.saveProfile(migrated);
-        setPrivateProfile(migrated);
-        setShowOnboarding(false);
-        return;
-      }
-      setPrivateProfile(null);
-      setShowOnboarding(true);
-    } catch { setShowOnboarding(false); }
+      await loadScopedProfile(
+        profileSource,
+        async () => (await ds.listDates().catch(() => [])).length > 0,
+        (value) => {
+          if (!current()) return;
+          setPrivateProfile(value);
+          setProfileName(value?.preferredName ?? '');
+          setShowOnboarding(value === null);
+        },
+        current,
+      );
+    } catch { if (current()) setShowOnboarding(false); }
   };
 
   const finishProfile = async (value: PrivateProfile) => {

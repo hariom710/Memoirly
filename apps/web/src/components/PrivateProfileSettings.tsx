@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import type { PrivateProfile } from '@memoirly/vault';
 import { setProfileName } from '../lib/profile-cache.js';
+import { getSecurityEpoch, useSecurityEpoch } from '../lib/lock-events.js';
 import type { ProfileSource } from '../lib/profile.js';
 import { MODULES } from '../lib/navigation.js';
 import { Button, Card, Input, Label } from './ui.js';
@@ -12,24 +13,27 @@ export function PrivateProfileSettings({ source, onRevisit }: {
 }) {
   const [profile, setProfile] = useState<PrivateProfile | null>(null);
   const [message, setMessage] = useState('');
+  const epoch = useSecurityEpoch();
+  const currentSession = () => getSecurityEpoch() === epoch;
 
   useEffect(() => {
     let active = true;
     source.read().then((value) => {
-      if (!active) return;
+      if (!active || !currentSession()) return;
       setProfile(value ?? { preferredName: '', interests: [], onboardingDone: true });
       setProfileName(value?.preferredName ?? '');
     }).catch(() => {});
     return () => { active = false; };
-  }, [source]);
+  }, [source, epoch]);
 
   const save = async () => {
     if (!profile) return;
     try {
       await source.save(profile);
+      if (!currentSession()) return;
       setProfileName(profile.preferredName);
       setMessage('Private profile saved encrypted.');
-    } catch { setMessage('Could not save the private profile.'); }
+    } catch { if (currentSession()) setMessage('Could not save the private profile.'); }
   };
 
   const avatarChange = (event: ChangeEvent<HTMLInputElement>) => {

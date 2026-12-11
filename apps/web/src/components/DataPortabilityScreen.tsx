@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, ErrorText, Input, Label } from './ui.js';
 import type { JournalRecord } from '../lib/journal-source.js';
 import { watchLockEvents } from '../lib/lock-events.js';
+import { filterPrivateProfiles } from '../lib/profile.js';
 import {
   applyImport, collectPortabilityData, exportPortability, parseImport, PORTABILITY_VERSION,
   type ExportFormat, type ImportFormat, type ImportOutcome, type ImportTarget, type PortableRecord, type Preview,
@@ -25,7 +26,7 @@ export function DataPortabilityScreen({ source, extraRecords = [] }: {
   source: ImportTarget; extraRecords?: PortableRecord[];
 }) {
   const [entries, setEntries] = useState<JournalRecord[]>([]);
-  useEffect(() => { let active = true; source.listEntries().then((list) => { if (active) setEntries(list as JournalRecord[]); }).catch(() => {}); return () => { active = false; }; }, [source]);
+  useEffect(() => { let active = true; source.listEntries().then((list) => { if (active) setEntries(filterPrivateProfiles(list as JournalRecord[])); }).catch(() => {}); return () => { active = false; }; }, [source]);
   const [importFormat, setImportFormat] = useState<ImportFormat>('markdown');
   const [exportFormat, setExportFormat] = useState<ExportFormat>('json');
   const [defaultDate, setDefaultDate] = useState(new Date().toISOString().slice(0, 10));

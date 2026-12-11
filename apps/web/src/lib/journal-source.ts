@@ -1,5 +1,6 @@
 import type { Entry, NewEntryInput } from '@memoirly/vault';
 import type { LocalDataSource } from './data-source.js';
+import { isPrivateProfileRecord } from './profile.js';
 import type { JournalTemplate } from './templates.js';
 
 /** One logical entry, regardless of whether it lives in the local vault or the server API. */
@@ -43,7 +44,7 @@ export function filterAndSortJournal(
   const result = records.filter((record) => {
     // Unopened Time Capsules, Collections and the private profile record are not ordinary entries
     if (record.kind === 'timecapsule' || record.kind === 'collection') return false;
-    if (record.tags?.includes('memoirly-private-profile')) return false;
+    if (isPrivateProfileRecord(record)) return false;
     if (needle && ![record.title, record.content, record.food, ...(record.tags ?? [])].join(' ').toLowerCase().includes(needle)) return false;
     if (f.tag && !(record.tags ?? []).some((tag) => tag.toLowerCase() === f.tag!.toLowerCase())) return false;
     if (f.category && (record.category ?? '').toLowerCase() !== f.category.toLowerCase()) return false;
@@ -79,6 +80,8 @@ export interface TemplateSource {
 
 export interface JournalSource {
   templates: TemplateSource;
+  /** Includes hidden internal records such as the private profile. Use only for internal profile access. */
+  listAllEntries?(): Promise<JournalRecord[]>;
   listEntries(date?: string): Promise<JournalRecord[]>;
   listDrafts(date?: string): Promise<JournalRecord[]>;
   listTrash(): Promise<JournalRecord[]>;
@@ -120,6 +123,7 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
       save: async (template) => ({ ...(await ds.saveTemplate(template)), builtIn: false }),
       remove: (id) => ds.deleteTemplate(id),
     },
+    listAllEntries: async () => (await ds.listEntries()).filter((entry) => entry.id).map((entry) => asRecord(entry)),
     listEntries: async (date) => (await ds.listEntries(date)).filter((entry) => entry.id).map((entry) => asRecord(entry)),
     listDrafts: async (date) => (await ds.listDrafts(date)).map((entry) => asRecord(entry)),
     listTrash: async () => (await ds.listTrash()).map((item) => asRecord(item.entry, item.id)),

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { post } from '../lib/api.js';
-import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
+import { clearSensitiveClipboard, getSecurityEpoch, useSecurityEpoch, watchLockEvents } from '../lib/lock-events.js';
 import { moduleById, type ModuleId } from '../lib/navigation.js';
 import { useSession } from '../lib/session.js';
 import { serverJournalSource } from '../lib/server-journal-source.js';
@@ -47,6 +47,7 @@ export function Layout() {
   const profileSource = useMemo(() => journalSource ? serverProfileSource(journalSource) : null, [journalSource]);
   const [privateProfile, setPrivateProfile] = useState<PrivateProfile | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const epoch = useSecurityEpoch();
   const navigate = useNavigate();
   const location = useLocation();
   const current = MODULE_BY_PATH[location.pathname] ?? 'dashboard';
@@ -67,9 +68,10 @@ export function Layout() {
   useEffect(() => {
     if (!profileSource || !journalSource) return;
     let active = true;
+    const currentSession = () => active && getSecurityEpoch() === epoch;
     void (async () => {
       const existing = await profileSource.read().catch(() => null);
-      if (!active) return;
+      if (!currentSession()) return;
       if (existing) {
         setPrivateProfile(existing);
         setProfileName(existing.preferredName ?? '');
@@ -77,12 +79,12 @@ export function Layout() {
         return;
       }
       const entries = await journalSource.listEntries().catch(() => []);
-      if (!active) return;
+      if (!currentSession()) return;
       if (entries.length === 0) setShowOnboarding(true);
       else await profileSource.save({ preferredName: '', interests: [], onboardingDone: true });
     })();
     return () => { active = false; };
-  }, [profileSource, journalSource]);
+  }, [profileSource, journalSource, epoch]);
 
   const logout = async () => {
     await post('/auth/logout', {});

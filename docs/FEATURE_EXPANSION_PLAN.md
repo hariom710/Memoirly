@@ -1,8 +1,8 @@
-# Memoirly Feature Expansion — Master Implementation Plan
+# Memoirly Feature Expansion Ã¢â‚¬â€ Master Implementation Plan
 
 Status: **Approved roadmap; implementation in progress. See current status below.**. This document does not deploy, tag or publish anything. It supersedes the "parked" language in earlier docs: native mobile is permanently removed and must never be reintroduced.
 
-> **Superseding rules (read first).** The permanent product rules in `AGENTS.md` override every historical AI reference in this plan. The generated-AI subsystem described in �4.8, �5, �6, �8 and the original Phase 8 was **permanently removed**; no AI runtime, model, generated-state record (`0007_ai_state`) or cloud inference exists or may be added without explicit product-owner approval. It is replaced by seven deterministic, default-disabled, in-memory-only lightweight NLP utilities (Phase 9). Sections 3-8 remain as the historical baseline record; do not implement their AI items.
+> **Superseding rules (read first).** The permanent product rules in `AGENTS.md` override every historical AI reference in this plan. The generated-AI subsystem described in Â§4.8, Â§5, Â§6, Â§8 and the original Phase 8 was **permanently removed**; no AI runtime, model, generated-state record (`0007_ai_state`) or cloud inference exists or may be added without explicit product-owner approval. It is replaced by seven deterministic, default-disabled, in-memory-only lightweight NLP utilities (Phase 9). Sections 3-8 remain as the historical baseline record; do not implement their AI items.
 
 ## 1. Objective and scope
 
@@ -10,18 +10,18 @@ Transform Memoirly into a complete, premium, privacy-first journaling, memory an
 
 Supported products: **Web**, **Windows**, **macOS (arm64 + x64)**, **Linux**. Responsive browser use on phones remains supported. No native mobile app, Expo, React Native or EAS.
 
-All features in sections 4–11 of the owner's brief are approved. They will be implemented in dependency-aware phases, each with its own tests, verification and commit. No single oversized commit.
+All features in sections 4Ã¢â‚¬â€œ11 of the owner's brief are approved. They will be implemented in dependency-aware phases, each with its own tests, verification and commit. No single oversized commit.
 
 ## 2. Baseline (audited at commit `6aa4cac`)
 
 - `apps/api`: Fastify + OPAQUE + PostgreSQL, ciphertext-only entries, CSRF, bearer/native sessions, strict headers and rate limiting.
-- `apps/web`: React with three build entries — server, local (browser dev/test), Tauri — and enforced bundle separation.
+- `apps/web`: React with three build entries Ã¢â‚¬â€ server, local (browser dev/test), Tauri Ã¢â‚¬â€ and enforced bundle separation.
 - `apps/desktop`: Tauri 2 shell with opaque-byte blob commands and minimal capabilities.
 - `packages/crypto`: Argon2id, HKDF-SHA-256, AES-256-GCM with AAD, recovery keys, fixed vectors.
 - `packages/shared`: zod wire schemas.
 - `packages/vault`: framework-free local vault, v1 header/record/backup formats, three stores under one contract suite.
 - Tests: Vitest crypto 14, vault 19, API 51, web 20; Playwright server 16 + local 1; Rust 4.
-- Desktop installers built on CI: 2.2–4.23 MB, under the 30 MB gate.
+- Desktop installers built on CI: 2.2Ã¢â‚¬â€œ4.23 MB, under the 30 MB gate.
 
 ## 3. Historical feature inventory (baseline at 6aa4cac)
 
@@ -55,7 +55,7 @@ Do not duplicate the existing encrypted backup, JSON export, OPAQUE auth, autosa
 
 - Vault header stays v1-compatible; add v2 capabilities in a new authenticated **capabilities record**, not by rewriting the header.
 - Record kinds: `entry`, `draft`, `revision`, `trash`, `attachment`, `attachment-chunk`, `mood`, `habit`, `habit-log`, `meal`, `sleep`, `goal`, `goal-update`, `gratitude`, `dream`, `expense`, `task`, `milestone`, `collection`, `timecapsule`, `settings`, `manifest`.
-- Attachments: encrypt before storage; chunk large blobs (≤1 MiB chunks) into separate records; encrypt filename, MIME type and thumbnail with the metadata subkey; no plaintext temp files.
+- Attachments: encrypt before storage; chunk large blobs (Ã¢â€°Â¤1 MiB chunks) into separate records; encrypt filename, MIME type and thumbnail with the metadata subkey; no plaintext temp files.
 - Search: decrypted in memory on unlock; no plaintext index on disk unless it is separately encrypted.
 - Multiple vaults: vault id becomes the namespace; vault list is metadata-only (opaque ids + encrypted labels); active vault held in memory.
 
@@ -100,23 +100,23 @@ Do not duplicate the existing encrypted backup, JSON export, OPAQUE auth, autosa
 
 - Separate module, disabled by default, no models in installers, no cloud without explicit consent.
 - Evaluate local runtimes before choosing; encrypt generated text/embeddings; clear AI state on lock; provide model/data deletion controls.
-- Web uses supported browser inference or an explicitly configured local endpoint — never silent cloud fallback.
+- Web uses supported browser inference or an explicitly configured local endpoint Ã¢â‚¬â€ never silent cloud fallback.
 
 ## 5. Feature dependencies
 
 ```text
 Vault v2 schema + opaque IDs + manifest
-  ├── multiple entries/day + titles/tags/moods metadata
-  │     ├── search, filters, word count, stats, dashboard, Wrapped
-  │     ├── templates, favourites, pinned, On This Day
-  │     └── revisions + trash + restore
-  ├── attachments + chunks + encrypted metadata
-  │     ├── galleries, previews, Memory Book PDF, voice notes
-  │     └── larger streaming backup v2
-  ├── modules (mood/habit/food/sleep/goals/expenses/tasks/milestones)
-  │     └── dashboard analytics + custom filters
-  ├── multiple vaults + portable vault
-  └── AI (needs decrypted in-memory data + encrypted generated state)
+  Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ multiple entries/day + titles/tags/moods metadata
+  Ã¢â€â€š     Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ search, filters, word count, stats, dashboard, Wrapped
+  Ã¢â€â€š     Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ templates, favourites, pinned, On This Day
+  Ã¢â€â€š     Ã¢â€â€Ã¢â€â‚¬Ã¢â€â‚¬ revisions + trash + restore
+  Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ attachments + chunks + encrypted metadata
+  Ã¢â€â€š     Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ galleries, previews, Memory Book PDF, voice notes
+  Ã¢â€â€š     Ã¢â€â€Ã¢â€â‚¬Ã¢â€â‚¬ larger streaming backup v2
+  Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ modules (mood/habit/food/sleep/goals/expenses/tasks/milestones)
+  Ã¢â€â€š     Ã¢â€â€Ã¢â€â‚¬Ã¢â€â‚¬ dashboard analytics + custom filters
+  Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ multiple vaults + portable vault
+  Ã¢â€â€Ã¢â€â‚¬Ã¢â€â‚¬ AI (needs decrypted in-memory data + encrypted generated state)
 UI shell + themes + module registry depends on all above for navigation.
 Import/export formats depend on v2 model + sanitizer + conflict rules.
 ```
@@ -130,7 +130,7 @@ No migration deletes existing columns/tables. Every migration has an up/down ver
 
 ## 7. Vault format migrations
 
-- v1 → v2 in memory on unlock, persisted with an authenticated capabilities record; v1 records remain until the manifest confirms v2.
+- v1 Ã¢â€ â€™ v2 in memory on unlock, persisted with an authenticated capabilities record; v1 records remain until the manifest confirms v2.
 - Record format v2 is additive; readers must skip unknown fields safely.
 - Fixed test vectors for both v1 and v2; migration tests with real v1 fixtures; interrupted-migration tests; downgrade refusal with clear message.
 
@@ -181,7 +181,7 @@ Every phase updates this matrix in `docs/FEATURE_EXPANSION_PLAN.md` with the act
 7. **Phase 7:** import/export formats.
 8. **Phase 8:** optional offline AI (only after explicit evaluation and owner confirmation of runtime).
 
-Each phase: inspect → implement → tests → verify → docs → commit.
+Each phase: inspect Ã¢â€ â€™ implement Ã¢â€ â€™ tests Ã¢â€ â€™ verify Ã¢â€ â€™ docs Ã¢â€ â€™ commit.
 
 ## 14. Blockers and safe alternatives (known now)
 
@@ -202,7 +202,7 @@ Each phase: inspect → implement → tests → verify → docs → commit.
 | 4C | In progress | On This Day dedicated tests/milestones; Time Capsule and Collections UI, server parity, backup and isolation tests |
 | 4D | Not started | PDF Memory Book and annual Wrapped |
 | 4E | Not started | Full Phase 4 integration and verification |
-| 5–8 | Not started | Follow approved sequence above |
+| 5Ã¢â‚¬â€œ8 | Not started | Follow approved sequence above |
 
 Latest supplied report: HEAD `4e0de7f`, origin/main `a3642cf`, dirty tree; 46 web and 68 vault tests reported passing, attachment E2E 2/2 per mode (other totals conflict). No fresh Tauri build established. Do not infer Phase 4C completion from these tests. Recheck actual repository before changing status.
 
@@ -228,28 +228,28 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 | `focus-mode` (this commit) | Fullscreen/focus writing, hide non-editor controls, adjustable width and font size, optional word count, visible save status, Ctrl/Cmd+Shift+F and Escape shortcuts, layout restored on exit, fullscreen unsupported gracefully in WebViews | **AUTOMATED TESTS PASSED** | new local E2E focus test; local E2E 4/4, server E2E 18/18; web typecheck and lint PASS |
 | `backup-compatibility` (this commit) | v1/v2 mixed backups, legacy unlock/entries, rich text, drafts, revisions, trash, templates round trip; newer-entry protection, tamper rejection; server export/import extended additively with v2 records; template `If-Match` switched to numeric version; 5 MB limit unchanged | **AUTOMATED TESTS PASSED** | `packages/vault/test/compatibility.test.ts` (3 new tests), vault 28/28; API 60/60; server E2E 19/19; web 26/26; docs/JOURNAL_V2.md updated |
 | `final-verification` (this commit) | Full Phase 1 verification gate: frozen install, lint, typecheck, all unit suites, both Playwright suites, all three web builds, bundle separation, Rust fmt/clippy/tests, Windows NSIS installer and size gate | **AUTOMATED TESTS PASSED** | see final report; installer 2.38 MiB (< 30 MB); ports checked free before E2E |
-| — | Fresh GitHub CI run on the final push, installed-app behavior | MANUAL VERIFICATION PENDING | owner to confirm CI status and paste installed-app Diagnostics |
+| Ã¢â‚¬â€ | Fresh GitHub CI run on the final push, installed-app behavior | MANUAL VERIFICATION PENDING | owner to confirm CI status and paste installed-app Diagnostics |
 | `phase2-backup-limits` | Replace 5 MB gate with 512 MB total / 25 MB per record configurable caps in TS and Rust; backup verification without import; vault audit + corruption detection; diagnostics and local UI wiring | **AUTOMATED TESTS PASSED** | vault 30/30; web 26/26; API 60/60; server E2E 19/19; local E2E 4/4; typecheck/lint/builds PASS; cargo fmt/clippy PASS |
 | `phase2-auto-backup` | Automatic encrypted desktop backups with configurable frequency and retention, atomic writes and pruning via existing BlobStore; configurable encrypted-trash retention; auto-lock now covers the Journal screen; browser build reports automatic backups as unavailable | **AUTOMATED TESTS PASSED** | vault 31/31 (new trash-prune test); local E2E 4/4; typecheck/lint, local + Tauri builds, bundle separation, cargo fmt/clippy PASS |
 | `phase2-lock-and-strength` | Lock on hidden/session-like events in both modes, best-effort sensitive clipboard clearing on lock, local password-strength indicator in vault creation and web password change; platform limits documented | **AUTOMATED TESTS PASSED** | `apps/web/test/security-ui.test.ts` (2 new tests); web 28/28; server E2E 19/19, local E2E 4/4; typecheck/lint/builds PASS |
 | `phase2-vaults` (this commit) | Multiple independent encrypted vaults with namespaced IndexedDB/Tauri stores and opaque-id registry; portable vaults via encrypted backup; Tauri build keeps default namespace backward compatible | **AUTOMATED TESTS PASSED** | `apps/web/test/vault-registry.test.ts` (2 new tests); web 30/30; local E2E 5/5; typecheck/lint PASS |
-| — | Biometric unlock, Linux credential storage, hardware security key | **BLOCKED** | No real platform/hardware verification available; facts and safe alternatives in `docs/SECURITY_CHECKLIST.md`; password + recovery key unchanged |
+| Ã¢â‚¬â€ | Biometric unlock, Linux credential storage, hardware security key | **BLOCKED** | No real platform/hardware verification available; facts and safe alternatives in `docs/SECURITY_CHECKLIST.md`; password + recovery key unchanged |
 | `phase2-verification` | Full Phase 2 gate: frozen install, lint, typecheck, all unit suites, both Playwright suites, three web builds, bundle separation, Rust fmt/clippy/4 tests, fresh Windows NSIS installer | **AUTOMATED TESTS PASSED** | installer 2.39 MiB (< 30 MB); server E2E 19/19; local E2E 5/5; vault 31/31, web 30/30, API 60/60; ports checked free before E2E |
 | `phase3-preflight` (this commit) | Confirmed Phase 2 had no streaming parser; added bounded streaming file read, 20,000-record cap and total decoded-byte cap; documented asymmetric multi-vault support; added Phase 3 record kind constants and Vault convenience methods; all 11 Phase 3 modules (mood, habit, food, sleep, goal, gratitude, dream, expense, tasks, timeline, achievements) implemented with vault integration | **AUTOMATED TESTS PASSED** | new vault bound test; details in `docs/JOURNAL_V2.md`; typecheck/lint PASS; 21 new record kind methods added to Vault class; 11 Phase 3 modules + pages added; backup bounds enforced (20,000-record cap, 512 MB total, 25 MB per-record) |
 | `phase4-preflight` | Verified bounded-memory backup processing; added attachment record kinds (`attachment`, `attachment-chunk`) and Vault methods (`createAttachment`, `listAttachments`); confirmed no critical regressions; hardware unlock deferred; test coverage maintained | **AUTOMATED TESTS PASSED** | typecheck/lint PASS; 2 new Vault methods for attachment handling; attachment record kinds added to constants and ALL_RECORD_KINDS; test suite unchanged (32/32 vault, 30/30 web, 60/60 API) |
 | `phase4a-verified` | Executable attachment acceptance suite; fixed `allOfKind` AAD-kind bug (also repaired Phase 3 life-module listing), authenticated manifest binding, per-chunk SHA-256, AAD identity binding, ciphertext-only storage, cross-attachment/vault isolation, cleanup/trash/prune, backup restore, audit, Local + Server DataSource parity | **AUTOMATED TESTS PASSED** | vault 61/61 (24 new acceptance + 3 measured-memory + 2 listing regression); web 33/33 (3 new server attachment tests); API 60/60; crypto 14/14; server E2E 19/19; local E2E 5/5; typecheck/lint/build/bundle PASS; fresh NSIS installer 2.39 MiB |
-| — | Dashboard, UI themes, import/export, AI, remaining Phase 4B/C/D/E features | NOT STARTED | later phases |
-| `phase4b-attachments` | Attachment UX: encrypted uploads/cancellation, gallery/previews, audio, trash/recovery, storage manager | **COMPLETED — AUTOMATED TESTS PASSED** | vault + web + API suites; local E2E + server E2E attach specs |
-| `phase4c-classification` | Time Capsule + Collections record kinds; unopened capsule excluded from ordinary views | **COMPLETED — AUTOMATED TESTS PASSED** | `phase4-timecapsule-collections.test.ts` (6); classification regression tests |
-| `phase4d-memory-features` | Memory Book PDF (jsPDF, photos, paging) + Annual Wrapped real tracker analytics | **COMPLETED — AUTOMATED TESTS PASSED** | `annual-wrapped.test.ts` (7), `memory-book-pdf.test.ts` (6) |
-| `phase4e-audit-fixes` | Undefined-date safety, Phase 3 module verification, durable opening | **COMPLETED — AUTOMATED TESTS PASSED** | `phase3-trackers.test.ts`, `timecapsule-durable.test.ts` |
-| `phase4-trackers` | All 11 Phase 3 trackers: local + server nav, real encrypted CRUD via TrackerHub + generic CRUD API | **COMPLETED — AUTOMATED TESTS PASSED** | tracker-integration.test.tsx (13), API trackers.test.ts (6), local/server E2E |
-| `phase4-capsules` | Time Capsule local + server UI, sealed letters, countdown, app-level restriction, transactional idempotent opening, trash/recovery | **COMPLETED — AUTOMATED TESTS PASSED** | timecapsule-durable.test.ts (5), capsule API (4), local/server E2E |
-| `phase4-collections` | Shared local/server Collections screen, references not copies, generic encrypted API, recovery | **COMPLETED — AUTOMATED TESTS PASSED** | collections-ui.test.tsx (2), collections API (1), local/server E2E |
-| `phase4-final-verification` | Full gate: crypto 14, vault 92, API 71, web 79; server E2E 27, local E2E 12; typecheck/lint/builds, Rust fmt/clippy/tests, fresh NSIS installer 2,508,019 B (2.39 MiB < 30 MB) | **COMPLETED — AUTOMATED TESTS PASSED** | final report; manual installed-app/CI still owner-verified |
+| Ã¢â‚¬â€ | Dashboard, UI themes, import/export, AI, remaining Phase 4B/C/D/E features | NOT STARTED | later phases |
+| `phase4b-attachments` | Attachment UX: encrypted uploads/cancellation, gallery/previews, audio, trash/recovery, storage manager | **COMPLETED Ã¢â‚¬â€ AUTOMATED TESTS PASSED** | vault + web + API suites; local E2E + server E2E attach specs |
+| `phase4c-classification` | Time Capsule + Collections record kinds; unopened capsule excluded from ordinary views | **COMPLETED Ã¢â‚¬â€ AUTOMATED TESTS PASSED** | `phase4-timecapsule-collections.test.ts` (6); classification regression tests |
+| `phase4d-memory-features` | Memory Book PDF (jsPDF, photos, paging) + Annual Wrapped real tracker analytics | **COMPLETED Ã¢â‚¬â€ AUTOMATED TESTS PASSED** | `annual-wrapped.test.ts` (7), `memory-book-pdf.test.ts` (6) |
+| `phase4e-audit-fixes` | Undefined-date safety, Phase 3 module verification, durable opening | **COMPLETED Ã¢â‚¬â€ AUTOMATED TESTS PASSED** | `phase3-trackers.test.ts`, `timecapsule-durable.test.ts` |
+| `phase4-trackers` | All 11 Phase 3 trackers: local + server nav, real encrypted CRUD via TrackerHub + generic CRUD API | **COMPLETED Ã¢â‚¬â€ AUTOMATED TESTS PASSED** | tracker-integration.test.tsx (13), API trackers.test.ts (6), local/server E2E |
+| `phase4-capsules` | Time Capsule local + server UI, sealed letters, countdown, app-level restriction, transactional idempotent opening, trash/recovery | **COMPLETED Ã¢â‚¬â€ AUTOMATED TESTS PASSED** | timecapsule-durable.test.ts (5), capsule API (4), local/server E2E |
+| `phase4-collections` | Shared local/server Collections screen, references not copies, generic encrypted API, recovery | **COMPLETED Ã¢â‚¬â€ AUTOMATED TESTS PASSED** | collections-ui.test.tsx (2), collections API (1), local/server E2E |
+| `phase4-final-verification` | Full gate: crypto 14, vault 92, API 71, web 79; server E2E 27, local E2E 12; typecheck/lint/builds, Rust fmt/clippy/tests, fresh NSIS installer 2,508,019 B (2.39 MiB < 30 MB) | **COMPLETED Ã¢â‚¬â€ AUTOMATED TESTS PASSED** | final report; manual installed-app/CI still owner-verified |
 
 
-## Phase 5 — Dashboard and private analytics (completed)
+## Phase 5 Ã¢â‚¬â€ Dashboard and private analytics (completed)
 
 - Shared `DashboardScreen` + `dashboard-analytics.ts` used in local and server modes; default landing at `/` (local unlocked screen + server). Accessible nav in both modes.
 - Overview: date, entries, words, streaks, week/month, habits, sleep, goals, mood, tasks, achievements, capsules, On This Day, quick actions.
@@ -262,7 +262,7 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 - Memory measurement (1/10/50 MiB): whole-file buffers remain; arrayBuffers ~1x for upload and ~2x with reconstruction copy. Not constant memory.
 
 
-## Phase 6 — premium design system and appearance
+## Phase 6 Ã¢â‚¬â€ premium design system and appearance
 
 - Centralized tokens in `apps/web/src/index.css`: neutral foundation, accent variables, spacing/radius scale, clamp() editorial typography, glass material with solid fallback, press/entrance motion, reduced-motion/transparency support.
 - Five themes (Light, Dark, System, Sepia, AMOLED), accent colours, Inter/System/Serif fonts, comfortable/compact density, live preview; preferences in localStorage via `lib/appearance.ts`, applied at startup in both local/server entries.
@@ -272,7 +272,7 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 - Verified: appearance.test.ts (3), dashboard-ui (3), ui (1); full gate crypto 14, vault 92, API 71, web 90 (267); server E2E 28, local E2E 15 (43); typecheck/lint/builds, Rust fmt/clippy/tests, fresh installer pass. Visual screenshots at 375/390/768/1024/1440/1920 with no horizontal overflow; sepia appearance screenshot reviewed.
 
 
-## Phase 6B — remaining UI/UX
+## Phase 6B Ã¢â‚¬â€ remaining UI/UX
 
 - Polished Journal, Diary calendar, all trackers, Collections, Time Capsules, Memory Book, Annual Wrapped with shared editorial heading tokens and refined surfaces; no new dependencies.
 - Customization extended: adjustable global font size, line spacing and week-start preference in `AppearanceSettings`; persisted via `lib/appearance.ts`.
@@ -283,7 +283,7 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 - Verification: crypto 14, vault 92, API 71, web 92 (269 unit/vault/API); server E2E 29, local E2E 17 (46 E2E). Typecheck/lint/builds/Rust/fresh installer pass. Fixed flaky tracker refresh by generation-guarded refresh + immediate local row removal; test setup async timeout 20s.
 
 
-## Phase 7 — data portability (completed)
+## Phase 7 Ã¢â‚¬â€ data portability (completed)
 
 - Shared `lib/portability.ts` + `DataPortabilityScreen` available from Data nav in local desktop and server web; one parser/serializer for both modes; encrypted transport via existing sources.
 - Formats: Markdown, plain text, versioned readable JSON, sanitized HTML import + standalone HTML export, PDF export via Memory Book, Day One JSON import, Obsidian Markdown import/export. Encrypted Memoirly backup remains the full-fidelity format in Settings.
@@ -294,7 +294,7 @@ The following is the supplied historical log, not a fresh test run. Earlier limi
 - Documented in docs/DATA_PORTABILITY.md (format matrix, unsupported fields, safety).
 
 
-## Phase 9 � lightweight local NLP (implemented)
+## Phase 9 â€” lightweight local NLP (implemented)
 
 - Shared `lib/nlp-runtime.ts` + `lib/nlp-settings.ts` used by both local desktop and server web. Seven features, each off by default with an individual toggle in the shared `NlpSettings` component: SymSpell spelling, VADER tone, TextRank summaries, RAKE tags, BM25 search, TF-IDF related memories and language compatibility.
 - Spelling checks the whole entry (or selected text) with exact occurrence offsets, ranked suggestions and explicit accept/ignore/dismiss; replacements use Tiptap chain commands so formatting, cursor position and undo history survive. Never automatic.
@@ -323,7 +323,7 @@ Verification: workspace typecheck, lint, crypto 14, vault 92, API 71, web 153, l
 
 **Platform limits (honest):** only Windows installer was built and executed here. macOS (arm64/x64) and Linux (deb) installers, installed-app behavior, real hardware keys/biometrics and deployed-server behavior remain owner/CI verification tasks; they are NOT claimed as passed.
 
-## UX Phase 0 — security and data safety (completed)
+## UX Phase 0 Ã¢â‚¬â€ security and data safety (completed)
 
 - Auto-lock now covers every unlocked screen, including local Data and Diagnostics (and the one-time recovery-key proof screen). Lock, logout and vault switching share one `announceSecurityReset` epoch; keyed screen subtrees and a re-created Tiptap instance clear transient forms, search results, previews and editor undo history.
 - LocalApp clears decrypted diary text, import text/previews, passwords, recovery key, diagnostics and old messages on every security reset. Async callbacks are generation-checked so a late read/import/export/diagnostic result cannot repopulate the UI.
@@ -371,7 +371,7 @@ Root cause: `TauriVaultStore.getHeader()` typed the Rust `blob_read` result as a
 | Fresh GitHub CI run | NOT RUN | owner/CI action |
 
 Roadmap remains at external verification only. No new implementation phase was started. The original Phase 8 (offline AI) stays permanently removed unless separately approved by the product owner.
-## UX Phase 1 — login, registration and recovery (completed)
+## UX Phase 1 Ã¢â‚¬â€ login, registration and recovery (completed)
 
 - Shared `AuthShell` and `PasswordField` in `components/ui.tsx` give login, registration and recovery one warm Emotional Harmony surface, with password visibility toggle, Caps Lock notice, local strength meter, confirmation and accessible errors. All existing themes are inherited.
 - Server registration now requires retyping the one-time recovery key before continuing; server recovery is a verified two-step flow (OPAQUE recovery login + key/DEK check, then new password + confirmation). It rewraps the same DEK from the recovery key, keeps the recovery wrapper and recovery OPAQUE record intact, then rotates the password OPAQUE record. If rotation is interrupted after the wrapper update, the UI tells the user the recovery key still works; this is covered by an interrupted-operation test.
@@ -380,7 +380,7 @@ Roadmap remains at external verification only. No new implementation phase was s
 - Screenshots (local browser, Emotional Harmony): `apps/web/test-results/p1-local-create.png`, `p1-local-recovery-proof.png`, `p1-local-unlock-alias.png`, `p1-local-reset.png`. Server auth screenshots were not captured because the server stack needs PostgreSQL.
 
 Verification: workspace typecheck and lint PASS; web unit 168/168 (new auth UI and interrupted-recovery tests), vault 93/93 (new recovery-password reset), crypto 15/15 (new recovery-to-password rewrap), local E2E 24/24 (new alias + recovery-password E2E). Server E2E and API tests remain BLOCKED by the missing isolated PostgreSQL test database documented above. No installer rebuild; size gate unchanged at 2,909,638 bytes from the previous verified build.
-## UX Phase 2 — global navigation and application layout (completed)
+## UX Phase 2 Ã¢â‚¬â€ global navigation and application layout (completed)
 
 - Shared `lib/navigation.ts` registry plus `components/AppShell.tsx` provide one top bar and sidebar for server web, local web and desktop. The server `Layout` and local `LocalApp` both render it; focus mode hides the chrome without unmounting the editor.
 - Expanded/compact sidebar, active-page indicators with module tints, accessible tooltips, breadcrumbs, back/forward history, quick-create (existing journal/mood flows), account menu (Settings, Appearance, Lock, Log out, local vault switching/new vault) and responsive narrow-window layout are implemented. Module pinning, visibility and ordering are non-sensitive preferences persisted in `memoirly-nav-prefs` and editable from Appearance settings.
@@ -388,7 +388,7 @@ Verification: workspace typecheck and lint PASS; web unit 168/168 (new auth UI a
 - Screenshots: `apps/web/test-results/p2-local-shell-wide.png` and `p2-local-shell-mobile.png`. Server-mode shell screenshots were not captured because server E2E needs PostgreSQL.
 
 Verification: workspace typecheck and lint PASS; web unit 170/170 (new navigation preference tests); local E2E 25/25 (new `navigation-phase2.spec.ts` covering shell, history, quick-create, compact mode persistence, responsive layout and lock-isolation). No new dependency, schema change or installer rebuild. Server E2E/API tests remain BLOCKED by the missing isolated PostgreSQL test database documented earlier.
-## UX Phase 3 — onboarding and private profile (completed)
+## UX Phase 3 Ã¢â‚¬â€ onboarding and private profile (completed)
 
 - Optional six-step onboarding (`components/Onboarding.tsx`) with progress, Back/Continue/Skip/Finish, welcome, preferred name, optional local avatar (data URL under 150 KB), interests from the shared module registry, theme/module choices, privacy guidance and a first-entry/dashboard choice. It is shown as a dismissible card, never a mandatory modal.
 - Encrypted, vault-scoped private profile: new `PROFILE_KIND` record and `Vault.saveProfile/readProfile`; local mode uses the vault directly, server mode reuses the encrypted journal-record path with a hidden `memoirly-private-profile` tag. `PrivateProfileSettings` edits name, avatar and interests from Settings and can revisit onboarding. The public pre-unlock alias remains separate and unchanged.
@@ -396,3 +396,23 @@ Verification: workspace typecheck and lint PASS; web unit 170/170 (new navigatio
 - Screenshots: `apps/web/test-results/p3-onboarding-welcome.png`, `p3-onboarding-finish.png`. Server-mode screenshots were not captured because server E2E needs PostgreSQL.
 
 Verification: workspace typecheck and lint PASS; web unit 173/173 (new profile-source/cache tests), vault 94/94 (encrypted profile persistence and cross-vault isolation), crypto 15/15, local E2E 26/26 (new `onboarding-phase3.spec.ts`: skip, revisit, completion, personalized greeting, lock persistence and fresh-vault isolation). No new dependency, installer rebuild or plaintext private profile storage. Server E2E/API tests remain BLOCKED by the missing isolated PostgreSQL test database documented earlier.
+### Production-readiness remediation (verified)
+
+- Private profile isolation: `PROFILE_TAG`, `isPrivateProfileRecord()` and `filterPrivateProfiles()` are the single identification rule in `lib/profile.ts`. Server `listEntries`, `queryEntries`, `searchEntries`, dashboard loading, portability exports and journal filtering all exclude the hidden profile record; `listAllEntries()` is reserved for internal profile access. Encrypted backup/restore is unchanged.
+- Post-lock state: `loadScopedProfile()` guards every async boundary with the existing security generation. `LocalApp.loadProfile()` and the server `Layout` profile effect now use it/equivalent epoch guards so late reads cannot republish preferred name, onboarding or private profile state.
+- Failed vault deletion: `deleteVaultSession()` invalidates and moves to the unlock screen before `wipe()`. A failed wipe leaves the vault locked and UI cleared; Rust BlobStore.clear deletes record-by-record, so the error message now says records may already have been removed and advises backup restore.
+- Installer gate: both CI thresholds are now exactly 30,000,000 bytes. Current Windows installer (previous verified build) is 2,909,638 bytes; installer was not rebuilt.
+- Responsive navigation: compact/expand is available at narrow widths; aria-labels remain on icon-only controls.
+- In-flight crypto: bounded 2s wait plus generation guards prevent stale UI publication and cross-vault writes. JavaScript cannot guarantee cancellation or memory zeroization of already-running crypto operations; key material may remain in a closure until the operation settles. No data-corruption claim is made beyond the targeted tests.
+- Dependency advisories: `pnpm audit` reports 1 low and 5 moderate advisories, all in build/dev tooling (esbuild via drizzle-kit; glob/minimatch via vite-plugin-pwa/workbox). `pnpm audit --audit-level=high` passes. No safe compatible update was justified without major tooling upgrades; advisories remain documented owner decisions.
+
+Verification: workspace typecheck PASS; lint PASS (ignored YAML warning only); web unit 177/177 including new delayed-read, profile-isolation and failed-wipe regressions; local E2E 26/26 (responsive compact mode re-verified). Server E2E/API tests remain BLOCKED by the unavailable isolated PostgreSQL test database; production credentials were not used. No installer rebuild, deploy, tag or release.
+### Remediation closure (verified at working tree before commit)
+
+- Private profile isolation verified through the production `serverJournalSource` (list, search, query) and `DataPortabilityScreen`/dashboard consumers; `listAllEntries` is referenced only by `profile.ts`. Encrypted backup/restore path unchanged.
+- Profile lifecycle: `PrivateProfileSettings` and `Onboarding` now re-check the security epoch after delayed reads/writes before publishing name or profile state; production-component tests cover both read-after-lock and save-after-lock.
+- Vault deletion: production `LocalApp` flow verified with a failing `wipe()`; the UI moves to unlock before wiping and the error now accurately warns of possible partial deletion (Rust `BlobStore::clear` deletes records one by one).
+- CI installer gate: exactly 30,000,000 bytes in both checks; no other workflow size thresholds exist.
+- Responsive compact navigation: narrow-width compact/expand re-verified by E2E with saved preferences preserved.
+- Verification: workspace typecheck PASS; lint PASS; targeted Vitest 14/14 across profile, deletion, server isolation and lifecycle suites; local E2E 26/26. Full workspace suites were previously green at this code state except for these targeted changes.
+- Unresolved: server E2E/API (no isolated PostgreSQL), macOS/Linux installer and installed-app checks, fresh CI, and 6 dev-tooling advisories (1 low, 5 moderate; `pnpm audit --audit-level=high` passes). No installer rebuild, deploy, tag or release.

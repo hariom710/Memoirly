@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import { PALETTES, loadAppearance, saveAppearance } from '../lib/appearance.js';
+import { getSecurityEpoch, useSecurityEpoch } from '../lib/lock-events.js';
 import { MODULES, loadNavPrefs, saveNavPrefs, type NavPrefs } from '../lib/navigation.js';
 import type { PrivateProfile } from '@memoirly/vault';
 import type { ProfileSource } from '../lib/profile.js';
@@ -24,6 +25,8 @@ export function Onboarding({ source, initial, onFinish, onSkip, onDashboard }: P
   const [interests, setInterests] = useState<string[]>(initial?.interests ?? []);
   const [navPrefs, setNavPrefs] = useState<NavPrefs>(loadNavPrefs);
   const [busy, setBusy] = useState(false);
+  const epoch = useSecurityEpoch();
+  const currentSession = () => getSecurityEpoch() === epoch;
 
   const profile = (done: boolean): PrivateProfile => ({
     preferredName: name.trim(), avatar: avatar || undefined, interests, onboardingDone: done,
@@ -33,15 +36,15 @@ export function Onboarding({ source, initial, onFinish, onSkip, onDashboard }: P
   const commit = async (done: boolean) => {
     setBusy(true);
     try { await source.save(profile(done)); }
-    finally { setBusy(false); }
+    finally { if (currentSession()) setBusy(false); }
   };
 
   const next = async () => {
     if (step < STEPS.length - 1) { setStep((value) => value + 1); return; }
     await commit(true);
-    onFinish(profile(true));
+    if (currentSession()) onFinish(profile(true));
   };
-  const skip = async () => { await commit(true); onSkip(); };
+  const skip = async () => { await commit(true); if (currentSession()) onSkip(); };
 
   const chooseAvatar = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

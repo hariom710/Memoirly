@@ -5,6 +5,7 @@ import { decryptString, encryptString } from './crypto-client.js';
 import { filterAndSortJournal, type JournalFilters, type JournalRecord, type JournalRevision, type JournalSource } from './journal-source.js';
 import type { JournalTemplate } from './templates.js';
 import { CONTENT_FORMAT } from './markdown.js';
+import { filterPrivateProfiles } from './profile.js';
 
 interface WireEntry {
   id: string;
@@ -220,7 +221,8 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       },
       remove: async (id) => { await api(`/journal/templates/${id}`, { method: 'DELETE' }); },
     },
-    listEntries: (date) => list(date ? `?from=${date}&to=${date}` : ''),
+    listAllEntries: () => list(''),
+    listEntries: async (date) => filterPrivateProfiles(await list(date ? `?from=${date}&to=${date}` : '')),
     listDrafts: async (date) =>
       (await list(`${date ? `?from=${date}&to=${date}&` : '?'}includeDrafts=true`)).filter((record) => record.kind === 'draft'),
     listTrash: async () => {
@@ -287,7 +289,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
     searchEntries: async (query) => {
       const needle = query.trim().toLowerCase();
       if (!needle) return [];
-      return (await list('')).filter((record) =>
+      return filterPrivateProfiles(await list('')).filter((record) =>
         [record.title, record.content, record.food, ...(record.tags ?? [])].join(' ').toLowerCase().includes(needle),
       );
     },
@@ -301,7 +303,7 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
         }
         return result;
       })() : await list('');
-      return filterAndSortJournal(records, filters, (entry) => (entry.content ?? '').trim().split(/\s+/).filter(Boolean).length);
+      return filterAndSortJournal(filterPrivateProfiles(records), filters, (entry) => (entry.content ?? '').trim().split(/\s+/).filter(Boolean).length);
     },
     listRevisions: async (entryId) => {
       const { revisions } = await api<{ revisions: WireRevision[] }>(`/journal/entries/${entryId}/revisions`);
