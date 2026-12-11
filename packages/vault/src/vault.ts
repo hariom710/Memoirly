@@ -1002,14 +1002,16 @@ export class Vault {
   }
 
   /** Permanently removes trash records older than the configured retention window. */
-  async pruneTrash(retentionDays: number): Promise<number> {
-    if (!Number.isFinite(retentionDays) || retentionDays < 0) throw new Error('Invalid trash retention');
-    const cutoff = Date.now() - retentionDays * 86_400_000;
+  async pruneTrash(retentionDays: number, now = Date.now()): Promise<number> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 0 || !Number.isFinite(now)) throw new Error('Invalid trash retention');
+    const cutoff = now - retentionDays * 86_400_000;
     const rows = await this.allOfKind<{ deletedAt: string; attachmentId?: string }>(TRASH_KIND);
     let removed = 0;
     for (const row of rows) {
       const deletedAt = Date.parse(row.value.deletedAt ?? '');
-      if (Number.isFinite(deletedAt) && deletedAt < cutoff) {
+      // Age >= retention is expired; inclusive cutoff also covers zero-day
+      // retention when deletion and pruning share the same millisecond.
+      if (Number.isFinite(deletedAt) && deletedAt <= cutoff) {
         if (row.value.attachmentId) {
           for (const chunk of await this.listChunks(row.value.attachmentId)) await this.store.deleteRecord(chunk.id);
         }
