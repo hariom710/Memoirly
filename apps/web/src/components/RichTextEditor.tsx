@@ -57,7 +57,7 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
   }, [securityEpoch]);
 
   useEffect(() => {
-    if (!editor || mode !== 'rich') return;
+    if (!editor || editor.isDestroyed || mode !== 'rich') return;
     if (editor.getMarkdown() !== value) {
       editor.commands.setContent(sanitizeMarkdown(value), { contentType: 'markdown', emitUpdate: false });
     }

@@ -330,3 +330,17 @@ Verification: workspace typecheck, lint, crypto 14, vault 92, API 71, web 153, l
 - `LocalDataSource.forceLock()` and bounded `waitForIdle(2000)` guarantee auto-lock cannot hang; a superseded unlock discards its freshly decrypted keys instead of reopening the vault. A read resolving after the user typed no longer overwrites or skips that edit.
 - Irreversible deletions (journal trash, templates, capsules, collections, attachments, server diary entry) use the shared `ConfirmDelete` alertdialog with an explicit "cannot be undone" warning; the vault delete keeps its stronger typed DELETE + password gate.
 - Evidence: web unit 162/162 (new `phase0-security.test.ts`, `phase0-ui.test.tsx`), local E2E 22/22 (new `phase0-security.spec.ts`: lock on Data/Diagnostics, plaintext cleared, cross-vault isolation), typecheck and lint PASS. Server E2E not rerun (no local Postgres configuration); server session lock is covered by unit tests. Installer untouched.
+### UX Phase 0 closure audit (targeted verification)
+
+- Recovery lifecycle: interruption of the one-time recovery-key proof by auto-lock clears the displayed key but does not rotate or invalidate the existing recovery method. Verified with a real vault: after `forceLock()` the original recovery key still unlocks and reads the entry; only an explicit `regenerateRecoveryKey()` invalidates it (old key rejected, new key accepted).
+- Slow crypto / forced lock: a store write gated beyond the 2 s idle budget still completed as ciphertext only; both vaults stayed locked, neither store contained the other's plaintext, and a post-lock read threw "Vault is locked". Superseded unlock transitions remain generation-discarded (`phase0-security.test.ts`).
+- Editor history: a direct regression test proves a lock/unlock or vault switch creates a fresh Tiptap instance with empty undo history; undo on the stale instance cannot bring prior sensitive text into the live editor.
+- Confirmed defect fixed: after the epoch-triggered editor recreation, a render could call commands on the destroyed editor (`TypeError: Cannot read properties of null (reading 'commands')`). `RichTextEditor` now guards `editor.isDestroyed`.
+- Results: targeted 21/21 across six security specs; full web unit 165/165; typecheck and lint PASS. No installer rebuild, deploy, tag or push in this audit.
+- Remaining external verification: server Playwright suite needs a configured Postgres `DATABASE_URL`; macOS/Linux installers, installed-app behaviour and a fresh CI run remain owner/CI tasks. The 30 MB installer gate was not re-measured (installer untouched).
+
+### Next incomplete roadmap item (not implemented)
+
+- There is no new approved implementation phase after UX Phase 0 in this plan. The original Phase 8 (optional offline AI) is permanently removed by the superseding rules and requires explicit product-owner evaluation/approval before any work; do not implement it.
+- The open item is the external verification gate: execute the server E2E suite with Postgres, build/run macOS (arm64 + x64) and Linux installers, verify the installed apps offline (lock, recovery, auto-backup, diagnostics) and confirm a clean GitHub CI run.
+- Dependencies: a configured Postgres test database, macOS/Linux build runners plus code-signing/notarisation where required, and owner access to installed-app diagnostics. Acceptance: all unit/E2E suites green in both modes, no plaintext/network regressions, installer size < 30,000,000 bytes on every platform, and owner sign-off. No code changes are implied until that gate reports a defect.
