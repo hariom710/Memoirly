@@ -75,7 +75,7 @@ export function Layout() {
       if (existing) {
         setPrivateProfile(existing);
         setProfileName(existing.preferredName ?? '');
-        setShowOnboarding(!existing.onboardingDone);
+        setShowOnboarding(!existing.onboardingDone || existing.onboardingStep !== undefined);
         return;
       }
       const entries = await journalSource.listEntries().catch(() => []);
@@ -104,7 +104,7 @@ export function Layout() {
     >
       <div className="mx-auto max-w-6xl space-y-6">
         {showOnboarding && profileSource && (
-          <Onboarding source={profileSource} initial={privateProfile}
+          <Onboarding key={privateProfile ? `step-${privateProfile.onboardingStep ?? 0}` : 'new'} source={profileSource} initial={privateProfile}
             onFinish={(value) => { setPrivateProfile(value); setProfileName(value.preferredName ?? ''); setShowOnboarding(false); }}
             onSkip={() => setShowOnboarding(false)}
             onDashboard={() => navigate('/')} />

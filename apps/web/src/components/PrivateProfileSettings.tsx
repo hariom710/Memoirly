@@ -39,6 +39,7 @@ export function PrivateProfileSettings({ source, onRevisit }: {
   const avatarChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file || !profile) return;
+    if (!file.type.startsWith('image/')) { setMessage('Choose an image file.'); return; }
     if (file.size > 150_000) { setMessage('Choose an image under 150 KB.'); return; }
     const reader = new FileReader();
     reader.onload = () => setProfile({ ...profile, avatar: String(reader.result) });
@@ -55,7 +56,10 @@ export function PrivateProfileSettings({ source, onRevisit }: {
       <Input id="profile-name" value={profile.preferredName} onChange={(event) => setProfile({ ...profile, preferredName: event.target.value })} />
       <Label htmlFor="profile-avatar">Optional avatar</Label>
       <input id="profile-avatar" type="file" accept="image/*" onChange={avatarChange} className="text-sm" />
-      {profile.avatar && <img src={profile.avatar} alt="Private avatar" className="mt-2 h-16 w-16 rounded-full object-cover" />}
+      {profile.avatar && <>
+        <img src={profile.avatar} alt="Private avatar" className="mt-2 h-16 w-16 rounded-full object-cover" />
+        <Button className="mt-2 bg-lavender text-ink px-3 py-1 text-xs" onClick={() => setProfile({ ...profile, avatar: undefined })}>Remove avatar</Button>
+      </>}
       <p className="mt-4 text-sm font-medium">Interests</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {MODULES.map((module) => (

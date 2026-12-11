@@ -73,6 +73,7 @@ export interface PrivateProfile {
   avatar?: string;
   interests: string[];
   onboardingDone: boolean;
+  onboardingStep?: number;
   theme?: string;
   modules?: string[];
 }
@@ -1094,8 +1095,13 @@ export class Vault {
     void keys;
   }
 
-  /** Deterministic, vault-scoped id for the single encrypted private profile record. */
-  private async profileId(): Promise<string> {
+  /** Stable id: import re-encrypts under the target vault key without changing ids. */
+  private profileId(): string {
+    return toBase64Url(encoder.encode('memoirly/profile/v1'));
+  }
+
+  /** Pre-fix ids were derived from the vault id; keep them readable. */
+  private async legacyProfileId(): Promise<string> {
     const keys = this.unlocked();
     const raw = await this.provider.hkdfSha256(
       keys.idSubkey, keys.vaultId, encoder.encode('memoirly/profile/v1'), KEY_BYTES,
@@ -1104,15 +1110,17 @@ export class Vault {
   }
 
   async saveProfile(value: PrivateProfile): Promise<void> {
-    await this.putV2(await this.profileId(), PROFILE_KIND, value);
+    await this.putV2(this.profileId(), PROFILE_KIND, value);
   }
 
   async readProfile(): Promise<PrivateProfile | null> {
-    const id = await this.profileId();
-    try {
-      const read = await this.readAny<PrivateProfile>(id, [PROFILE_KIND]);
-      return read.kind === PROFILE_KIND ? read.value : null;
-    } catch { return null; }
+    for (const id of [this.profileId(), await this.legacyProfileId()]) {
+      try {
+        const read = await this.readAny<PrivateProfile>(id, [PROFILE_KIND]);
+        if (read.kind === PROFILE_KIND) return read.value;
+      } catch { /* try the next known id */ }
+    }
+    return null;
   }
 
   /** Replace the password wrapper after recovery-key verification, keeping records and recovery key. */

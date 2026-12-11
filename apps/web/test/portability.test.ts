@@ -1,4 +1,5 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   applyImport, collectPortabilityData, exportPortability, parseImport, PORTABILITY_FORMAT,
@@ -120,7 +121,9 @@ describe('Phase 7 shared data portability', () => {
     const start = performance.now();
     const preview = parseImport(text, 'json', '2026-01-01');
     const ms = Math.round(performance.now() - start);
-    writeFileSync('test-results/p7-perf.json', JSON.stringify({ records: 1000, bytes: text.length, elapsedMs: ms, imported: preview.records.length }));
+    const report = resolve(process.cwd(), 'test-results', 'p7-perf.json');
+    mkdirSync(dirname(report), { recursive: true });
+    writeFileSync(report, JSON.stringify({ records: 1000, bytes: text.length, elapsedMs: ms, imported: preview.records.length }));
     expect(preview.records.length).toBe(1000);
   });
 

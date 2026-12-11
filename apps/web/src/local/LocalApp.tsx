@@ -339,7 +339,7 @@ export function LocalApp({
           if (!current()) return;
           setPrivateProfile(value);
           setProfileName(value?.preferredName ?? '');
-          setShowOnboarding(value === null);
+          setShowOnboarding(value === null || !value.onboardingDone || value.onboardingStep !== undefined);
         },
         current,
       );
@@ -551,7 +551,7 @@ export function LocalApp({
             </Card>
           )}
           {showOnboarding && screen === 'dashboard' && (
-            <Onboarding source={profileSource} initial={privateProfile}
+            <Onboarding key={privateProfile ? `step-${privateProfile.onboardingStep ?? 0}` : 'new'} source={profileSource} initial={privateProfile}
               onFinish={(value) => void finishProfile(value)}
               onSkip={() => void finishProfile({ preferredName: '', interests: [], onboardingDone: true })}
               onDashboard={() => setScreen('dashboard')} />

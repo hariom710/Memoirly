@@ -28,7 +28,7 @@ export default function Register() {
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm<Form>({
     resolver: zodResolver(schema),
   });
-  const password = watch('password');
+  const password = watch('password') ?? '';
 
   const submit = handleSubmit(async ({ username, password: secret }) => {
     try {

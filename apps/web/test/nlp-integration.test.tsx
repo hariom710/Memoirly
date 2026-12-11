@@ -65,7 +65,8 @@ describe('JournalScreen NLP integration', () => {
     saveNlpSettings({ ...DEFAULT_NLP_SETTINGS, sentiment: true });
     render(<JournalScreen source={makeSource()} />);
     await waitFor(() => expect(screen.getByText('Entries')).toBeInTheDocument());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    const editButtons = await screen.findAllByRole('button', { name: 'Edit' });
+    fireEvent.click(editButtons[0]!);
     fireEvent.click(screen.getByRole('button', { name: 'Emotional tone' }));
     const result = await screen.findByTestId('tone-result');
     expect(result).toBeInTheDocument();
@@ -103,7 +104,8 @@ describe('JournalScreen NLP integration', () => {
     saveNlpSettings({ ...DEFAULT_NLP_SETTINGS, tags: true });
     render(<JournalScreen source={makeSource()} />);
     await waitFor(() => expect(screen.getByText('Entries')).toBeInTheDocument());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    const editButtons = await screen.findAllByRole('button', { name: 'Edit' });
+    fireEvent.click(editButtons[0]!);
     const tagInput = screen.getByLabelText('Tags (comma separated)');
     fireEvent.focus(tagInput);
     const panel = await screen.findByTestId('tag-suggestions');

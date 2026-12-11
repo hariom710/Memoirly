@@ -8,6 +8,7 @@ describe('encrypted backup round-trip for all Phase 3/4 kinds', () => {
     const store = new MemoryVaultStore();
     const { vault } = await createVault(store, PASSWORD);
     const entry = await vault.createEntry('2026-06-01', { title: 'original', content: 'body', food: '' });
+    await vault.saveProfile({ preferredName: 'Asha', interests: ['journal'], onboardingDone: true });
     await vault.createMood('2026-06-01', 'happy');
     await vault.createHabit('2026-06-01', 'run', 'daily', true);
     await vault.createMeal('2026-06-01', 'oatmeal');
@@ -42,6 +43,7 @@ describe('encrypted backup round-trip for all Phase 3/4 kinds', () => {
     expect((await target.listMilestones()).length).toBe(1);
     expect((await target.listTimelines()).length).toBe(1);
     expect((await target.listCollections()).some((c) => c.id === collection.id)).toBe(true);
+    expect(await target.readProfile()).toMatchObject({ preferredName: 'Asha', interests: ['journal'] });
     const trash = await target.listTrash();
     expect(trash.some((t) => t.entry.id === capsule.id)).toBe(true);
     await target.restoreFromTrash(trash.find((t) => t.entry.id === capsule.id)!.id);

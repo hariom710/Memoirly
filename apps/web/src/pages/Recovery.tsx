@@ -28,7 +28,7 @@ export default function Recovery() {
   const [verified, setVerified] = useState<{ username: string; key: string; envelope: VaultEnvelope } | null>(null);
   const keyForm = useForm<KeyForm>({ resolver: zodResolver(keySchema) });
   const passwordForm = useForm<PasswordForm>({ resolver: zodResolver(passwordSchema) });
-  const next = passwordForm.watch('next');
+  const next = passwordForm.watch('next') ?? '';
 
   const verify = keyForm.handleSubmit(async ({ username, recoveryKey }) => {
     try {

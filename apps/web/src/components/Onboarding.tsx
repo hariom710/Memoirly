@@ -19,7 +19,7 @@ interface Props {
 
 /** Optional, vault-scoped first-run flow. Every step can be skipped or revisited. */
 export function Onboarding({ source, initial, onFinish, onSkip, onDashboard }: Props) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => Math.min(STEPS.length - 1, Math.max(0, initial?.onboardingStep ?? 0)));
   const [name, setName] = useState(initial?.preferredName ?? '');
   const [avatar, setAvatar] = useState(initial?.avatar ?? '');
   const [interests, setInterests] = useState<string[]>(initial?.interests ?? []);
@@ -28,9 +28,9 @@ export function Onboarding({ source, initial, onFinish, onSkip, onDashboard }: P
   const epoch = useSecurityEpoch();
   const currentSession = () => getSecurityEpoch() === epoch;
 
-  const profile = (done: boolean): PrivateProfile => ({
+  const profile = (done: boolean, atStep?: number): PrivateProfile => ({
     preferredName: name.trim(), avatar: avatar || undefined, interests, onboardingDone: done,
-    theme: loadAppearance().palette, modules: navPrefs.pinned,
+    onboardingStep: done ? undefined : atStep, theme: loadAppearance().palette, modules: navPrefs.pinned,
   });
 
   const commit = async (done: boolean) => {
@@ -39,8 +39,18 @@ export function Onboarding({ source, initial, onFinish, onSkip, onDashboard }: P
     finally { if (currentSession()) setBusy(false); }
   };
 
+  // Persist position so an interrupted setup resumes without overwriting choices.
+  const goToStep = async (target: number) => {
+    const bounded = Math.min(STEPS.length - 1, Math.max(0, target));
+    setStep(bounded);
+    setBusy(true);
+    try { await source.save(profile(false, bounded)); }
+    catch { /* resume is best-effort; completion still saves the full profile */ }
+    finally { if (currentSession()) setBusy(false); }
+  };
+
   const next = async () => {
-    if (step < STEPS.length - 1) { setStep((value) => value + 1); return; }
+    if (step < STEPS.length - 1) { await goToStep(step + 1); return; }
     await commit(true);
     if (currentSession()) onFinish(profile(true));
   };
@@ -49,7 +59,7 @@ export function Onboarding({ source, initial, onFinish, onSkip, onDashboard }: P
   const chooseAvatar = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (file.size > 150_000) return;
+    if (!file.type.startsWith('image/') || file.size > 150_000) return;
     const reader = new FileReader();
     reader.onload = () => setAvatar(String(reader.result));
     reader.readAsDataURL(file);
@@ -135,7 +145,7 @@ export function Onboarding({ source, initial, onFinish, onSkip, onDashboard }: P
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button className="bg-lavender text-ink" disabled={step === 0 || busy} onClick={() => setStep((value) => value - 1)}>Back</Button>
+        <Button className="bg-lavender text-ink" disabled={step === 0 || busy} onClick={() => void goToStep(step - 1)}>Back</Button>
         <Button onClick={() => void next()} disabled={busy}>{step === STEPS.length - 1 ? 'Finish' : 'Continue'}</Button>
         <button type="button" className="text-sm font-semibold text-brand hover:underline" onClick={() => void skip()}>Skip</button>
       </div>

@@ -33,6 +33,16 @@ test('optional onboarding, private profile and vault scoping', async ({ page }) 
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Preferred name').fill('Asha');
   await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Step 3 of 6')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+
+  // Interrupted setup resumes at the saved step after reload and unlock.
+  await page.reload();
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.getByText('Step 3 of 6')).toBeVisible();
+  await expect(page.getByLabel('Preferred name')).toHaveCount(0);
+
   await page.getByRole('checkbox', { name: 'Journal' }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
