@@ -1,7 +1,9 @@
 import { argon2Kat, fromHex, toHex, vector } from '@memoirly/crypto/fixtures';
 import { createWebProvider } from '@memoirly/crypto/web-provider';
-import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label, PasswordField } from '../components/ui.js';
+import { AppShell } from '../components/AppShell.js';
+import { type ModuleId } from '../lib/navigation.js';
 import { JournalScreen } from '../components/JournalScreen.js';
 import { TrackerHub } from '../components/TrackerHub.js';
 import { TimeCapsuleScreen } from '../components/TimeCapsuleScreen.js';
@@ -28,6 +30,11 @@ type SaveStatus = 'Saved' | 'Saving…' | 'Error';
 
 /** Every screen that holds decrypted vault state is subject to auto-lock. */
 const UNLOCKED_SCREENS: Screen[] = ['proof', 'dashboard', 'diary', 'journal', 'trackers', 'capsules', 'collections', 'data', 'settings', 'diagnostics'];
+const SCREEN_MODULE: Partial<Record<Screen, ModuleId>> = {
+  dashboard: 'dashboard', diary: 'diary', journal: 'journal', trackers: 'trackers',
+  capsules: 'capsules', collections: 'collections', data: 'data', settings: 'settings',
+  diagnostics: 'diagnostics',
+};
 const IDLE_WAIT_MS = 2000;
 
 const RELEASES_URL = 'https://github.com/hariom710/Memoirly/releases';
@@ -409,15 +416,11 @@ export function LocalApp({
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-brand">Memoirly <span className="text-sm text-muted">(local)</span></h1>
-        {UNLOCKED_SCREENS.includes(screen) && (
-          <div className="flex gap-2">
-            <Button onClick={createVault}>New vault</Button>
-            <Button onClick={lockVault}>Lock vault</Button>
-          </div>
-        )}
-      </header>
+      {!UNLOCKED_SCREENS.includes(screen) && (
+        <header className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold text-brand">Memoirly <span className="text-sm text-muted">(local)</span></h1>
+        </header>
+      )}
       {message && <p role="status" className="rounded-xl bg-lavender p-3 text-sm">{message}</p>}
 
       {(screen === 'create' || screen === 'unlock') && vaultIds.length > 0 && (
@@ -487,17 +490,18 @@ export function LocalApp({
       )}
 
       {UNLOCKED_SCREENS.includes(screen) && (
-        <Fragment key={securityEpoch}>
-          <nav className="flex flex-wrap gap-2" aria-label="Main navigation">
-            <Button aria-current={screen === 'dashboard' ? 'page' : undefined} className={screen === 'dashboard' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('dashboard')}>Dashboard</Button>
-            <Button aria-current={screen === 'diary' ? 'page' : undefined} className={screen === 'diary' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('diary')}>Diary</Button>
-            <Button aria-current={screen === 'journal' ? 'page' : undefined} data-module="journal" className={screen === 'journal' ? 'm-module-chip' : 'bg-lavender text-ink'} onClick={() => setScreen('journal')}>Journal</Button>
-            <Button aria-current={screen === 'trackers' ? 'page' : undefined} className={screen === 'trackers' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('trackers')}>Trackers</Button>
-            <Button aria-current={screen === 'capsules' ? 'page' : undefined} data-module="capsules" className={screen === 'capsules' ? 'm-module-chip' : 'bg-lavender text-ink'} onClick={() => setScreen('capsules')}>Time Capsules</Button>
-            <Button aria-current={screen === 'collections' ? 'page' : undefined} data-module="collections" className={screen === 'collections' ? 'm-module-chip' : 'bg-lavender text-ink'} onClick={() => setScreen('collections')}>Collections</Button>
-            <Button aria-current={screen === 'data' ? 'page' : undefined} className={screen === 'data' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('data')}>Data</Button>
-            <Button aria-current={screen === 'settings' ? 'page' : undefined} className={screen === 'settings' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('settings')}>Settings</Button>
-          </nav>
+        <AppShell
+          key={securityEpoch}
+          mode="local"
+          current={SCREEN_MODULE[screen] ?? 'dashboard'}
+          vaultLabel={vaultAliases[activeId ?? ''] ?? (activeId ? activeId.slice(0, 8) : 'Local vault')}
+          vaultIds={vaultIds}
+          activeVaultId={activeId}
+          onNavigate={(id) => setScreen(id === 'diagnostics' ? 'diagnostics' : id)}
+          onLock={lockVault}
+          onSwitchVault={(id) => void switchVault(id)}
+          onNewVault={() => void createVault()}
+        >
           {screen === 'diary' && (
             <Card>
               <div className="mb-4 flex items-center gap-3">
@@ -604,7 +608,7 @@ export function LocalApp({
               <Button className="mt-3" onClick={() => void navigator.clipboard.writeText(diagnostics).then(() => setMessage('Copied'))}>Copy</Button>
             </Card>
           )}
-        </Fragment>
+        </AppShell>
       )}
     </div>
   );

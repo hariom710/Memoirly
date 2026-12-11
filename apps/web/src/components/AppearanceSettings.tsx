@@ -4,6 +4,7 @@ import {
   applyAppearance, loadAppearance, resetAppearance, saveAppearance, PALETTES,
   type Accent, type Appearance, type Density, type FontChoice,
 } from '../lib/appearance.js';
+import { MODULES, loadNavPrefs, saveNavPrefs, type NavPrefs } from '../lib/navigation.js';
 
 const ACCENTS: Array<[Accent, string]> = [
   ['lavender', 'Lavender'], ['blue', 'Blue'], ['rose', 'Rose'], ['mint', 'Mint'], ['graphite', 'Graphite'],
@@ -14,6 +15,12 @@ const DENSITIES: Array<[Density, string]> = [['comfortable', 'Comfortable'], ['c
 /** Live appearance preview with persistent local preferences. */
 export function AppearanceSettings() {
   const [value, setValue] = useState<Appearance>(loadAppearance);
+  const [navPrefs, setNavPrefs] = useState<NavPrefs>(loadNavPrefs);
+  const updateNav = (patch: Partial<NavPrefs>) => {
+    const next = { ...navPrefs, ...patch };
+    setNavPrefs(next);
+    saveNavPrefs(next);
+  };
   const update = (patch: Partial<Appearance>) => {
     const next = { ...value, ...patch };
     setValue(next);
@@ -125,6 +132,28 @@ export function AppearanceSettings() {
           <span className="rounded-lg px-2 py-1 text-xs" style={{ background: 'var(--m-success-soft)', color: 'var(--m-success)' }}>✓ Saved</span>
           <span className="rounded-lg px-2 py-1 text-xs" style={{ background: 'var(--m-danger-soft)', color: 'var(--m-danger)' }}>⚠ Needs attention</span>
         </div>
+      </div>
+
+      <div className="m-card mt-4 rounded-2xl p-4" aria-label="Navigation preferences">
+        <p className="font-medium">Navigation</p>
+        <p className="text-sm text-muted">Pin, hide or reorder modules. These are non-sensitive layout choices saved on this device.</p>
+        <ul className="mt-3 space-y-2">
+          {MODULES.map((module, index) => (
+            <li key={module.id} className="flex flex-wrap items-center gap-2 rounded-xl border p-2 text-sm">
+              <span className="min-w-28 font-medium">{module.label}</span>
+              <label className="flex items-center gap-1"><input type="checkbox" aria-label={`Show ${module.label}`}
+                checked={!navPrefs.hidden.includes(module.id)}
+                onChange={(e) => updateNav({ hidden: e.target.checked ? navPrefs.hidden.filter((id) => id !== module.id) : [...navPrefs.hidden, module.id] })} /> Show</label>
+              <label className="flex items-center gap-1"><input type="checkbox" aria-label={`Pin ${module.label}`}
+                checked={navPrefs.pinned.includes(module.id)}
+                onChange={(e) => updateNav({ pinned: e.target.checked ? [...navPrefs.pinned, module.id] : navPrefs.pinned.filter((id) => id !== module.id) })} /> Pin</label>
+              <Button className="px-2 py-1 text-xs" aria-label={`Move ${module.label} up`} disabled={index === 0}
+                onClick={() => { const order = [...navPrefs.order]; [order[index - 1], order[index]] = [order[index]!, order[index - 1]!]; updateNav({ order }); }}>↑</Button>
+              <Button className="px-2 py-1 text-xs" aria-label={`Move ${module.label} down`} disabled={index === MODULES.length - 1}
+                onClick={() => { const order = [...navPrefs.order]; [order[index + 1], order[index]] = [order[index]!, order[index + 1]!]; updateNav({ order }); }}>↓</Button>
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">

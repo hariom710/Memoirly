@@ -35,6 +35,16 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
 
   useEffect(() => { setForm({}); setEditing(null); setConfirmDelete(null); setMessage(''); refresh(); }, [refresh]);
 
+  useEffect(() => {
+    const quickCreate = (event: Event) => {
+      if ((event as CustomEvent<{ kind: string }>).detail?.kind === 'mood') {
+        setActiveId(TRACKERS.find((tracker) => tracker.id === 'mood')?.id ?? TRACKERS[0]!.id);
+      }
+    };
+    window.addEventListener('memoirly-quick-create', quickCreate);
+    return () => window.removeEventListener('memoirly-quick-create', quickCreate);
+  }, []);
+
   // Clear decrypted tracker state when the vault locks
   useEffect(() => watchLockEvents(() => {
     setRows([]); setForm({}); setEditing(null); setConfirmDelete(null); setStatus('loading'); setMessage('Vault locked.');

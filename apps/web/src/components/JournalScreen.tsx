@@ -170,6 +170,14 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
     title: '', content: '', food: '', tagsText: '', category: '', mood: '', favourite: false, pinned: false, attachments: [], pending: [],
   });
 
+  useEffect(() => {
+    const quickCreate = (event: Event) => {
+      if ((event as CustomEvent<{ kind: string }>).detail?.kind === 'journal') startNew();
+    };
+    window.addEventListener('memoirly-quick-create', quickCreate);
+    return () => window.removeEventListener('memoirly-quick-create', quickCreate);
+  });
+
   const startEdit = (entry: JournalRecord) => setEditor({
     id: entry.id,
     title: entry.title ?? '',
