@@ -344,3 +344,30 @@ Verification: workspace typecheck, lint, crypto 14, vault 92, API 71, web 153, l
 - There is no new approved implementation phase after UX Phase 0 in this plan. The original Phase 8 (optional offline AI) is permanently removed by the superseding rules and requires explicit product-owner evaluation/approval before any work; do not implement it.
 - The open item is the external verification gate: execute the server E2E suite with Postgres, build/run macOS (arm64 + x64) and Linux installers, verify the installed apps offline (lock, recovery, auto-backup, diagnostics) and confirm a clean GitHub CI run.
 - Dependencies: a configured Postgres test database, macOS/Linux build runners plus code-signing/notarisation where required, and owner access to installed-app diagnostics. Acceptance: all unit/E2E suites green in both modes, no plaintext/network regressions, installer size < 30,000,000 bytes on every platform, and owner sign-off. No code changes are implied until that gate reports a defect.
+### Installed-app defect closure and final verification matrix
+
+Root cause: `TauriVaultStore.getHeader()` typed the Rust `blob_read` result as a base64url string and called `fromBase64Url`, but Rust `Vec<u8>` crosses IPC as a number array. Fresh profiles therefore failed with `Invalid base64url input`. A second confirmed defect used `:` in namespaced blob keys (`vault-<uuid>:header`), which the Rust `BlobStore` rejects as an invalid name, so new vault creation in the installed app failed with `Invalid blob name`. Fixes: `decodeHeaderBytes()` decodes the number array directly, and `blobKey()` uses only characters accepted by `BlobStore`. Both are covered by `apps/desktop/test/tauri-store.test.ts` (3/3).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Workspace typecheck | PASSED | `pnpm typecheck` all packages |
+| Workspace lint | PASSED | `pnpm lint` after removing temporary probes |
+| Web unit tests | PASSED | 165/165 |
+| Vault / crypto unit tests | PASSED | vault 92/92, crypto 14/14 |
+| Local E2E | PASSED | 23/23, includes real-browser editor-history lock regression |
+| Desktop store regression | PASSED | 3/3 node:test cases |
+| Installed app: existing data compatibility | PASSED | fixed build starts to unlock screen with existing vault header, no decoder error |
+| Installed app: fresh test vault, vault creation, diary save | PASSED | isolated WebView2 profile, encrypted save status reported `Saved` |
+| Installed app: lock/unlock, recovery key, vault switching | PASSED | password and regenerated recovery key unlock; namespace switch/back restored no plaintext |
+| Installed app: restart persistence | PASSED (diary) | encrypted diary entry reloaded after process restart |
+| Installed app: diagnostics | PASSED | diagnostics output generated and cleared on lock |
+| Installed app: offline requests | PASSED | only `tauri.localhost` and `ipc.localhost` observed; no external hosts |
+| Windows NSIS installer | PASSED | 2,909,638 bytes (< 30,000,000); SHA-256 `05ac4ebf...1b4e779` |
+| Server E2E | BLOCKED | configured `.env` uses `127.0.0.1:5433` (ECONNREFUSED); local PostgreSQL on 5432 rejects supplied credentials (`28P01`); no safe isolated test database could be created |
+| API unit tests | NOT RUN | require the same unavailable PostgreSQL test database |
+| Installed-app journal-after-restart timing check | NOT RUN | initial check raced the entry load; journal save and local-mode journal persistence are covered elsewhere |
+| Installed-app backup/restore via native file dialogs | NOT RUN | OS dialogs cannot be driven by the CDP harness; covered by portability E2E in browser mode |
+| macOS arm64/x64 and Linux installed-app verification | NOT RUN | no runners here; `desktop.yml` defines builds and a 30 MiB size check but no installed-app runtime checks; macOS signing/notarisation prerequisites are not configured in this environment |
+| Fresh GitHub CI run | NOT RUN | owner/CI action |
+
+Roadmap remains at external verification only. No new implementation phase was started. The original Phase 8 (offline AI) stays permanently removed unless separately approved by the product owner.

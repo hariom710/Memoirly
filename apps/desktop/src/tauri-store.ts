@@ -1,20 +1,29 @@
 import { invoke } from '@tauri-apps/api/core';
-import { fromBase64Url } from '@memoirly/crypto/encoding';
 import { parseHeader, validateHeader } from '@memoirly/vault';
 import type { LocalStore } from '../../web/src/lib/data-source.js';
 import type { StoreOp, VaultHeader } from '@memoirly/vault/store';
+
+/** BlobStore names only allow alphanumerics, '-', '_' and '.'. */
+export function blobKey(namespace: string, name: string): string {
+  return namespace ? `vault-${namespace}-${name}` : name;
+}
+
+/** Rust `Vec<u8>` crosses IPC as a number array, never as base64url text. */
+export function decodeHeaderBytes(raw: number[] | null): VaultHeader | null {
+  return raw ? parseHeader(new TextDecoder().decode(Uint8Array.from(raw))) : null;
+}
 
 /** Tauri-backed store. Rust sees opaque bytes only — never keys or plaintext. */
 export class TauriVaultStore implements LocalStore {
   constructor(private readonly namespace = '') {}
 
   private key(name: string): string {
-    return this.namespace ? `vault-${this.namespace}:${name}` : name;
+    return blobKey(this.namespace, name);
   }
 
   async getHeader(): Promise<VaultHeader | null> {
-    const raw = await invoke<string | null>('blob_read', { name: this.key('header') });
-    return raw ? parseHeader(new TextDecoder().decode(fromBase64Url(raw))) : null;
+    const raw = await invoke<number[] | null>('blob_read', { name: this.key('header') });
+    return decodeHeaderBytes(raw);
   }
 
   async putHeader(header: VaultHeader): Promise<void> {
@@ -57,7 +66,7 @@ export class TauriVaultStore implements LocalStore {
       await invoke('vault_clear');
       return;
     }
-    const prefix = `vault-${this.namespace}:`;
+    const prefix = blobKey(this.namespace, '');
     const names = await invoke<string[]>('blob_list');
     for (const name of names.filter((entry) => entry.startsWith(prefix))) {
       await invoke('blob_delete', { name });
