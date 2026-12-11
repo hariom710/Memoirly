@@ -45,3 +45,83 @@ jobs:
       - run: pnpm --filter @memoirly/web check:bundles
       - run: pnpm audit --audit-level=high
       - run: docker build -t memoirly .
+
+  # Disposable Postgres service with CI-only credentials; no production data.
+  e2e-server:
+    name: E2E server (Playwright)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: memoirly
+          POSTGRES_PASSWORD: memoirly
+          POSTGRES_DB: memoirly
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U memoirly -d memoirly"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://memoirly:memoirly@localhost:5432/memoirly
+      TEST_DATABASE_URL: postgres://memoirly:memoirly@localhost:5432/memoirly
+      OPAQUE_SERVER_SETUP: vnw7VJ9kShFkk3YypBR6WlYTa-MneThBh-j-iq1GxXUK-T2NNBqIOvQ_wgD3z4aacphADs9lef7C6jdgP5AKD6EbBgziuSBWFxIlECJiJoimaRvMMlwEQZb2vhTGPFsMaLe8lkZpPhAo2wJQ7RCkR5OMQUo9_TR5d3cPng4xKyc
+      SESSION_SECRET: ci-session-secret-at-least-32-characters-long
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 8.15.9
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @memoirly/web exec playwright install --with-deps chromium
+      - run: pnpm db:migrate
+      - run: pnpm build
+      - name: Server Playwright E2E (all specs, webServer startup timeout 60s, test timeout 60s)
+        run: pnpm --filter @memoirly/web e2e --timeout=60000 --retries=0 --reporter=line,html
+      - name: Upload server E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-server-results
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: warn
+          retention-days: 14
+
+  e2e-local:
+    name: E2E local/desktop (Playwright)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 8.15.9
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @memoirly/web exec playwright install --with-deps chromium
+      - name: Local Playwright E2E (all specs, webServer startup timeout 60s, test timeout 60s)
+        run: pnpm --filter @memoirly/web e2e:local --timeout=60000 --retries=0 --reporter=line,html
+      - name: Upload local E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-local-results
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: warn
+          retention-days: 14
