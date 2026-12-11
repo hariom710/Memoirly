@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Button, Card, ErrorText, Input, Label } from './ui.js';
 import { todayKey } from '../lib/date.js';
 import { watchLockEvents } from '../lib/lock-events.js';
+import { getProfileName, subscribeProfileName } from '../lib/profile-cache.js';
+import { useSyncExternalStore } from 'react';
 import { computeDashboard, loadDashboard, type DashboardData, type DashboardSource, type DateRange, type RangeKey } from '../lib/dashboard-analytics.js';
 
 const WIDGETS = [
@@ -31,6 +33,7 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
+  const profileName = useSyncExternalStore(subscribeProfileName, getProfileName, () => '');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState(todayKey());
   const [retry, setRetry] = useState(0);
@@ -87,7 +90,7 @@ export function DashboardScreen({ source, isLocal: _isLocal = false, onNavigate 
     <div className="space-y-6 m-enter" data-testid="dashboard-screen">
       <header className="pt-2">
         <p className="text-sm font-medium text-muted">{new Date(`${today}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-        <h1 className="m-editorial mt-1">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}.</h1>
+        <h1 className="m-editorial mt-1">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}{profileName ? `, ${profileName}` : ''}.</h1>
         <p className="mt-2 max-w-2xl text-base text-muted">A quiet place for everything you've written, felt and become.</p>
       </header>
       <p className="rounded-xl bg-lavender p-3 text-xs text-ink">

@@ -41,8 +41,9 @@ export function filterAndSortJournal(
   const f = { ...EMPTY_FILTERS, ...filters };
   const needle = f.query?.trim().toLowerCase();
   const result = records.filter((record) => {
-    // Unopened Time Capsules and Collections are not ordinary journal entries
+    // Unopened Time Capsules, Collections and the private profile record are not ordinary entries
     if (record.kind === 'timecapsule' || record.kind === 'collection') return false;
+    if (record.tags?.includes('memoirly-private-profile')) return false;
     if (needle && ![record.title, record.content, record.food, ...(record.tags ?? [])].join(' ').toLowerCase().includes(needle)) return false;
     if (f.tag && !(record.tags ?? []).some((tag) => tag.toLowerCase() === f.tag!.toLowerCase())) return false;
     if (f.category && (record.category ?? '').toLowerCase() !== f.category.toLowerCase()) return false;

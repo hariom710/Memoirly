@@ -73,6 +73,19 @@ describe('vault', () => {
     await expect((await unlockWithRecoveryKey(store, recoveryKey)).readEntry(date)).resolves.toBeTruthy();
   });
 
+  it('stores the private profile encrypted and scoped to the vault', async () => {
+    const { store, vault } = await seeded();
+    expect(await vault.readProfile()).toBeNull();
+    await vault.saveProfile({ preferredName: 'Asha', interests: ['journal'], onboardingDone: true });
+    expect(await vault.readProfile()).toMatchObject({ preferredName: 'Asha', interests: ['journal'] });
+    const other = (await createVault(new MemoryVaultStore(), 'another-strong-password-456')).vault;
+    expect(await other.readProfile()).toBeNull();
+    vault.lock();
+    await expect(vault.readProfile()).rejects.toThrow(/locked/i);
+    other.lock();
+    expect(store.rawSnapshot().header).toBeTruthy();
+  });
+
   it('regenerates the recovery key after unlock', async () => {
     const { store, vault, recoveryKey } = await seeded();
     const fresh = await vault.regenerateRecoveryKey();

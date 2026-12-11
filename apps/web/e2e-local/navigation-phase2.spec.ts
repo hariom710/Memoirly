@@ -54,6 +54,6 @@ test('shared shell, responsive sidebar, history, quick-create and lock isolation
   await page.getByRole('menuitem', { name: 'Lock vault' }).click();
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Back' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Forward' })).toBeDisabled();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Back' })).toBeDisabled();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Forward' })).toBeDisabled();
 });

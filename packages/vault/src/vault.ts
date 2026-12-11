@@ -12,6 +12,7 @@ import {
   ALL_RECORD_KINDS,
   KEY_BYTES,
   MAX_ENTRY_BODY_BYTES,
+  PROFILE_KIND,
   type MoodValue,
   type HabitValue,
   type MealValue,
@@ -65,6 +66,16 @@ import {
   validateHeader,
 } from './format.js';
 import type { VaultStore } from './store.js';
+
+/** Encrypted, vault-scoped private preferences. Never stored before unlock. */
+export interface PrivateProfile {
+  preferredName: string;
+  avatar?: string;
+  interests: string[];
+  onboardingDone: boolean;
+  theme?: string;
+  modules?: string[];
+}
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -1081,6 +1092,27 @@ export class Vault {
     await this.store.putHeader(validateHeader(header));
     this.currentHeader = header;
     void keys;
+  }
+
+  /** Deterministic, vault-scoped id for the single encrypted private profile record. */
+  private async profileId(): Promise<string> {
+    const keys = this.unlocked();
+    const raw = await this.provider.hkdfSha256(
+      keys.idSubkey, keys.vaultId, encoder.encode('memoirly/profile/v1'), KEY_BYTES,
+    );
+    return toBase64Url(raw);
+  }
+
+  async saveProfile(value: PrivateProfile): Promise<void> {
+    await this.putV2(await this.profileId(), PROFILE_KIND, value);
+  }
+
+  async readProfile(): Promise<PrivateProfile | null> {
+    const id = await this.profileId();
+    try {
+      const read = await this.readAny<PrivateProfile>(id, [PROFILE_KIND]);
+      return read.kind === PROFILE_KIND ? read.value : null;
+    } catch { return null; }
   }
 
   /** Replace the password wrapper after recovery-key verification, keeping records and recovery key. */

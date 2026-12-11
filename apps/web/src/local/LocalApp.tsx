@@ -4,6 +4,12 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label, PasswordField } from '../components/ui.js';
 import { AppShell } from '../components/AppShell.js';
 import { type ModuleId } from '../lib/navigation.js';
+import { localProfileSource } from '../lib/profile.js';
+import { getProfileName, setProfileName, subscribeProfileName } from '../lib/profile-cache.js';
+import { useSyncExternalStore } from 'react';
+import type { PrivateProfile } from '@memoirly/vault';
+import { Onboarding } from '../components/Onboarding.js';
+import { PrivateProfileSettings } from '../components/PrivateProfileSettings.js';
 import { JournalScreen } from '../components/JournalScreen.js';
 import { TrackerHub } from '../components/TrackerHub.js';
 import { TimeCapsuleScreen } from '../components/TimeCapsuleScreen.js';
@@ -93,8 +99,12 @@ export function LocalApp({
   const [resetKey, setResetKey] = useState('');
   const [resetPassword, setResetPassword] = useState('');
   const [resetConfirm, setResetConfirm] = useState('');
+  const [privateProfile, setPrivateProfile] = useState<PrivateProfile | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const profileName = useSyncExternalStore(subscribeProfileName, getProfileName, () => '');
   const [diagnostics, setDiagnostics] = useState('');
   const journalSource = useMemo(() => localJournalSource(ds), [ds]);
+  const profileSource = useMemo(() => localProfileSource(ds), [ds]);
   const dashboardSource = useMemo(() => ({
     listEntries: () => ds.listEntries() as Promise<import('../lib/journal-source.js').JournalRecord[]>,
     listTrackerValues: <T,>(kind: string) => ds.listTrackerValues<T>(kind),
@@ -121,6 +131,7 @@ export function LocalApp({
     setImportText(''); setImportPassword(''); setPreview(null);
     setDeletePassword(''); setDeleteConfirm(''); setDiagnostics('');
     setResetKey(''); setResetPassword(''); setResetConfirm('');
+    setPrivateProfile(null); setShowOnboarding(false);
     setFailureCount(0); setMessage('Vault locked.');
   };
 
@@ -302,6 +313,7 @@ export function LocalApp({
       setFailureCount(0);
       setScreen('dashboard');
       setMessage('');
+      void loadProfile();
     } catch (error) {
       if (!isCurrent(gen)) return;
       if (error instanceof VaultOperationCancelled || String(error).includes('not IDLE')) {
@@ -313,6 +325,35 @@ export function LocalApp({
     } finally {
       unlockingRef.current = false;
     }
+  };
+
+  const loadProfile = async () => {
+    try {
+      const existing = await profileSource.read();
+      if (existing) {
+        setPrivateProfile(existing);
+        setProfileName(existing.preferredName ?? '');
+        setShowOnboarding(false);
+        return;
+      }
+      // Existing vaults from earlier versions are never forced through onboarding.
+      const dates = await ds.listDates().catch(() => []);
+      if (dates.length > 0) {
+        const migrated: PrivateProfile = { preferredName: '', interests: [], onboardingDone: true };
+        await ds.saveProfile(migrated);
+        setPrivateProfile(migrated);
+        setShowOnboarding(false);
+        return;
+      }
+      setPrivateProfile(null);
+      setShowOnboarding(true);
+    } catch { setShowOnboarding(false); }
+  };
+
+  const finishProfile = async (value: PrivateProfile) => {
+    setPrivateProfile(value);
+    setProfileName(value.preferredName ?? '');
+    setShowOnboarding(false);
   };
 
   const resetLocalPassword = async () => {
@@ -457,7 +498,7 @@ export function LocalApp({
           <p className="mb-3 text-sm text-danger">It is shown once. If you lose it together with your password, your data is gone.</p>
           <Label htmlFor="proof">Type the key again to continue</Label>
           <Input id="proof" value={proof} onChange={(e) => setProof(e.target.value)} />
-          <div className="mt-3"><Button disabled={proof.trim() !== recoveryKey} onClick={() => setScreen('dashboard')}>I saved it — continue</Button></div>
+          <div className="mt-3"><Button disabled={proof.trim() !== recoveryKey} onClick={() => { setScreen('dashboard'); void loadProfile(); }}>I saved it — continue</Button></div>
         </Card>
       )}
 
@@ -494,7 +535,7 @@ export function LocalApp({
           key={securityEpoch}
           mode="local"
           current={SCREEN_MODULE[screen] ?? 'dashboard'}
-          vaultLabel={vaultAliases[activeId ?? ''] ?? (activeId ? activeId.slice(0, 8) : 'Local vault')}
+          vaultLabel={profileName || vaultAliases[activeId ?? ''] || (activeId ? activeId.slice(0, 8) : 'Local vault')}
           vaultIds={vaultIds}
           activeVaultId={activeId}
           onNavigate={(id) => setScreen(id === 'diagnostics' ? 'diagnostics' : id)}
@@ -513,6 +554,12 @@ export function LocalApp({
               <textarea aria-label="Diary entry" className="h-64 w-full rounded-xl border p-4" placeholder="Capture a thought…" value={content} onChange={(e) => setContent(e.target.value)} />
             </Card>
           )}
+          {showOnboarding && screen === 'dashboard' && (
+            <Onboarding source={profileSource} initial={privateProfile}
+              onFinish={(value) => void finishProfile(value)}
+              onSkip={() => void finishProfile({ preferredName: '', interests: [], onboardingDone: true })}
+              onDashboard={() => setScreen('dashboard')} />
+          )}
           {screen === 'dashboard' && <DashboardScreen source={dashboardSource} isLocal onNavigate={(t) => setScreen(t === '/journal' ? 'journal' : t === '/trackers' ? 'trackers' : t === '/capsules' ? 'capsules' : 'collections')} />}
           {screen === 'journal' && <JournalScreen source={journalSource} trackerSource={ds} collectionSource={ds} />}
           {screen === 'trackers' && <TrackerHub source={ds} />}
@@ -522,6 +569,11 @@ export function LocalApp({
           {screen === 'settings' && (
             <div className="space-y-6">
               <AppearanceSettings />
+              <PrivateProfileSettings source={profileSource} onRevisit={(value) => {
+                setPrivateProfile({ ...value, onboardingDone: false });
+                setShowOnboarding(true);
+                setScreen('dashboard');
+              }} />
               <NlpSettings />
               <Card>
                 <h2 className="mb-3 text-xl font-semibold">Security</h2>

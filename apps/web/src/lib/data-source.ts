@@ -10,6 +10,7 @@ import {
   type BackupPreview,
   type Entry,
   type NewEntryInput,
+  type PrivateProfile,
   type Vault,
 } from '@memoirly/vault';
 import { getBackupLimitBytes } from './backup-limit.js';
@@ -56,6 +57,8 @@ export interface DataSource {
   lock(): void;
   isUnlocked(): boolean;
   listDates(): Promise<string[]>;
+  readProfile(): Promise<PrivateProfile | null>;
+  saveProfile(value: PrivateProfile): Promise<void>;
   readEntry(date: string): Promise<Entry | null>;
   writeEntry(date: string, content: string, food: string): Promise<void>;
   deleteEntry(date: string): Promise<void>;
@@ -258,6 +261,8 @@ export class LocalDataSource implements DataSource {
   }
 
   listDates(): Promise<string[]> { return this.require().listDates(); }
+  readProfile(): Promise<PrivateProfile | null> { return this.require().readProfile(); }
+  saveProfile(value: PrivateProfile): Promise<void> { return this.require().saveProfile(value); }
   readEntry(date: string): Promise<Entry | null> { return this.require().readEntry(date); }
   async writeEntry(date: string, content: string, food: string): Promise<void> {
     await this.require().writeEntry(date, content, food);

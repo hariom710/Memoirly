@@ -2,7 +2,7 @@ import { FORMAT_VERSION } from '@memoirly/crypto';
 import type { VaultEnvelope } from '@memoirly/crypto';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Download, KeyRound, Upload } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod/v4';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
@@ -10,6 +10,9 @@ import { AppearanceSettings } from '../components/AppearanceSettings.js';
 import { NlpSettings } from '../components/NlpSettings.js';
 import { ApiError, api, put } from '../lib/api.js';
 import { rotateAuthRecord } from '../lib/auth-record.js';
+import { serverJournalSource } from '../lib/server-journal-source.js';
+import { serverProfileSource } from '../lib/profile.js';
+import { PrivateProfileSettings } from '../components/PrivateProfileSettings.js';
 import { readBackupText } from '../lib/backup-file.js';
 import {
   downloadJson,
@@ -64,6 +67,7 @@ export default function Settings() {
   const { register, handleSubmit, reset, setError, watch, formState: { errors, isSubmitting } } =
     useForm<PasswordForm>({ resolver: zodResolver(passwordSchema) });
 
+  const profileSource = useMemo(() => serverProfileSource(serverJournalSource(keys)), [keys]);
   const vault = () => api<{ username: string; envelope: VaultEnvelope }>('/account/vault');
 
   const changePassword = handleSubmit(async ({ current, next }) => {
@@ -339,6 +343,8 @@ export default function Settings() {
       </Card>
 
       <div className="space-y-6">
+        <PrivateProfileSettings source={profileSource}
+          onRevisit={() => window.dispatchEvent(new Event('memoirly-revisit-onboarding'))} />
         <Card>
           <h2 className="mb-2 text-xl font-semibold">Recovery key</h2>
           <p className="mb-4 text-sm text-muted">Replace the key that unlocks your vault if you forget your password.</p>
