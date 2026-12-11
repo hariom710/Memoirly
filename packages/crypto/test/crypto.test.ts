@@ -6,6 +6,7 @@ import {
   encryptString,
   FORMAT_VERSION,
   fromBase64Url,
+  rewrapFromRecovery,
   rewrapRecoveryKey,
   rewrapVault,
   toBase64Url,
@@ -60,6 +61,19 @@ describe('vault', () => {
     expect(await decryptString((await unlockVault('new password', next.envelope)).content, blob)).toBe(
       'survives rewrap',
     );
+  });
+
+  it('rewraps from a recovery key to a new password without losing records or recovery', async () => {
+    const { envelope, recoveryKey, keys } = await createVault(password);
+    const blob = await encryptString(keys.content, 'survives recovery reset');
+    const next = await rewrapFromRecovery(recoveryKey, 'a-brand-new-password-123', envelope);
+    expect(next.envelope.wrappedDekRecovery).toBe(envelope.wrappedDekRecovery);
+    expect(await decryptString(next.keys.content, blob)).toBe('survives recovery reset');
+    await expect(unlockVault(password, next.envelope)).rejects.toThrow();
+    expect(await decryptString((await unlockVault('a-brand-new-password-123', next.envelope)).content, blob))
+      .toBe('survives recovery reset');
+    expect(await decryptString((await unlockWithRecovery(recoveryKey, next.envelope)).content, blob))
+      .toBe('survives recovery reset');
   });
 
   it('rotates the recovery key without touching the password wrap', async () => {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addVaultId, listVaultIds, removeVaultId } from '../src/lib/vault-registry.js';
+import { addVaultId, listVaultAliases, listVaultIds, removeVaultId, setVaultAlias } from '../src/lib/vault-registry.js';
 
 describe('vault registry', () => {
   beforeEach(() => localStorage.clear());
@@ -10,6 +10,15 @@ describe('vault registry', () => {
     expect(addVaultId('vault-two')).toEqual(['vault-one', 'vault-two']);
     expect(addVaultId('vault-two')).toEqual(['vault-one', 'vault-two']);
     expect(removeVaultId('vault-one')).toEqual(['vault-two']);
+  });
+
+  it('keeps optional aliases separate from vault ids and removes them with the vault', () => {
+    addVaultId('vault-one');
+    setVaultAlias('vault-one', '  My journal  ');
+    expect(listVaultAliases()).toEqual({ 'vault-one': 'My journal' });
+    expect(JSON.parse(localStorage.getItem('memoirly-vault-ids')!)).toEqual(['vault-one']);
+    removeVaultId('vault-one');
+    expect(listVaultAliases()).toEqual({});
   });
 
   it('ignores malformed stored data', () => {

@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod/v4';
-import { Wordmark } from '../components/Brand.js';
-import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
+import { AuthShell, Button, ErrorText, Input, Label, PasswordField } from '../components/ui.js';
 import { post } from '../lib/api.js';
 import { createVault } from '../lib/crypto-client.js';
 
@@ -25,16 +24,18 @@ interface StartResponse {
 export default function Register() {
   const navigate = useNavigate();
   const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
-  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Form>({
+  const [proof, setProof] = useState('');
+  const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm<Form>({
     resolver: zodResolver(schema),
   });
+  const password = watch('password');
 
-  const submit = handleSubmit(async ({ username, password }) => {
+  const submit = handleSubmit(async ({ username, password: secret }) => {
     try {
       await opaque.ready;
-      const { envelope, recoveryKey: key } = await createVault(password);
+      const { envelope, recoveryKey: key } = await createVault(secret);
 
-      const passwordReg = opaque.client.startRegistration({ password });
+      const passwordReg = opaque.client.startRegistration({ password: secret });
       const passwordStart = await post<StartResponse>('/auth/register/start', {
         username,
         registrationRequest: passwordReg.registrationRequest,
@@ -42,7 +43,7 @@ export default function Register() {
       const passwordRecord = opaque.client.finishRegistration({
         clientRegistrationState: passwordReg.clientRegistrationState,
         registrationResponse: passwordStart.registrationResponse,
-        password,
+        password: secret,
       });
 
       const recoveryReg = opaque.client.startRegistration({ password: key });
@@ -71,50 +72,42 @@ export default function Register() {
 
   if (recoveryKey) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,var(--color-lavender),var(--color-canvas)_60%)] p-4">
-        <Card className="w-full max-w-lg">
-          <h1 className="mb-2 text-2xl font-semibold tracking-tight">Save your recovery key</h1>
-          <p className="mb-4 text-sm text-muted">
-            This is the only time it is shown. Store it offline — it unlocks your memories if you forget your password.
-          </p>
-          <pre className="mb-6 break-all rounded-xl bg-lavender p-4 font-mono text-sm">{recoveryKey}</pre>
-          <Button onClick={() => navigate('/login')} className="w-full">I saved it — go to login</Button>
-        </Card>
-      </main>
+      <AuthShell title="Save your recovery key"
+        subtitle="This is the only time it is shown. Store it offline — it unlocks your memories if you forget your password.">
+        <pre className="mb-4 break-all rounded-xl bg-lavender p-4 font-mono text-sm" data-testid="recovery-key">{recoveryKey}</pre>
+        <Label htmlFor="recovery-proof">Type the key again to confirm you saved it</Label>
+        <Input id="recovery-proof" value={proof} onChange={(event) => setProof(event.target.value)} autoComplete="off" spellCheck={false} />
+        <Button className="mt-4 w-full" disabled={proof.trim() !== recoveryKey} onClick={() => navigate('/login')}>
+          I saved it — go to login
+        </Button>
+      </AuthShell>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,var(--color-lavender),var(--color-canvas)_60%)] p-4">
-      <Card className="w-full max-w-md">
-        <div className="mb-8"><Wordmark /></div>
-        <h1 className="mb-2 text-2xl font-semibold tracking-tight">Start your memoir</h1>
-        <p className="mb-6 text-sm text-muted">Privacy-first journaling. Your password never leaves this browser.</p>
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <Label htmlFor="username">Username</Label>
-            <Input id="username" autoComplete="username" {...register('username')} />
-            <ErrorText>{errors.username?.message}</ErrorText>
-          </div>
-          <div>
-            <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" autoComplete="new-password" {...register('password')} />
-            <ErrorText>{errors.password?.message}</ErrorText>
-          </div>
-          <div>
-            <Label htmlFor="confirm">Confirm password</Label>
-            <Input id="confirm" type="password" autoComplete="new-password" {...register('confirm')} />
-            <ErrorText>{errors.confirm?.message}</ErrorText>
-          </div>
-          <ErrorText>{errors.root?.message}</ErrorText>
-          <Button type="submit" disabled={isSubmitting} className="w-full">
-            {isSubmitting ? 'Creating keys…' : 'Create account'}
-          </Button>
-        </form>
-        <p className="mt-6 text-center text-sm text-muted">
-          Already registered? <Link to="/login" className="font-semibold text-brand">Log in</Link>
-        </p>
-      </Card>
-    </main>
+    <AuthShell title="Start your memoir"
+      subtitle="Privacy-first journaling. Your password never leaves this browser."
+      footer={<>Already registered? <Link to="/login" className="font-semibold text-brand">Log in</Link></>}>
+      <form onSubmit={submit} className="space-y-4" data-testid="register-form">
+        <div>
+          <Label htmlFor="username">Username</Label>
+          <Input id="username" autoComplete="username" {...register('username')} />
+          <ErrorText>{errors.username?.message}</ErrorText>
+        </div>
+        <div>
+          <PasswordField id="password" label="Password" autoComplete="new-password" showStrength
+            value={password} {...register('password')} />
+          <ErrorText>{errors.password?.message}</ErrorText>
+        </div>
+        <div>
+          <PasswordField id="confirm" label="Confirm password" autoComplete="new-password" {...register('confirm')} />
+          <ErrorText>{errors.confirm?.message}</ErrorText>
+        </div>
+        <ErrorText>{errors.root?.message}</ErrorText>
+        <Button type="submit" disabled={isSubmitting} className="w-full">
+          {isSubmitting ? 'Creating keys…' : 'Create account'}
+        </Button>
+      </form>
+    </AuthShell>
   );
 }

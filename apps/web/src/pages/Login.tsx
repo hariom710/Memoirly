@@ -3,8 +3,7 @@ import * as opaque from '@serenity-kit/opaque';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod/v4';
-import { Wordmark } from '../components/Brand.js';
-import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
+import { AuthShell, Button, ErrorText, Input, Label, PasswordField } from '../components/ui.js';
 import { api, post } from '../lib/api.js';
 import { unlockVault } from '../lib/crypto-client.js';
 import { useSession } from '../lib/session.js';
@@ -45,33 +44,28 @@ export default function Login() {
   });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,var(--color-lavender),var(--color-canvas)_60%)] p-4">
-      <Card className="w-full max-w-md">
-        <div className="mb-8"><Wordmark /></div>
-        <h1 className="mb-2 text-2xl font-semibold tracking-tight">Welcome back</h1>
-        <p className="mb-6 text-sm text-muted">Your memories deserve a private place.</p>
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <Label htmlFor="username">Username</Label>
-            <Input id="username" autoComplete="username" {...register('username')} />
-            <ErrorText>{errors.username?.message}</ErrorText>
-          </div>
-          <div>
-            <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" autoComplete="current-password" {...register('password')} />
-            <ErrorText>{errors.password?.message}</ErrorText>
-          </div>
-          <ErrorText>{errors.root?.message}</ErrorText>
-          <Button type="submit" disabled={isSubmitting} className="w-full">
-            {isSubmitting ? 'Unlocking…' : 'Unlock your memories'}
-          </Button>
-        </form>
-        <p className="mt-6 text-center text-sm text-muted">
-          No account? <Link to="/register" className="font-semibold text-brand">Sign up</Link>
-          <br />
-          Forgot your password? <Link to="/recovery" className="font-semibold text-brand">Use recovery key</Link>
-        </p>
-      </Card>
-    </main>
+    <AuthShell
+      title="Welcome back"
+      subtitle="Your memories deserve a private place."
+      footer={<>
+        No account? <Link to="/register" className="font-semibold text-brand">Sign up</Link>
+        <br />
+        Forgot your password? <Link to="/recovery" className="font-semibold text-brand">Use recovery key</Link>
+      </>}
+    >
+      <form onSubmit={submit} className="space-y-4" data-testid="login-form">
+        <div>
+          <Label htmlFor="username">Username</Label>
+          <Input id="username" autoComplete="username" {...register('username')} />
+          <ErrorText>{errors.username?.message}</ErrorText>
+        </div>
+        <PasswordField id="password" label="Password" autoComplete="current-password" {...register('password')} />
+        <ErrorText>{errors.password?.message}</ErrorText>
+        <ErrorText>{errors.root?.message}</ErrorText>
+        <Button type="submit" disabled={isSubmitting} className="w-full">
+          {isSubmitting ? 'Unlocking…' : 'Unlock your memories'}
+        </Button>
+      </form>
+    </AuthShell>
   );
 }

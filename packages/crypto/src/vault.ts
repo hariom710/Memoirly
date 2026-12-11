@@ -125,6 +125,30 @@ export async function rewrapVaultWith(
   };
 }
 
+/** Rewrap the same DEK from a verified recovery key to a new password. */
+export async function rewrapFromRecoveryWith(
+  provider: CryptoProvider,
+  recoveryKey: string,
+  newPassword: string,
+  envelope: VaultEnvelope,
+): Promise<{ envelope: VaultEnvelope; keys: SessionKeys }> {
+  const recoveryKek = await provider.importAesGcmKey(decodeRecoveryKey(recoveryKey), false);
+  const dekRaw = await openWith(provider, recoveryKek, envelope.wrappedDekRecovery);
+  const settings = kdfSettings(envelope);
+  const salt = toBase64Url(provider.randomBytes(16));
+  const newKek = await provider
+    .argon2id(newPassword, fromBase64Url(salt), settings)
+    .then((raw) => provider.importAesGcmKey(raw, false));
+  const [wrappedDek, keys] = await Promise.all([
+    sealWith(provider, newKek, dekRaw),
+    deriveSubkeys(provider, dekRaw),
+  ]);
+  return {
+    envelope: { kdf: { ...settings, salt }, wrappedDek, wrappedDekRecovery: envelope.wrappedDekRecovery },
+    keys,
+  };
+}
+
 export async function rewrapRecoveryKeyWith(
   provider: CryptoProvider,
   password: string,
@@ -158,6 +182,13 @@ export const rewrapVault = (
   envelope: VaultEnvelope,
 ): Promise<{ envelope: VaultEnvelope; keys: SessionKeys }> =>
   rewrapVaultWith(getCryptoProvider(), currentPassword, newPassword, envelope);
+
+export const rewrapFromRecovery = (
+  recoveryKey: string,
+  newPassword: string,
+  envelope: VaultEnvelope,
+): Promise<{ envelope: VaultEnvelope; keys: SessionKeys }> =>
+  rewrapFromRecoveryWith(getCryptoProvider(), recoveryKey, newPassword, envelope);
 
 export const rewrapRecoveryKey = (
   password: string,

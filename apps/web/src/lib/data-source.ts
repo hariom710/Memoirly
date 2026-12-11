@@ -60,6 +60,7 @@ export interface DataSource {
   writeEntry(date: string, content: string, food: string): Promise<void>;
   deleteEntry(date: string): Promise<void>;
   changePassword(current: string, next: string): Promise<void>;
+  resetPasswordWithRecoveryKey(recoveryKey: string, next: string): Promise<void>;
   regenerateRecoveryKey(): Promise<string>;
   exportBackup(): Promise<string>;
   audit(): Promise<{ ok: boolean; checked: number; issues: Array<{ id: string; reason: string }> }>;
@@ -263,6 +264,7 @@ export class LocalDataSource implements DataSource {
   }
   deleteEntry(date: string): Promise<void> { return this.require().deleteEntry(date); }
   changePassword(current: string, next: string): Promise<void> { return this.require().changePassword(current, next); }
+  resetPasswordWithRecoveryKey(recoveryKey: string, next: string): Promise<void> { return this.require().resetPasswordWithRecoveryKey(recoveryKey, next); }
   regenerateRecoveryKey(): Promise<string> { return this.require().regenerateRecoveryKey(); }
   exportBackup(): Promise<string> { return this.require().exportBackup(); }
   audit() { return this.require().audit(); }

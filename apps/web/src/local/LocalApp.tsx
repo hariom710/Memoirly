@@ -1,7 +1,7 @@
 import { argon2Kat, fromHex, toHex, vector } from '@memoirly/crypto/fixtures';
 import { createWebProvider } from '@memoirly/crypto/web-provider';
 import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
+import { Button, Card, ErrorText, Input, Label, PasswordField } from '../components/ui.js';
 import { JournalScreen } from '../components/JournalScreen.js';
 import { TrackerHub } from '../components/TrackerHub.js';
 import { TimeCapsuleScreen } from '../components/TimeCapsuleScreen.js';
@@ -19,11 +19,11 @@ import { passwordStrength } from '../lib/password-strength.js';
 import { LocalDataSource, VaultOperationCancelled, type LocalStore } from '../lib/data-source.js';
 import { IndexedDbVaultStore } from '../lib/local-store.js';
 import { localJournalSource } from '../lib/journal-source.js';
-import { addVaultId, listVaultIds, removeVaultId } from '../lib/vault-registry.js';
+import { addVaultId, listVaultAliases, listVaultIds, removeVaultId, setVaultAlias } from '../lib/vault-registry.js';
 import type { BackupPreview, Entry } from '@memoirly/vault';
 import { runStoreContract } from '@memoirly/vault';
 
-type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics';
+type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'reset' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics';
 type SaveStatus = 'Saved' | 'Saving…' | 'Error';
 
 /** Every screen that holds decrypted vault state is subject to auto-lock. */
@@ -81,6 +81,11 @@ export function LocalApp({
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [vaultAliases, setVaultAliases] = useState(() => listVaultAliases());
+  const [aliasDraft, setAliasDraft] = useState('');
+  const [resetKey, setResetKey] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirm, setResetConfirm] = useState('');
   const [diagnostics, setDiagnostics] = useState('');
   const journalSource = useMemo(() => localJournalSource(ds), [ds]);
   const dashboardSource = useMemo(() => ({
@@ -108,6 +113,7 @@ export function LocalApp({
     setDate(todayKey()); setContent(''); setFood(''); setStatus('Saved');
     setImportText(''); setImportPassword(''); setPreview(null);
     setDeletePassword(''); setDeleteConfirm(''); setDiagnostics('');
+    setResetKey(''); setResetPassword(''); setResetConfirm('');
     setFailureCount(0); setMessage('Vault locked.');
   };
 
@@ -138,6 +144,8 @@ export function LocalApp({
   useEffect(() => {
     ds.store.getHeader().then((h) => setScreen(h ? 'unlock' : 'create')).catch((error) => setMessage(String(error)));
   }, [ds]);
+
+  useEffect(() => { setAliasDraft(listVaultAliases()[activeId ?? ''] ?? ''); }, [activeId]);
 
   useEffect(() => {
     if (!UNLOCKED_SCREENS.includes(screen)) return;
@@ -300,6 +308,22 @@ export function LocalApp({
     }
   };
 
+  const resetLocalPassword = async () => {
+    if (resetPassword !== resetConfirm) { setMessage('Passwords differ.'); return; }
+    const gen = securityGen.current;
+    try {
+      await ds.unlockRecovery(resetKey);
+      if (!isCurrent(gen)) return;
+      await ds.resetPasswordWithRecoveryKey(resetKey, resetPassword);
+      if (!isCurrent(gen)) return;
+      ds.forceLock();
+      setPassword(resetPassword);
+      setResetKey(''); setResetPassword(''); setResetConfirm('');
+      setMessage('Password updated. Unlock with your new password.');
+      setScreen('unlock');
+    } catch (error) { if (isCurrent(gen)) setMessage(String(error)); }
+  };
+
   const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -387,7 +411,7 @@ export function LocalApp({
     <div className="mx-auto max-w-6xl space-y-6 p-6">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-brand">Memoirly <span className="text-sm text-muted">(local)</span></h1>
-        {ds.isUnlocked() && (
+        {UNLOCKED_SCREENS.includes(screen) && (
           <div className="flex gap-2">
             <Button onClick={createVault}>New vault</Button>
             <Button onClick={lockVault}>Lock vault</Button>
@@ -401,11 +425,11 @@ export function LocalApp({
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor="vault-select">Vault</Label>
             <select id="vault-select" value={activeId ?? ''} onChange={(e) => void switchVault(e.target.value)} className="rounded-xl border p-2">
-              {vaultIds.map((id) => <option key={id} value={id}>{id.slice(0, 12)}</option>)}
+              {vaultIds.map((id) => <option key={id} value={id}>{vaultAliases[id] ?? id.slice(0, 12)}</option>)}
             </select>
             <Button onClick={createVault}>New vault</Button>
           </div>
-          <p className="mt-2 text-xs text-muted">Vaults are independent. Each has its own password, recovery key and encrypted records. Only opaque ids are stored outside the vault.</p>
+          <p className="mt-2 text-xs text-muted">Vaults are independent. Each has its own password, recovery key and encrypted records. Only opaque ids and any alias you choose are stored outside the vault — aliases are visible before unlock, so never use private information as an alias.</p>
         </Card>
       )}
 
@@ -414,8 +438,9 @@ export function LocalApp({
           <h2 className="mb-2 text-xl font-semibold">Create a local vault</h2>
           <p className="mb-4 text-sm text-muted">Data stays on this device. There is no account and nobody can reset your password.</p>
           <div className="space-y-3">
-            <div><Label htmlFor="new-password">Password (12+ characters)</Label><Input id="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} /><p className="text-xs text-muted">Strength: {strength}</p></div>
-            <div><Label htmlFor="confirm-password">Confirm password</Label><Input id="confirm-password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
+            <PasswordField id="new-password" label="Password (12+ characters)" showStrength value={password} onChange={(e) => setPassword(e.target.value)} />
+            <p className="text-xs text-muted">Strength: {strength}</p>
+            <PasswordField id="confirm-password" label="Confirm password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             <ErrorText>{password !== confirm && confirm ? 'Passwords differ' : undefined}</ErrorText>
             <Button disabled={password.length < 12 || password !== confirm} onClick={() => void create()}>Create vault</Button>
           </div>
@@ -438,10 +463,25 @@ export function LocalApp({
           <h2 className="mb-2 text-xl font-semibold">Unlock your diary</h2>
           {failureCount >= 2 && <p className="mb-2 text-xs text-muted">Repeated failures add a short local delay. This cannot stop offline attacks on a copied vault.</p>}
           <div className="space-y-3">
-            <div><Label htmlFor="unlock-password">Password</Label><Input id="unlock-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+            <PasswordField id="unlock-password" label="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
             <Button onClick={() => void unlock()}>Unlock</Button>
             <div><Label htmlFor="unlock-recovery">Recovery key</Label><Input id="unlock-recovery" value={recoveryKey} onChange={(e) => setRecoveryKey(e.target.value)} /></div>
             <Button onClick={() => void unlock('recovery')}>Unlock with recovery key</Button>
+            <button type="button" className="text-sm font-semibold text-brand hover:underline" onClick={() => setScreen('reset')}>Forgot password? Use your recovery key</button>
+          </div>
+        </Card>
+      )}
+
+      {screen === 'reset' && (
+        <Card>
+          <h2 className="mb-2 text-xl font-semibold">Choose a new password</h2>
+          <p className="mb-4 text-sm text-muted">Verify your recovery key first. Your encrypted entries stay under the same data key.</p>
+          <div className="space-y-3">
+            <div><Label htmlFor="reset-key">Recovery key</Label><Input id="reset-key" value={resetKey} onChange={(e) => setResetKey(e.target.value)} autoComplete="off" spellCheck={false} /></div>
+            <PasswordField id="reset-password" label="New password" showStrength value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} />
+            <PasswordField id="reset-confirm" label="Confirm new password" value={resetConfirm} onChange={(e) => setResetConfirm(e.target.value)} />
+            <Button onClick={() => void resetLocalPassword()} disabled={!resetKey || resetPassword.length < 12 || resetPassword !== resetConfirm}>Set new password</Button>
+            <button type="button" className="text-sm font-semibold text-brand hover:underline" onClick={() => setScreen('unlock')}>Back to unlock</button>
           </div>
         </Card>
       )}
@@ -482,11 +522,24 @@ export function LocalApp({
               <Card>
                 <h2 className="mb-3 text-xl font-semibold">Security</h2>
                 <div className="space-y-3">
-                  <div><Label htmlFor="current-pw">Current password</Label><Input id="current-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-                  <div><Label htmlFor="next-pw">New password</Label><Input id="next-pw" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
+                  <PasswordField id="current-pw" label="Current password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <PasswordField id="next-pw" label="New password" showStrength value={confirm} onChange={(e) => setConfirm(e.target.value)} />
                   <Button onClick={() => { const gen = securityGen.current; void ds.changePassword(password, confirm).then(() => { if (isCurrent(gen)) setMessage('Password changed. Entries were not re-encrypted.'); }).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Change password</Button>
-                  <Button onClick={() => { const gen = securityGen.current; void ds.regenerateRecoveryKey().then((key) => { if (isCurrent(gen)) setRecoveryKey(key); }).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Regenerate recovery key</Button>
-                  {recoveryKey && <pre className="break-all rounded-xl bg-lavender p-3 text-xs">{recoveryKey}</pre>}
+                  <Button onClick={() => { const gen = securityGen.current; void ds.regenerateRecoveryKey().then((key) => { if (isCurrent(gen)) { setRecoveryKey(key); setProof(''); setScreen('proof'); } }).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Regenerate recovery key</Button>
+                </div>
+              </Card>
+              <Card>
+                <h2 className="mb-3 text-xl font-semibold">Local account alias</h2>
+                <p className="mb-3 text-xs text-muted">Optional and visible before unlock. Use a neutral label — never private profile information.</p>
+                <Label htmlFor="vault-alias">Alias for this vault</Label>
+                <div className="flex flex-wrap gap-2">
+                  <Input id="vault-alias" value={aliasDraft} maxLength={32} onChange={(e) => setAliasDraft(e.target.value)} className="max-w-xs" />
+                  <Button onClick={() => {
+                    if (!activeId) return;
+                    setVaultAlias(activeId, aliasDraft);
+                    setVaultAliases(listVaultAliases());
+                    setMessage('Local alias saved.');
+                  }}>Save alias</Button>
                 </div>
               </Card>
               <Card>
@@ -535,7 +588,7 @@ export function LocalApp({
                   {[1, 5, 15, 30, 60].map((n) => <option key={n} value={n}>{n} min</option>)}
                 </select>
                 <div className="mt-3"><Button onClick={() => window.open(RELEASES_URL, '_blank')}>View releases on GitHub</Button></div>
-                <div className="mt-4"><Label htmlFor="delete-confirm">Delete vault (type DELETE and enter password)</Label><Input id="delete-confirm" value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} /><Input aria-label="Delete password" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} /><Button className="mt-2 bg-danger text-on-accent" disabled={deleteConfirm !== 'DELETE'} onClick={() => { const gen = securityGen.current; void ds.unlock(deletePassword).then(() => deleteCurrentVault()).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Delete vault</Button></div>
+                <div className="mt-4"><Label htmlFor="delete-confirm">Delete vault (type DELETE and enter password)</Label><Input id="delete-confirm" value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} /><PasswordField id="delete-password" label="Delete password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} /><Button className="mt-2 bg-danger text-on-accent" disabled={deleteConfirm !== 'DELETE'} onClick={() => { const gen = securityGen.current; void ds.unlock(deletePassword).then(() => deleteCurrentVault()).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Delete vault</Button></div>
                 <p
                   className="mt-6 cursor-pointer text-xs text-muted"
                   onPointerDown={() => { const gen = securityGen.current; pressTimer.current = window.setTimeout(() => void runDiagnostics().then(() => { if (isCurrent(gen)) setScreen('diagnostics'); }), 800); }}

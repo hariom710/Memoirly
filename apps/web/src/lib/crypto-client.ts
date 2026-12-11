@@ -10,6 +10,7 @@ type WorkerMethod =
   | 'unlockVault'
   | 'unlockWithRecovery'
   | 'rewrapVault'
+  | 'rewrapFromRecovery'
   | 'rewrapRecoveryKey'
   | 'encryptString'
   | 'decryptString';
@@ -49,6 +50,8 @@ export const unlockWithRecovery = (recoveryKey: string, envelope: VaultEnvelope)
   call<SessionKeys>('unlockWithRecovery', recoveryKey, envelope);
 export const rewrapVault = (current: string, next: string, envelope: VaultEnvelope) =>
   call<{ envelope: VaultEnvelope; keys: SessionKeys }>('rewrapVault', current, next, envelope);
+export const rewrapFromRecovery = (recoveryKey: string, next: string, envelope: VaultEnvelope) =>
+  call<{ envelope: VaultEnvelope; keys: SessionKeys }>('rewrapFromRecovery', recoveryKey, next, envelope);
 export const rewrapRecoveryKey = (password: string, envelope: VaultEnvelope) =>
   call<{ envelope: VaultEnvelope; recoveryKey: string }>('rewrapRecoveryKey', password, envelope);
 export const encryptString = (key: AesGcmKey, value: string) =>

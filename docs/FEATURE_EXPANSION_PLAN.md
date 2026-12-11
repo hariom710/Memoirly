@@ -371,3 +371,12 @@ Root cause: `TauriVaultStore.getHeader()` typed the Rust `blob_read` result as a
 | Fresh GitHub CI run | NOT RUN | owner/CI action |
 
 Roadmap remains at external verification only. No new implementation phase was started. The original Phase 8 (offline AI) stays permanently removed unless separately approved by the product owner.
+## UX Phase 1 — login, registration and recovery (completed)
+
+- Shared `AuthShell` and `PasswordField` in `components/ui.tsx` give login, registration and recovery one warm Emotional Harmony surface, with password visibility toggle, Caps Lock notice, local strength meter, confirmation and accessible errors. All existing themes are inherited.
+- Server registration now requires retyping the one-time recovery key before continuing; server recovery is a verified two-step flow (OPAQUE recovery login + key/DEK check, then new password + confirmation). It rewraps the same DEK from the recovery key, keeps the recovery wrapper and recovery OPAQUE record intact, then rotates the password OPAQUE record. If rotation is interrupted after the wrapper update, the UI tells the user the recovery key still works; this is covered by an interrupted-operation test.
+- `rotateAuthRecord` is shared with Settings. `rewrapFromRecovery` is added to the crypto package and worker without new dependencies.
+- Local mode adds an optional plaintext alias stored outside the vault under `memoirly-vault-aliases`; vault IDs and encrypted private data are unchanged, and the UI explicitly warns the alias is visible before unlock. Local recovery offers "Forgot password?" with verified key and new-password confirmation; regeneration requires the same retype proof as registration.
+- Screenshots (local browser, Emotional Harmony): `apps/web/test-results/p1-local-create.png`, `p1-local-recovery-proof.png`, `p1-local-unlock-alias.png`, `p1-local-reset.png`. Server auth screenshots were not captured because the server stack needs PostgreSQL.
+
+Verification: workspace typecheck and lint PASS; web unit 168/168 (new auth UI and interrupted-recovery tests), vault 93/93 (new recovery-password reset), crypto 15/15 (new recovery-to-password rewrap), local E2E 24/24 (new alias + recovery-password E2E). Server E2E and API tests remain BLOCKED by the missing isolated PostgreSQL test database documented above. No installer rebuild; size gate unchanged at 2,909,638 bytes from the previous verified build.

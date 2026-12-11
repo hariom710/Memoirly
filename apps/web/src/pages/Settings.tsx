@@ -1,7 +1,6 @@
 import { FORMAT_VERSION } from '@memoirly/crypto';
 import type { VaultEnvelope } from '@memoirly/crypto';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as opaque from '@serenity-kit/opaque';
 import { Download, KeyRound, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -9,7 +8,8 @@ import { z } from 'zod/v4';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
 import { AppearanceSettings } from '../components/AppearanceSettings.js';
 import { NlpSettings } from '../components/NlpSettings.js';
-import { ApiError, api, post, put } from '../lib/api.js';
+import { ApiError, api, put } from '../lib/api.js';
+import { rotateAuthRecord } from '../lib/auth-record.js';
 import { readBackupText } from '../lib/backup-file.js';
 import {
   downloadJson,
@@ -50,30 +50,13 @@ interface ImportPreview {
   templates: Map<string, { version: number; updatedAt: string }>;
 }
 
-async function rotateAuthRecord(
-  secret: string,
-  kind: 'password' | 'recovery',
-): Promise<void> {
-  await opaque.ready;
-  const registration = opaque.client.startRegistration({ password: secret });
-  const { registrationResponse } = await post<{ registrationResponse: string }>(
-    '/account/auth-record/start',
-    { registrationRequest: registration.registrationRequest, kind },
-  );
-  const { registrationRecord } = opaque.client.finishRegistration({
-    clientRegistrationState: registration.clientRegistrationState,
-    registrationResponse,
-    password: secret,
-  });
-  await put('/account/auth-record', { registrationRecord, kind });
-}
-
 export default function Settings() {
   const keys = useSession((state) => state.keys)!;
   const username = useSession((state) => state.username)!;
   const replaceKeys = useSession((state) => state.replaceKeys);
   const [message, setMessage] = useState('');
   const [newRecoveryKey, setNewRecoveryKey] = useState<string | null>(null);
+  const [recoveryProof, setRecoveryProof] = useState('');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [importSecret, setImportSecret] = useState('');
   const [importBusy, setImportBusy] = useState(false);
@@ -112,6 +95,7 @@ export default function Settings() {
       await put('/account/recovery', { wrappedDekRecovery: result.envelope.wrappedDekRecovery });
       await rotateAuthRecord(result.recoveryKey, 'recovery');
       setNewRecoveryKey(result.recoveryKey);
+      setRecoveryProof('');
     } catch {
       setMessage('Could not rotate the recovery key.');
     }
@@ -362,7 +346,14 @@ export default function Settings() {
           {newRecoveryKey && (
             <div className="mt-4">
               <p className="text-sm text-danger">Save this now — it will not be shown again.</p>
-              <pre className="mt-2 break-all rounded-xl bg-lavender p-3 font-mono text-xs">{newRecoveryKey}</pre>
+              <pre className="mt-2 break-all rounded-xl bg-lavender p-3 font-mono text-xs" data-testid="recovery-key">{newRecoveryKey}</pre>
+              <Label htmlFor="recovery-proof">Type the new key again to confirm you saved it</Label>
+              <Input id="recovery-proof" value={recoveryProof} autoComplete="off" spellCheck={false}
+                onChange={(event) => setRecoveryProof(event.target.value)} />
+              <Button className="mt-2" disabled={recoveryProof.trim() !== newRecoveryKey}
+                onClick={() => { setNewRecoveryKey(null); setRecoveryProof(''); setMessage('New recovery key confirmed.'); }}>
+                I saved it
+              </Button>
             </div>
           )}
         </Card>

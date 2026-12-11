@@ -4,6 +4,7 @@ import {
   encodeRecoveryKey,
   generateRecoveryKey,
   getCryptoProvider,
+  toHex,
   type CryptoProvider,
 } from '@memoirly/crypto';
 import { concatBytes, fromBase64Url, toBase64Url } from '@memoirly/crypto/encoding';
@@ -1080,6 +1081,35 @@ export class Vault {
     await this.store.putHeader(validateHeader(header));
     this.currentHeader = header;
     void keys;
+  }
+
+  /** Replace the password wrapper after recovery-key verification, keeping records and recovery key. */
+  async resetPasswordWithRecoveryKey(recoveryKey: string, nextPassword: string): Promise<void> {
+    strongPassword(nextPassword);
+    const dekRaw = this.dekRaw;
+    if (!dekRaw) throw new Error('Vault is locked');
+    const recoveryRaw = decodeRecoveryKey(recoveryKey);
+    const recoveryKek = await this.provider.importAesGcmKey(recoveryRaw, false);
+    try {
+      const { iv, ciphertext } = decodeWrappedBlob(this.currentHeader.wrappedDekRecovery);
+      const opened = await this.provider.decrypt(recoveryKek, iv, ciphertext);
+      if (toHex(opened) !== toHex(dekRaw)) throw new Error('Recovery key mismatch');
+    } catch {
+      throw new Error('Recovery key is incorrect');
+    }
+    const current = this.header.kdf;
+    const salt = toBase64Url(this.provider.randomBytes(SALT_BYTES));
+    const nextKek = await this.provider.importAesGcmKey(
+      await this.provider.argon2id(nextPassword, fromBase64Url(salt), current),
+      false,
+    );
+    const header: VaultHeader = {
+      ...this.header,
+      kdf: { ...current, salt },
+      wrappedDek: await wrap(this.provider, nextKek, dekRaw),
+    };
+    await this.store.putHeader(validateHeader(header));
+    this.currentHeader = header;
   }
 
   /** Raw bytes for the backup format; still ciphertext, no keys involved. */

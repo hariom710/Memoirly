@@ -62,6 +62,17 @@ describe('vault', () => {
     await expect((await unlockWithPassword(store, nextPassword)).readEntry(date)).resolves.toMatchObject({ content: 'secret diary text' });
   });
 
+  it('resets the password from a verified recovery key without losing records', async () => {
+    const { store, recoveryKey } = await seeded();
+    const unlocked = await unlockWithRecoveryKey(store, recoveryKey);
+    await unlocked.resetPasswordWithRecoveryKey(recoveryKey, nextPassword);
+    unlocked.lock();
+    await expect(unlockWithPassword(store, password)).rejects.toThrow();
+    const fresh = await unlockWithPassword(store, nextPassword);
+    await expect(fresh.readEntry(date)).resolves.toMatchObject({ content: 'secret diary text' });
+    await expect((await unlockWithRecoveryKey(store, recoveryKey)).readEntry(date)).resolves.toBeTruthy();
+  });
+
   it('regenerates the recovery key after unlock', async () => {
     const { store, vault, recoveryKey } = await seeded();
     const fresh = await vault.regenerateRecoveryKey();

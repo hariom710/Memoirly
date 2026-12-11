@@ -1,6 +1,9 @@
 import * as LabelPrimitive from '@radix-ui/react-label';
 import { Slot } from '@radix-ui/react-slot';
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { passwordStrength } from '../lib/password-strength.js';
+import { Wordmark } from './Brand.js';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean };
 
@@ -27,6 +30,68 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     />
   );
 });
+
+/** Password input with visibility toggle, Caps Lock notice and local strength hint. */
+export const PasswordField = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  showStrength?: boolean;
+}>(function PasswordField({ label, showStrength, className = '', ...props }, ref) {
+  const [visible, setVisible] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const value = String(props.value ?? '');
+  const strength = showStrength && value ? passwordStrength(value) : null;
+  const onKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    setCapsLock(event.getModifierState('CapsLock'));
+  };
+  return (
+    <div>
+      <Label htmlFor={props.id}>{label}</Label>
+      <div className="relative">
+        <Input
+          ref={ref}
+          {...props}
+          type={visible ? 'text' : 'password'}
+          className={`pr-12 ${className}`}
+          onKeyUp={(event) => { onKey(event); props.onKeyUp?.(event); }}
+          onKeyDown={(event) => { onKey(event); props.onKeyDown?.(event); }}
+        />
+        <button type="button" aria-label={visible ? 'Hide entered text' : 'Reveal entered text'}
+          onClick={() => setVisible((current) => !current)}
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:bg-lavender hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
+          {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+        </button>
+      </div>
+      {capsLock && <p role="status" className="mt-1 text-xs text-warning">Caps Lock is on.</p>}
+      {strength && (
+        <div className="mt-1 flex items-center gap-2 text-xs text-muted" aria-live="polite">
+          <div className="flex gap-1" aria-hidden="true">
+            {[1, 2, 3, 4].map((step) => (
+              <span key={step} className={`h-1.5 w-6 rounded-full ${step <= strength.score ? 'bg-brand' : 'bg-lavender'}`} />
+            ))}
+          </div>
+          <span>Password strength: {strength.label}</span>
+        </div>
+      )}
+    </div>
+  );
+});
+
+/** Shared warm, centered shell for welcome, login, signup, recovery and restore. */
+export function AuthShell({ title, subtitle, children, footer }: {
+  title: string; subtitle: string; children: ReactNode; footer?: ReactNode;
+}) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,var(--color-lavender),var(--color-canvas)_60%)] p-4">
+      <Card className="w-full max-w-md p-6">
+        <div className="mb-6"><Wordmark /></div>
+        <h1 className="m-title mb-2">{title}</h1>
+        <p className="mb-6 text-sm text-muted">{subtitle}</p>
+        {children}
+        {footer && <div className="mt-6 text-center text-sm text-muted">{footer}</div>}
+      </Card>
+    </main>
+  );
+}
 
 export function Label({ children, ...props }: { children: ReactNode; htmlFor?: string }) {
   return (
