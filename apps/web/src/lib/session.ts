@@ -3,6 +3,7 @@ import type { SessionKeys } from '@memoirly/crypto';
 import { todayKey } from './date.js';
 import { beginNlpSession, clearNlpSession } from './nlp-settings.js';
 import { setOutboxOwner } from './outbox.js';
+import { announceSecurityReset } from './lock-events.js';
 
 interface SessionState {
   username: string | null;
@@ -21,6 +22,6 @@ export const useSession = create<SessionState>((set) => ({
   selectedDate: todayKey(),
   setSession: (username, keys) => { beginNlpSession(username); setOutboxOwner(username); set({ username, keys }); },
   replaceKeys: (keys) => set({ keys }),
-  lock: () => { clearNlpSession(); setOutboxOwner(null); set({ username: null, keys: null }); },
+  lock: () => { clearNlpSession(); setOutboxOwner(null); set({ username: null, keys: null }); announceSecurityReset(); },
   selectDate: (selectedDate) => set({ selectedDate }),
 }));

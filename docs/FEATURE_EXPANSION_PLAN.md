@@ -322,3 +322,11 @@ Privacy, security, state-machine, feature-acceptance, NLP, data-integrity, UI, p
 Verification: workspace typecheck, lint, crypto 14, vault 92, API 71, web 153, local E2E 19, server E2E 31, Rust fmt/clippy/4 tests, production/local/tauri builds, bundle separation, fresh Windows NSIS installer (2,755,360 bytes = 2.76 MB = 2.63 MiB), benchmark 100/1k/10k in `test-results/nlp-benchmark.json`.
 
 **Platform limits (honest):** only Windows installer was built and executed here. macOS (arm64/x64) and Linux (deb) installers, installed-app behavior, real hardware keys/biometrics and deployed-server behavior remain owner/CI verification tasks; they are NOT claimed as passed.
+
+## UX Phase 0 — security and data safety (completed)
+
+- Auto-lock now covers every unlocked screen, including local Data and Diagnostics (and the one-time recovery-key proof screen). Lock, logout and vault switching share one `announceSecurityReset` epoch; keyed screen subtrees and a re-created Tiptap instance clear transient forms, search results, previews and editor undo history.
+- LocalApp clears decrypted diary text, import text/previews, passwords, recovery key, diagnostics and old messages on every security reset. Async callbacks are generation-checked so a late read/import/export/diagnostic result cannot repopulate the UI.
+- `LocalDataSource.forceLock()` and bounded `waitForIdle(2000)` guarantee auto-lock cannot hang; a superseded unlock discards its freshly decrypted keys instead of reopening the vault. A read resolving after the user typed no longer overwrites or skips that edit.
+- Irreversible deletions (journal trash, templates, capsules, collections, attachments, server diary entry) use the shared `ConfirmDelete` alertdialog with an explicit "cannot be undone" warning; the vault delete keeps its stronger typed DELETE + password gate.
+- Evidence: web unit 162/162 (new `phase0-security.test.ts`, `phase0-ui.test.tsx`), local E2E 22/22 (new `phase0-security.spec.ts`: lock on Data/Diagnostics, plaintext cleared, cross-vault isolation), typecheck and lint PASS. Server E2E not rerun (no local Postgres configuration); server session lock is covered by unit tests. Installer untouched.

@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { sanitizeMarkdown } from '../lib/markdown.js';
 import { Button } from './ui.js';
 import { isNlpEnabled } from '../lib/nlp-settings.js';
+import { useSecurityEpoch } from '../lib/lock-events.js';
 import { nlpLanguage, spellingIssues, type SpellingIssue } from '../lib/nlp-runtime.js';
 
 interface Props {
@@ -35,6 +36,8 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
   const [panelOpen, setPanelOpen] = useState(false);
   const contentVersion = useRef(0);
   const [checkedVersion, setCheckedVersion] = useState(0);
+  // A new editor instance drops its undo/redo history on lock or vault switch.
+  const securityEpoch = useSecurityEpoch();
 
   const editor = useEditor({
     extensions: [
@@ -51,7 +54,7 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
     contentType: 'markdown',
     editorProps: { attributes: { 'aria-label': label, class: 'prose-editor' } },
     onUpdate: ({ editor: current }) => { contentVersion.current++; onChange(current.getMarkdown()); },
-  });
+  }, [securityEpoch]);
 
   useEffect(() => {
     if (!editor || mode !== 'rich') return;
@@ -66,7 +69,7 @@ export function RichTextEditor({ value, onChange, label = 'Journal content' }: P
     setIssues([]);
     setIgnored([]);
     setSpellNote(null);
-  }, [value]);
+  }, [value, securityEpoch]);
 
   // Explicit, on-demand check across the whole entry. Never automatic.
   const checkSpelling = () => {

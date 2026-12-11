@@ -1,6 +1,6 @@
 import { argon2Kat, fromHex, toHex, vector } from '@memoirly/crypto/fixtures';
 import { createWebProvider } from '@memoirly/crypto/web-provider';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, Card, ErrorText, Input, Label } from '../components/ui.js';
 import { JournalScreen } from '../components/JournalScreen.js';
 import { TrackerHub } from '../components/TrackerHub.js';
@@ -14,9 +14,9 @@ import { getBackupLimitBytes } from '../lib/backup-limit.js';
 import { readBackupText } from '../lib/backup-file.js';
 import { beginNlpSession, clearNlpSession } from '../lib/nlp-settings.js';
 import { todayKey } from '../lib/date.js';
-import { clearSensitiveClipboard, watchLockEvents } from '../lib/lock-events.js';
+import { announceSecurityReset, clearSensitiveClipboard, useSecurityEpoch, watchLockEvents } from '../lib/lock-events.js';
 import { passwordStrength } from '../lib/password-strength.js';
-import { LocalDataSource, type LocalStore } from '../lib/data-source.js';
+import { LocalDataSource, VaultOperationCancelled, type LocalStore } from '../lib/data-source.js';
 import { IndexedDbVaultStore } from '../lib/local-store.js';
 import { localJournalSource } from '../lib/journal-source.js';
 import { addVaultId, listVaultIds, removeVaultId } from '../lib/vault-registry.js';
@@ -25,6 +25,10 @@ import { runStoreContract } from '@memoirly/vault';
 
 type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics';
 type SaveStatus = 'Saved' | 'Saving…' | 'Error';
+
+/** Every screen that holds decrypted vault state is subject to auto-lock. */
+const UNLOCKED_SCREENS: Screen[] = ['proof', 'dashboard', 'diary', 'journal', 'trackers', 'capsules', 'collections', 'data', 'settings', 'diagnostics'];
+const IDLE_WAIT_MS = 2000;
 
 const RELEASES_URL = 'https://github.com/hariom710/Memoirly/releases';
 
@@ -87,32 +91,62 @@ export function LocalApp({
     listAttachments: () => ds.listAttachments(),
   }), [ds]);
   const pressTimer = useRef<number | null>(null);
+  const contentRef = useRef(content);
+  const foodRef = useRef(food);
+  contentRef.current = content;
+  foodRef.current = food;
   const skipNextSave = useRef(false);
   const unlockingRef = useRef(false);
   const lockBusyRef = useRef(false);
+  const securityGen = useRef(0);
+  const securityEpoch = useSecurityEpoch();
+  const isCurrent = (gen: number) => gen === securityGen.current;
+
+  /** Drop every decrypted form, preview and result held by LocalApp itself. */
+  const clearTransient = () => {
+    setPassword(''); setConfirm(''); setRecoveryKey(''); setProof('');
+    setDate(todayKey()); setContent(''); setFood(''); setStatus('Saved');
+    setImportText(''); setImportPassword(''); setPreview(null);
+    setDeletePassword(''); setDeleteConfirm(''); setDiagnostics('');
+    setFailureCount(0); setMessage('Vault locked.');
+  };
+
+  /** Invalidate UI callbacks and remount keyed screens before clearing state. */
+  const invalidate = () => {
+    const gen = ++securityGen.current;
+    clearTransient();
+    announceSecurityReset();
+    return gen;
+  };
+
+  const finishLock = async (gen: number) => {
+    try {
+      await ds.waitForIdle(IDLE_WAIT_MS);
+    } catch { /* a stuck operation must not keep the vault unlocked */ }
+    if (isCurrent(gen)) ds.forceLock();
+    lockBusyRef.current = false;
+  };
+
+  const lockVault = () => {
+    if (lockBusyRef.current) return;
+    lockBusyRef.current = true;
+    const gen = invalidate();
+    setScreen('unlock');
+    void finishLock(gen);
+  };
 
   useEffect(() => {
     ds.store.getHeader().then((h) => setScreen(h ? 'unlock' : 'create')).catch((error) => setMessage(String(error)));
   }, [ds]);
 
   useEffect(() => {
-    if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
+    if (!UNLOCKED_SCREENS.includes(screen)) return;
     let timer: number;
-    const doLock = () => {
-      if (lockBusyRef.current) return;
-      lockBusyRef.current = true;
-      void ds.waitForIdle().then(() => {
-        clearNlpSession();
-        ds.lock();
-        clearSensitiveClipboard();
-        setScreen('unlock');
-      }).catch((error) => setMessage(String(error))).finally(() => { lockBusyRef.current = false; });
-    };
     const reset = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(doLock, autoLockMinutes * 60_000);
+      timer = window.setTimeout(lockVault, autoLockMinutes * 60_000);
     };
-    const stopLockEvents = watchLockEvents(doLock);
+    const stopLockEvents = watchLockEvents(lockVault);
     for (const event of ['pointerdown', 'keydown'] as const) window.addEventListener(event, reset);
     reset();
     return () => {
@@ -123,19 +157,20 @@ export function LocalApp({
   }, [ds, screen, autoLockMinutes]);
 
   useEffect(() => {
-    if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
-    if (!ds.isUnlocked()) return;
-    void ds.pruneTrash(trashRetention).catch((error) => setMessage(String(error)));
+    if (!UNLOCKED_SCREENS.includes(screen) || !ds.isUnlocked()) return;
+    const gen = securityGen.current;
+    void ds.pruneTrash(trashRetention).catch((error) => { if (isCurrent(gen)) setMessage(String(error)); });
   }, [ds, screen, trashRetention]);
 
   useEffect(() => {
     if (!autoBackup || !autoBackupEnabled || !ds.isUnlocked()) return;
-    if (screen !== 'dashboard' && screen !== 'diary' && screen !== 'journal' && screen !== 'trackers' && screen !== 'capsules' && screen !== 'collections' && screen !== 'settings') return;
+    if (!UNLOCKED_SCREENS.includes(screen)) return;
     let current = true;
+    const gen = securityGen.current;
     const run = () => {
       void ds.exportBackup()
-        .then((text) => { if (current) return autoBackup(new TextEncoder().encode(text), backupRetention); })
-        .catch((error) => { if (current) setMessage(String(error)); });
+        .then((text) => { if (current && isCurrent(gen)) return autoBackup(new TextEncoder().encode(text), backupRetention); })
+        .catch((error) => { if (current && isCurrent(gen)) setMessage(String(error)); });
     };
     run();
     const timer = window.setInterval(run, autoBackupMinutes * 60_000);
@@ -145,13 +180,19 @@ export function LocalApp({
   useEffect(() => {
     if (screen !== 'diary' || !ds.isUnlocked()) return;
     let active = true;
+    const gen = securityGen.current;
     ds.readEntry(date).then((entry) => {
-      if (!active) return;
-      skipNextSave.current = true;
-      setContent(entry?.content ?? '');
-      setFood(entry?.food ?? '');
+      if (!active || !isCurrent(gen)) return;
+      const loadedContent = entry?.content ?? '';
+      const loadedFood = entry?.food ?? '';
+      // Never overwrite text the user already typed while the read was in flight.
+      if (!contentRef.current && !foodRef.current) {
+        if (loadedContent || loadedFood) skipNextSave.current = true;
+        setContent(loadedContent);
+        setFood(loadedFood);
+      }
       setStatus('Saved');
-    }).catch((error) => { if (active) setStatus('Error'); setMessage(String(error)); });
+    }).catch((error) => { if (active && isCurrent(gen)) { setStatus('Error'); setMessage(String(error)); } });
     return () => { active = false; };
   }, [ds, date, screen]);
 
@@ -161,19 +202,22 @@ export function LocalApp({
       skipNextSave.current = false;
       return;
     }
+    const gen = securityGen.current;
     const timer = window.setTimeout(() => {
       setStatus('Saving…');
       ds.writeEntry(date, content, food)
-        .then(() => setStatus('Saved'))
-        .catch((error) => { setStatus('Error'); setMessage(String(error)); });
+        .then(() => { if (isCurrent(gen)) setStatus('Saved'); })
+        .catch((error) => { if (isCurrent(gen)) { setStatus('Error'); setMessage(String(error)); } });
     }, 800);
     return () => window.clearTimeout(timer);
   }, [ds, date, content, food, screen]);
 
   const switchVault = async (id: string) => {
-    await ds.waitForIdle();
+    const gen = invalidate();
+    try { await ds.waitForIdle(IDLE_WAIT_MS); } catch { /* force below */ }
+    if (!isCurrent(gen)) return;
     clearNlpSession();
-    ds.lock();
+    ds.forceLock();
     clearSensitiveClipboard();
     dsRef.current = new LocalDataSource(storeFor(id));
     setActiveId(id);
@@ -181,33 +225,40 @@ export function LocalApp({
   };
 
   const createVault = async () => {
-    await ds.waitForIdle();
+    const gen = invalidate();
+    try { await ds.waitForIdle(IDLE_WAIT_MS); } catch { /* force below */ }
+    if (!isCurrent(gen)) return;
     clearNlpSession();
-    ds.lock();
+    ds.forceLock();
     const id = crypto.randomUUID();
     dsRef.current = new LocalDataSource(storeFor(id));
     setActiveId(id);
     setVaultIds(addVaultId(id));
-    setPassword('');
-    setConfirm('');
     setScreen('create');
   };
 
   const deleteCurrentVault = async () => {
-    await ds.waitForIdle();
+    const gen = securityGen.current;
+    try { await ds.waitForIdle(IDLE_WAIT_MS); } catch { /* force below */ }
+    if (!isCurrent(gen)) return;
     clearNlpSession();
+    ds.forceLock();
     await ds.wipe();
     const remaining = removeVaultId(activeId ?? '');
     setVaultIds(remaining);
     const next = remaining[0] ?? null;
     dsRef.current = new LocalDataSource(storeFor(next));
     setActiveId(next);
+    invalidate();
+    setMessage('Vault deleted.');
     setScreen(next ? 'unlock' : 'create');
   };
 
   const create = async () => {
+    const gen = securityGen.current;
     try {
       const made = await ds.create(password);
+      if (!isCurrent(gen)) { ds.forceLock(); return; }
       beginNlpSession(activeId ?? 'default');
       if (!activeId) {
         setActiveId('default');
@@ -216,25 +267,34 @@ export function LocalApp({
       setRecoveryKey(made.recoveryKey);
       setScreen('proof');
       setMessage('');
-    } catch (error) { setMessage(String(error)); }
+    } catch (error) {
+      if (isCurrent(gen)) setMessage(String(error));
+    }
   };
 
   const unlock = async (method: 'password' | 'recovery' = 'password') => {
     if (unlockingRef.current) return;
     unlockingRef.current = true;
+    const gen = securityGen.current;
     const secret = method === 'recovery' ? recoveryKey : password;
     const delay = failureCount >= 2 ? Math.min(5000, 500 * 2 ** (failureCount - 2)) : 0;
     if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
     try {
       if (method === 'recovery') await ds.unlockRecovery(secret);
       else await ds.unlock(secret);
+      if (!isCurrent(gen)) return;
       beginNlpSession(activeId ?? 'default');
       setFailureCount(0);
       setScreen('dashboard');
       setMessage('');
-    } catch {
-      setFailureCount((n) => n + 1);
-      setMessage(method === 'recovery' ? 'Incorrect recovery key.' : 'Incorrect password.');
+    } catch (error) {
+      if (!isCurrent(gen)) return;
+      if (error instanceof VaultOperationCancelled || String(error).includes('not IDLE')) {
+        setMessage('Vault is locking. Try again shortly.');
+      } else {
+        setFailureCount((n) => n + 1);
+        setMessage(method === 'recovery' ? 'Incorrect recovery key.' : 'Incorrect password.');
+      }
     } finally {
       unlockingRef.current = false;
     }
@@ -243,32 +303,39 @@ export function LocalApp({
   const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    const gen = securityGen.current;
     try {
       const { text } = await readBackupText(file, getBackupLimitBytes());
+      if (!isCurrent(gen)) return;
       setImportText(text);
       setPreview(null);
       setMessage('File loaded. Enter the password used to create that backup to preview it.');
-    } catch (error) { setMessage(String(error)); }
+    } catch (error) { if (isCurrent(gen)) setMessage(String(error)); }
   };
 
   const previewImport = async () => {
+    const gen = securityGen.current;
     try {
       const result = await ds.previewBackup(importText, importPassword);
+      if (!isCurrent(gen)) return;
       setPreview(result);
       setMessage('Preview ready. No records were changed yet.');
-    } catch (error) { setMessage(String(error)); }
+    } catch (error) { if (isCurrent(gen)) setMessage(String(error)); }
   };
 
   const runImport = async () => {
+    const gen = securityGen.current;
     try {
       const result = await ds.importBackup(importText, importPassword);
+      if (!isCurrent(gen)) return;
       setPreview(null);
       setImportText('');
       setMessage(`Imported: ${result.added} added, ${result.changed} changed, ${result.skippedNewer} newer skipped.`);
-    } catch (error) { setMessage(String(error)); }
+    } catch (error) { if (isCurrent(gen)) setMessage(String(error)); }
   };
 
   const runDiagnostics = async () => {
+    const gen = securityGen.current;
     const provider = createWebProvider();
     const lines: string[] = [];
     try {
@@ -311,7 +378,7 @@ export function LocalApp({
     const storage = `${JSON.stringify({ ...localStorage })}${JSON.stringify({ ...sessionStorage })}`;
     lines.push(`Storage plaintext scan: ${storage.includes(password) || storage.includes(date) ? 'FAIL' : 'PASS'}`);
     lines.push(`Platform: ${navigator.userAgent}`);
-    setDiagnostics(lines.join('\n'));
+    if (isCurrent(gen)) setDiagnostics(lines.join('\n'));
   };
 
   const strength = passwordStrength(password).label;
@@ -323,7 +390,7 @@ export function LocalApp({
         {ds.isUnlocked() && (
           <div className="flex gap-2">
             <Button onClick={createVault}>New vault</Button>
-            <Button onClick={() => { void ds.waitForIdle().then(() => { clearNlpSession(); ds.lock(); clearSensitiveClipboard(); setScreen('unlock'); }).catch((error) => setMessage(String(error))); }}>Lock vault</Button>
+            <Button onClick={lockVault}>Lock vault</Button>
           </div>
         )}
       </header>
@@ -379,8 +446,8 @@ export function LocalApp({
         </Card>
       )}
 
-      {(screen === 'dashboard' || screen === 'diary' || screen === 'journal' || screen === 'trackers' || screen === 'capsules' || screen === 'collections' || screen === 'data' || screen === 'settings' || screen === 'diagnostics') && (
-        <>
+      {UNLOCKED_SCREENS.includes(screen) && (
+        <Fragment key={securityEpoch}>
           <nav className="flex flex-wrap gap-2" aria-label="Main navigation">
             <Button aria-current={screen === 'dashboard' ? 'page' : undefined} className={screen === 'dashboard' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('dashboard')}>Dashboard</Button>
             <Button aria-current={screen === 'diary' ? 'page' : undefined} className={screen === 'diary' ? '' : 'bg-lavender text-ink'} onClick={() => setScreen('diary')}>Diary</Button>
@@ -417,8 +484,8 @@ export function LocalApp({
                 <div className="space-y-3">
                   <div><Label htmlFor="current-pw">Current password</Label><Input id="current-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
                   <div><Label htmlFor="next-pw">New password</Label><Input id="next-pw" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
-                  <Button onClick={() => { void ds.changePassword(password, confirm).then(() => setMessage('Password changed. Entries were not re-encrypted.')).catch((e) => setMessage(String(e))); }}>Change password</Button>
-                  <Button onClick={() => { void ds.regenerateRecoveryKey().then((key) => setRecoveryKey(key)).catch((e) => setMessage(String(e))); }}>Regenerate recovery key</Button>
+                  <Button onClick={() => { const gen = securityGen.current; void ds.changePassword(password, confirm).then(() => { if (isCurrent(gen)) setMessage('Password changed. Entries were not re-encrypted.'); }).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Change password</Button>
+                  <Button onClick={() => { const gen = securityGen.current; void ds.regenerateRecoveryKey().then((key) => { if (isCurrent(gen)) setRecoveryKey(key); }).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Regenerate recovery key</Button>
                   {recoveryKey && <pre className="break-all rounded-xl bg-lavender p-3 text-xs">{recoveryKey}</pre>}
                 </div>
               </Card>
@@ -448,17 +515,17 @@ export function LocalApp({
                     </select>
                   </div>
                 </div>
-                <Button onClick={() => { void ds.exportBackup().then((text) => download('memoirly-local-backup.json', text)).catch((e) => setMessage(String(e))); }}>Export encrypted backup</Button>
+                <Button onClick={() => { const gen = securityGen.current; void ds.exportBackup().then((text) => { if (isCurrent(gen)) download('memoirly-local-backup.json', text); }).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Export encrypted backup</Button>
                 <p className="mt-1 text-xs text-muted">Portable vault: this encrypted file can be imported into any desktop install with its password or recovery key. It is re-encrypted under the new vault key.</p>
                 <div className="mt-3"><Label htmlFor="backup-file">Import backup</Label><input id="backup-file" type="file" accept="application/json" onChange={(e) => void importFile(e)} /></div>
                 <div className="mt-2"><Label htmlFor="backup-password">Backup password</Label><Input id="backup-password" type="password" value={importPassword} onChange={(e) => setImportPassword(e.target.value)} /></div>
                 <div className="mt-2 flex gap-2">
                   <Button onClick={() => void previewImport()}>Preview</Button>
-                  <Button onClick={() => { void ds.verifyBackup(importText, importPassword).then((result) => setMessage(`Backup verified: ${result.records} records.`)).catch((error) => setMessage(String(error))); }}>Verify backup</Button>
+                  <Button onClick={() => { const gen = securityGen.current; void ds.verifyBackup(importText, importPassword).then((result) => { if (isCurrent(gen)) setMessage(`Backup verified: ${result.records} records.`); }).catch((error) => { if (isCurrent(gen)) setMessage(String(error)); }); }}>Verify backup</Button>
                   {preview && <Button onClick={() => void runImport()}>Import now</Button>}
                 </div>
                 {preview && <p className="mt-2 text-sm">Add {preview.added}, change {preview.changed}, skip {preview.skippedNewer} newer entries.</p>}
-                <Button className="mt-3 bg-lavender text-ink" onClick={() => { void ds.exportReadable().then((entries: Entry[]) => download('memoirly-local-readable.json', JSON.stringify(entries, null, 2))).catch((e) => setMessage(String(e))); }}>Export as readable text</Button>
+                <Button className="mt-3 bg-lavender text-ink" onClick={() => { const gen = securityGen.current; void ds.exportReadable().then((entries: Entry[]) => { if (isCurrent(gen)) download('memoirly-local-readable.json', JSON.stringify(entries, null, 2)); }).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Export as readable text</Button>
                 <p className="mt-1 text-xs text-danger">Readable export contains plaintext. Anyone with the file can read your diary.</p>
               </Card>
               <Card>
@@ -468,10 +535,10 @@ export function LocalApp({
                   {[1, 5, 15, 30, 60].map((n) => <option key={n} value={n}>{n} min</option>)}
                 </select>
                 <div className="mt-3"><Button onClick={() => window.open(RELEASES_URL, '_blank')}>View releases on GitHub</Button></div>
-                <div className="mt-4"><Label htmlFor="delete-confirm">Delete vault (type DELETE and enter password)</Label><Input id="delete-confirm" value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} /><Input aria-label="Delete password" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} /><Button className="mt-2" disabled={deleteConfirm !== 'DELETE'} onClick={() => { void ds.unlock(deletePassword).then(() => void deleteCurrentVault().then(() => setMessage('Vault deleted.'))).catch((e) => setMessage(String(e))); }}>Delete vault</Button></div>
+                <div className="mt-4"><Label htmlFor="delete-confirm">Delete vault (type DELETE and enter password)</Label><Input id="delete-confirm" value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} /><Input aria-label="Delete password" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} /><Button className="mt-2 bg-danger text-on-accent" disabled={deleteConfirm !== 'DELETE'} onClick={() => { const gen = securityGen.current; void ds.unlock(deletePassword).then(() => deleteCurrentVault()).catch((e) => { if (isCurrent(gen)) setMessage(String(e)); }); }}>Delete vault</Button></div>
                 <p
                   className="mt-6 cursor-pointer text-xs text-muted"
-                  onPointerDown={() => { pressTimer.current = window.setTimeout(() => void runDiagnostics().then(() => setScreen('diagnostics')), 800); }}
+                  onPointerDown={() => { const gen = securityGen.current; pressTimer.current = window.setTimeout(() => void runDiagnostics().then(() => { if (isCurrent(gen)) setScreen('diagnostics'); }), 800); }}
                   onPointerUp={() => { if (pressTimer.current) window.clearTimeout(pressTimer.current); }}
                 >Memoirly local v1.0.0 — long-press for diagnostics</p>
               </Card>
@@ -484,7 +551,7 @@ export function LocalApp({
               <Button className="mt-3" onClick={() => void navigator.clipboard.writeText(diagnostics).then(() => setMessage('Copied'))}>Copy</Button>
             </Card>
           )}
-        </>
+        </Fragment>
       )}
     </div>
   );

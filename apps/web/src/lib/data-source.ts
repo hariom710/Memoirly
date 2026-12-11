@@ -142,6 +142,11 @@ export interface DataSource {
   permanentlyDeleteAttachmentTrash(trashId: string): Promise<void>;
 }
 
+/** A transition was superseded by a lock or vault switch; its result is stale. */
+export class VaultOperationCancelled extends Error {
+  constructor() { super('Vault operation cancelled'); this.name = 'VaultOperationCancelled'; }
+}
+
 /** Local-only data source. No network, no account, no OPAQUE, no sync. */
 export class LocalDataSource implements DataSource {
   readonly mode = 'local' as const;
@@ -172,10 +177,14 @@ export class LocalDataSource implements DataSource {
     const generation = this.vaultTransitionGeneration;
     try {
       const result = await op();
-      // Only reset if generation hasn't been superseded by a newer transition
-      if (this.vaultTransitionGeneration === generation) {
-        this.vaultTransitionState = 'IDLE';
+      if (this.vaultTransitionGeneration !== generation) {
+        // A lock or switch happened while this was in flight: discard the
+        // unlocked keys so a late unlock cannot reopen the previous vault.
+        this.vault?.lock();
+        this.vault = null;
+        throw new VaultOperationCancelled();
       }
+      this.vaultTransitionState = 'IDLE';
       return result;
     } catch (e) {
       // On error, still reset to IDLE so retries are possible, but only for current generation
@@ -207,6 +216,8 @@ export class LocalDataSource implements DataSource {
   }
 
   lock(): void {
+    // Supersede in-flight work even when the guard rejects the lock itself.
+    this.vaultTransitionGeneration += 1;
     // Prevent lock during a vault transition
     if (this.vaultTransitionState !== 'IDLE') {
       throw new Error('Vault lock rejected: transition in progress (state=' + this.vaultTransitionState + ')');
@@ -221,12 +232,24 @@ export class LocalDataSource implements DataSource {
     }
   }
 
+  /** Lock without waiting for in-flight work: auto-lock must never hang. */
+  forceLock(): void {
+    this.vaultTransitionGeneration += 1;
+    this.vaultTransitionState = 'IDLE';
+    this.vault?.lock();
+    this.vault = null;
+  }
+
   /** Wait until no vault transition is in flight. UI callers await this before
-   * locking or switching so user actions are never silently rejected. */
-  async waitForIdle(): Promise<void> {
+   * locking or switching so user actions are never silently rejected. A timeout
+   * returns false instead of delaying a lock indefinitely. */
+  async waitForIdle(timeoutMs?: number): Promise<boolean> {
+    const deadline = timeoutMs === undefined ? Infinity : Date.now() + timeoutMs;
     while (this.vaultTransitionState !== 'IDLE') {
+      if (Date.now() >= deadline) return false;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+    return true;
   }
 
   isUnlocked(): boolean {

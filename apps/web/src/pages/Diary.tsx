@@ -5,7 +5,7 @@ import { CalendarDays, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
-import { Button } from '../components/ui.js';
+import { Button, ConfirmDelete } from '../components/ui.js';
 import { loadAppearance } from '../lib/appearance.js';
 import { ApiError, api, put } from '../lib/api.js';
 import { decryptString, encryptString } from '../lib/crypto-client.js';
@@ -55,6 +55,7 @@ export default function Diary() {
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [notice, setNotice] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
   const [viewMonth, setViewMonth] = useState(() => parseISO(selectedDate));
   const lastSaved = useRef<string>(JSON.stringify(emptyDraft));
@@ -548,7 +549,7 @@ export default function Diary() {
           <h2 className="m-title text-brand">{displayDate(selectedDate)}</h2>
           <button
             type="button"
-            onClick={() => remove.mutate()}
+            onClick={() => setConfirmDelete(true)}
             disabled={conflictHere}
             className="rounded-xl p-2 text-muted hover:bg-[color:var(--m-danger-soft)] hover:text-danger disabled:opacity-40"
             aria-label="Delete entry"
@@ -557,6 +558,13 @@ export default function Diary() {
             <Trash2 size={20} />
           </button>
         </div>
+        {confirmDelete && (
+          <ConfirmDelete
+            message={`Permanently delete the entry for ${displayDate(selectedDate)}?`}
+            onCancel={() => setConfirmDelete(false)}
+            onConfirm={() => { setConfirmDelete(false); remove.mutate(); }}
+          />
+        )}
         {conflictHere && conflict && (
           <div
             role="alertdialog"

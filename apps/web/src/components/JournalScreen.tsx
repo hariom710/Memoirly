@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NewEntryInput } from '@memoirly/vault';
 import type { JournalFilters, JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
@@ -7,7 +7,7 @@ import { isNlpEnabled } from '../lib/nlp-settings.js';
 import type { ToneResult, LanguageResult } from '../lib/nlp-runtime.js';
 import { CONTENT_FORMAT } from '../lib/markdown.js';
 import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
-import { Button, Card, Input, Label } from './ui.js';
+import { Button, Card, ConfirmDelete, Input, Label } from './ui.js';
 import { RichTextEditor } from './RichTextEditor.js';
 import { AttachmentUpload } from './AttachmentUpload.js';
 import { AttachmentGallery, AttachmentPreviewDialog, AudioRecorder, type AttachmentItem } from './AttachmentPreview.js';
@@ -74,6 +74,8 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   const [related, setRelated] = useState<{ label: string; id: string; score: number }[] | null>(null);
   const [relatedForId, setRelatedForId] = useState<string | null>(null);
   const [languageResult, setLanguageResult] = useState<LanguageResult | null>(null);
+  const [confirmPurge, setConfirmPurge] = useState<string | null>(null);
+  const [confirmTemplateDelete, setConfirmTemplateDelete] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refreshSeq = useRef(0);
@@ -451,12 +453,26 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
                 {!template.builtIn && (
                   <>
                     <Button className="px-2 py-1 text-xs" onClick={() => setTemplateEditor({ id: template.id, name: template.name, body: template.body, version: template.version })}>Edit template</Button>
-                    <Button className="px-2 py-1 text-xs bg-lavender text-ink" onClick={() => { void source.templates.remove(template.id).then(() => { setMessage('Template deleted.'); source.templates.list().then((custom) => setTemplates([...BUILT_IN_TEMPLATES, ...custom])).catch(() => {}); }).catch((e) => setMessage(String(e))); }}>Delete template</Button>
+                    <Button className="px-2 py-1 text-xs bg-lavender text-ink" onClick={() => setConfirmTemplateDelete(template.id)}>Delete template</Button>
                   </>
                 )}
               </div>
             ))}
           </div>
+          {confirmTemplateDelete && (
+            <ConfirmDelete
+              message={`Delete template “${templates.find((t) => t.id === confirmTemplateDelete)?.name ?? ''}”?`}
+              confirmLabel="Confirm delete"
+              onCancel={() => setConfirmTemplateDelete(null)}
+              onConfirm={() => {
+                void source.templates.remove(confirmTemplateDelete).then(() => {
+                  setMessage('Template deleted.');
+                  setConfirmTemplateDelete(null);
+                  source.templates.list().then((custom) => setTemplates([...BUILT_IN_TEMPLATES, ...custom])).catch(() => {});
+                }).catch((e) => setMessage(String(e)));
+              }}
+            />
+          )}
           {previewTemplate && <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-lavender p-3 text-xs">{templates.find((t) => t.id === previewTemplate)?.body}</pre>}
           {templateEditor && (
             <div className="mt-3 space-y-3 rounded-xl border p-3">
@@ -552,11 +568,22 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
           <Button onClick={() => { void source.listTrash().then(setTrash).catch((e) => setMessage(String(e))); }}>Refresh trash</Button>
           <div className="mt-2 space-y-2">
             {trash.map((item) => (
-              <div key={item.id} className="flex items-center gap-3 rounded-xl border p-2 text-sm">
+              <Fragment key={item.id}>
+              <div className="flex items-center gap-3 rounded-xl border p-2 text-sm">
                 <span className="truncate">{item.title != null ? item.title : ''} {item.content != null ? item.content.slice(0, 40) : ''}</span>
                 <Button onClick={() => { void source.restoreFromTrash(item.id).then(() => { setMessage('Entry restored.'); setTrash([]); refresh(); }).catch((e) => setMessage(String(e))); }}>Restore</Button>
-                <Button className="bg-lavender text-ink" onClick={() => { void source.permanentlyDeleteTrash(item.id).then(() => { setMessage('Deleted permanently.'); setTrash([]); }).catch((e) => setMessage(String(e))); }}>Delete forever</Button>
+                <Button className="bg-lavender text-ink" onClick={() => setConfirmPurge(item.id)}>Delete forever</Button>
               </div>
+              {confirmPurge === item.id && (
+                <ConfirmDelete
+                  message={`Permanently delete “${item.title ?? 'Untitled'}”?`}
+                  onCancel={() => setConfirmPurge(null)}
+                  onConfirm={() => {
+                    void source.permanentlyDeleteTrash(item.id).then(() => { setMessage('Deleted permanently.'); setConfirmPurge(null); setTrash([]); }).catch((e) => setMessage(String(e)));
+                  }}
+                />
+              )}
+              </Fragment>
             ))}
           </div>
         </Card>

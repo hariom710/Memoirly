@@ -3,7 +3,7 @@ import type { Entry } from '@memoirly/vault';
 import type { CollectionSource } from '../lib/collection-source.js';
 import { todayKey } from '../lib/date.js';
 import { watchLockEvents } from '../lib/lock-events.js';
-import { Button, Card, ErrorText, Input, Label } from './ui.js';
+import { Button, Card, ConfirmDelete, ErrorText, Input, Label } from './ui.js';
 
 /** Shared local/server Collections screen. Collections reference records; they never copy them. */
 export function CollectionsScreen({ source }: { source: CollectionSource }) {
@@ -20,6 +20,7 @@ export function CollectionsScreen({ source }: { source: CollectionSource }) {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<'title' | 'date'>('title');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirmPurge, setConfirmPurge] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setStatus('loading');
@@ -133,8 +134,15 @@ export function CollectionsScreen({ source }: { source: CollectionSource }) {
                 <span>{row.entry.title ?? 'Untitled'}</span>
                 <span className="ml-auto flex gap-2">
                   <Button onClick={() => void source.restoreFromTrash(row.id).then(load)}>Restore</Button>
-                  <Button onClick={() => void source.permanentlyDeleteTrash(row.id).then(load)}>Delete permanently</Button>
+                  <Button onClick={() => setConfirmPurge(row.id)}>Delete permanently</Button>
                 </span>
+                {confirmPurge === row.id && (
+                  <ConfirmDelete
+                    message={`Permanently delete “${row.entry.title ?? 'Untitled'}”?`}
+                    onCancel={() => setConfirmPurge(null)}
+                    onConfirm={() => { void source.permanentlyDeleteTrash(row.id).then(() => { setConfirmPurge(null); load(); }); }}
+                  />
+                )}
               </li>
             ))}
           </ul>

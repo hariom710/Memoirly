@@ -50,6 +50,24 @@ export function ErrorText({ children }: { children?: ReactNode }) {
   return <p role="alert" className="mt-1 text-sm text-danger">{children}</p>;
 }
 
+/** Inline confirmation for actions that cannot be undone. */
+export function ConfirmDelete({ onConfirm, onCancel, message, confirmLabel = 'Delete permanently' }: {
+  onConfirm: () => void;
+  onCancel: () => void;
+  message: string;
+  confirmLabel?: string;
+}) {
+  return (
+    <div className="mt-3 rounded-xl border border-[color:var(--m-danger)] bg-[color:var(--m-danger-soft)] p-3 text-sm" role="alertdialog" aria-label="Confirm permanent deletion">
+      <p>{message} This cannot be undone.</p>
+      <div className="mt-2 flex gap-2">
+        <Button className="bg-danger px-3 py-1 text-xs text-on-accent" onClick={onConfirm}>{confirmLabel}</Button>
+        <Button className="bg-lavender px-3 py-1 text-xs text-ink" onClick={onCancel}>Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
 /** Progress bar for downloads and operations. */
 export function ProgressBar({ value, max = 100, className = '' }: { value: number; max?: number; className?: string }) {
   const percentage = (value / max) * 100;

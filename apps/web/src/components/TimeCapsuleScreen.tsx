@@ -4,7 +4,7 @@ import type { CapsuleSource } from '../lib/capsule-source.js';
 import type { JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
 import { watchLockEvents } from '../lib/lock-events.js';
-import { Button, Card, ErrorText, Input, Label } from './ui.js';
+import { Button, Card, ConfirmDelete, ErrorText, Input, Label } from './ui.js';
 import { RichTextEditor } from './RichTextEditor.js';
 import { AttachmentUpload } from './AttachmentUpload.js';
 
@@ -36,6 +36,7 @@ export function TimeCapsuleScreen({ source, journalSource }: { source: CapsuleSo
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirmPurge, setConfirmPurge] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<'date' | 'title'>('date');
   const today = todayKey();
@@ -57,7 +58,7 @@ export function TimeCapsuleScreen({ source, journalSource }: { source: CapsuleSo
   useEffect(() => watchLockEvents(() => {
     setCapsules([]); setTrash([]); setLetter(''); setAttachments([]);
     setTitle(''); setOpeningDate('');
-    setEditing(null); setConfirmOpen(null); setConfirmDelete(null);
+    setEditing(null); setConfirmOpen(null); setConfirmDelete(null); setConfirmPurge(null);
     setStatus('loading'); setMessage('Vault locked.');
   }), []);
 
@@ -190,8 +191,15 @@ export function TimeCapsuleScreen({ source, journalSource }: { source: CapsuleSo
                 <span>{row.entry.title ?? 'Untitled'}</span>
                 <span className="ml-auto flex gap-2">
                   <Button onClick={() => void restore(row.id)}>Restore</Button>
-                  <Button onClick={() => void purge(row.id)}>Delete permanently</Button>
+                  <Button onClick={() => setConfirmPurge(row.id)}>Delete permanently</Button>
                 </span>
+                {confirmPurge === row.id && (
+                  <ConfirmDelete
+                    message={`Permanently delete “${row.entry.title ?? 'Untitled'}”?`}
+                    onCancel={() => setConfirmPurge(null)}
+                    onConfirm={() => { void purge(row.id).then(() => setConfirmPurge(null)); }}
+                  />
+                )}
               </li>
             ))}
           </ul>
