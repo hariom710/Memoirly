@@ -3,10 +3,11 @@ import {
   Clock3, Database, FolderOpen, LayoutDashboard, Lock, LogOut, Menu, NotebookPen,
   Plus, Settings, Stethoscope,
 } from 'lucide-react';
-import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSecurityEpoch } from '../lib/lock-events.js';
 import { loadNavPrefs, moduleById, orderedModules, saveNavPrefs, type ModuleId } from '../lib/navigation.js';
 import { listVaultAliases } from '../lib/vault-registry.js';
+import { getProfileName, subscribeProfileName } from '../lib/profile-cache.js';
 import { Wordmark } from './Brand.js';
 
 const ICONS = {
@@ -28,6 +29,8 @@ interface Props {
   vaultIds?: string[];
   activeVaultId?: string | null;
   onNavigate: (id: ModuleId) => void;
+  /** Server mode exposes real links so deep links, keyboard and E2E selectors work. */
+  linkTo?: (id: ModuleId) => string;
   onLock: () => void;
   onLogout?: () => void;
   onSwitchVault?: (id: string) => void;
@@ -49,6 +52,7 @@ export function AppShell(props: Props) {
   const modules = orderedModules(prefs, mode);
   const def = moduleById(current);
   const aliases = listVaultAliases();
+  const profileName = useSyncExternalStore(subscribeProfileName, getProfileName, () => '');
 
   // History, menus and quick-create state never survive a lock or vault switch.
   useEffect(() => {
@@ -82,7 +86,7 @@ export function AppShell(props: Props) {
   return (
     <div className="min-h-screen bg-canvas p-3 md:p-5">
       <header className={`${focusMode ? 'hidden' : 'flex'} m-glass sticky top-2 z-30 mb-4 flex-wrap items-center gap-2 rounded-2xl p-2 md:top-4`}>
-        <button type="button" aria-label="Toggle sidebar" aria-expanded={navOpen}
+        <button type="button" aria-label="Toggle navigation" title="Toggle sidebar" aria-expanded={navOpen}
           onClick={() => setNavOpen((open) => !open)}
           className="m-press rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink md:hidden"><Menu size={19} /></button>
         <Wordmark compact />
@@ -98,6 +102,9 @@ export function AppShell(props: Props) {
           {mode === 'local' && props.onNewVault && <button type="button" aria-label="New vault" title="New vault"
             onClick={() => { setAccountOpen(false); props.onNewVault?.(); }}
             className="m-press hidden rounded-xl px-3 py-2 text-sm text-muted hover:bg-lavender hover:text-ink sm:block">New vault</button>}
+          {onLogout && <button type="button" aria-label="Log out" title="Log out"
+            onClick={() => { setAccountOpen(false); onLogout(); }}
+            className="m-press rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink"><LogOut size={18} /></button>}
           <button type="button" aria-label="Lock vault" title="Lock vault" onClick={() => { setAccountOpen(false); onLock(); }}
             className="m-press rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink"><Lock size={18} /></button>
           <div className="relative">
@@ -115,7 +122,7 @@ export function AppShell(props: Props) {
             <button type="button" aria-label="Account menu" aria-expanded={accountOpen}
               onClick={() => { setAccountOpen((open) => !open); setQuickOpen(false); }}
               className="m-press flex items-center gap-1 rounded-xl p-2 text-sm text-muted hover:bg-lavender hover:text-ink">
-              <span className="max-w-28 truncate">{props.vaultLabel ?? props.username ?? 'Account'}</span><ChevronDown size={14} />
+              <span className="max-w-28 truncate">{profileName || props.vaultLabel || props.username || 'Account'}</span><ChevronDown size={14} />
             </button>
             {accountOpen && (
               <div role="menu" aria-label="Account menu" className="absolute right-0 top-full z-40 mt-2 w-64 space-y-1 rounded-xl border border-line bg-surface p-2 shadow-sm">
@@ -161,14 +168,20 @@ export function AppShell(props: Props) {
               {modules.map((module) => {
                 const Icon = ICONS[module.id];
                 const active = current === module.id;
-                return (
-                  <button key={module.id} type="button" title={module.label} aria-label={module.label}
-                    aria-current={active ? 'page' : undefined} data-module={module.module}
-                    onClick={() => go(module.id)}
-                    className={`m-press flex items-center gap-2 rounded-xl p-2.5 text-sm ${active ? (module.module ? 'm-module-chip' : 'bg-lavender text-ink') : 'text-muted hover:bg-lavender hover:text-ink'} ${prefs.collapsed ? 'justify-center' : ''}`}>
-                    <Icon size={19} aria-hidden="true" />
-                    {!prefs.collapsed && <span className="truncate">{module.label}</span>}
-                  </button>
+                const className = `m-press flex items-center gap-2 rounded-xl p-2.5 text-sm ${active ? (module.module ? 'm-module-chip' : 'bg-lavender text-ink') : 'text-muted hover:bg-lavender hover:text-ink'} ${prefs.collapsed ? 'justify-center' : ''}`;
+                const content = <>
+                  <Icon size={19} aria-hidden="true" />
+                  {!prefs.collapsed && <span className="truncate">{module.label}</span>}
+                </>;
+                const common = {
+                  key: module.id, title: module.label, 'aria-label': module.label,
+                  'aria-current': active ? ('page' as const) : undefined, 'data-module': module.module, className,
+                };
+                return props.linkTo ? (
+                  <a {...common} href={props.linkTo(module.id)}
+                    onClick={(event) => { event.preventDefault(); go(module.id); }}>{content}</a>
+                ) : (
+                  <button {...common} type="button" onClick={() => go(module.id)}>{content}</button>
                 );
               })}
             </nav>

@@ -10,6 +10,7 @@ async function boot(page: Page) {
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText('Save your recovery key')).toBeVisible();
+  await page.getByLabel('Type the key again to confirm you saved it').fill((await page.getByTestId('recovery-key').innerText()).trim());
   await page.getByRole('button', { name: /I saved it/ }).click();
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);

@@ -96,7 +96,9 @@ export function Layout() {
       mode="server"
       current={current}
       username={username}
+      vaultLabel={privateProfile?.preferredName || username || undefined}
       onNavigate={(id) => navigate(moduleById(id).path)}
+      linkTo={(id) => moduleById(id).path}
       onLock={lockNow}
       onLogout={() => void logout()}
     >

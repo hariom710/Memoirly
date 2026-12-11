@@ -11,6 +11,7 @@ async function registerAndLogin(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText('Save your recovery key')).toBeVisible();
   const recoveryKey = (await page.locator('pre').innerText()).trim();
+  await page.getByLabel('Type the key again to confirm you saved it').fill((await page.getByTestId('recovery-key').innerText()).trim());
   await page.getByRole('button', { name: /I saved it/ }).click();
 
   await page.getByLabel('Username').fill(username);
@@ -70,7 +71,11 @@ test('recovery-key login decrypts an existing entry', async ({ page }) => {
   await page.goto('/recovery');
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Recovery key').fill(recoveryKey);
-  await page.getByRole('button', { name: 'Recover access' }).click();
+  await page.getByRole('button', { name: 'Verify recovery key' }).click();
+  const nextPassword = 'a-new-recovery-password-123';
+  await page.getByLabel('New password', { exact: true }).fill(nextPassword);
+  await page.getByLabel('Confirm new password').fill(nextPassword);
+  await page.getByRole('button', { name: 'Set new password' }).click();
   await page.getByRole('link', { name: 'Diary', exact: true }).click();
   await expect(page.getByLabel('Diary entry')).toHaveValue('recovered by key');
 });

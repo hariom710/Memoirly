@@ -26,6 +26,7 @@ async function registerAndLogin(page: import('@playwright/test').Page, username:
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByLabel('Type the key again to confirm you saved it').fill((await page.getByTestId('recovery-key').innerText()).trim());
   await page.getByRole('button', { name: /I saved it/ }).click();
   await login(page, username);
 }
