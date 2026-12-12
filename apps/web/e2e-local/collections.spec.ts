@@ -21,7 +21,7 @@ test('local collections: create, search, delete, restore; offline nav', async ({
   await page.getByLabel('Search collections').fill('road');
   await expect(page.getByTestId('collection-row')).toHaveCount(1);
   await page.getByLabel('Search collections').fill('');
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByTestId('collection-row').getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm delete' }).click();
   await expect(page.getByTestId('collection-row')).toHaveCount(0);
   await page.getByRole('button', { name: 'Restore' }).click();

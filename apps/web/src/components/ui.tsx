@@ -2,6 +2,7 @@ import * as LabelPrimitive from '@radix-ui/react-label';
 import { Slot } from '@radix-ui/react-slot';
 import { Eye, EyeOff } from 'lucide-react';
 import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { dismissToast, undo, useActionHistory } from '../lib/action-history.js';
 import { passwordStrength } from '../lib/password-strength.js';
 import { Wordmark } from './Brand.js';
 
@@ -141,6 +142,21 @@ export function ProgressBar({ value, max = 100, className = '' }: { value: numbe
   return (
     <div className={baseClass + ' ' + className} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
       <div className={barClass} style={{ width: percentage + '%' }}></div>
+    </div>
+  );
+}
+
+/** Transient undo toast driven by the shared action history. Labels are generic. */
+export function UndoToast() {
+  const { toast, canUndo, busy } = useActionHistory();
+  if (!toast || !canUndo) return null;
+  return (
+    <div data-testid="undo-toast" role="status" className="m-toast fixed top-4 left-1/2 -translate-x-1/2 rounded-xl border border-line bg-surface p-4 shadow-lg max-w-md text-center animate-in zoom-in z-50" aria-live="polite" aria-atomic>
+      <p className="mb-2 text-sm text-ink">Removed. You can undo this.</p>
+      <div className="flex gap-2">
+        <Button disabled={busy} onClick={() => { void undo(); }} className="bg-lavender text-ink">Undo</Button>
+        <Button onClick={() => dismissToast()} className="bg-muted text-on-muted">Dismiss</Button>
+      </div>
     </div>
   );
 }

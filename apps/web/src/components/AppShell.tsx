@@ -1,19 +1,21 @@
 import {
   ArrowLeft, ArrowRight, BarChart3, BookOpen, ChevronDown, ChevronLeft, ChevronRight,
   Clock3, Database, FolderOpen, LayoutDashboard, Lock, LogOut, Menu, NotebookPen,
-  Plus, Settings, Stethoscope,
+  Plus, Redo2, Settings, Stethoscope, Trash2, Undo2,
 } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { clearActionHistory, redo, undo, useActionHistory } from '../lib/action-history.js';
 import { useSecurityEpoch } from '../lib/lock-events.js';
+import { UndoToast } from './ui.js';
 import { loadNavPrefs, moduleById, orderedModules, saveNavPrefs, type ModuleId } from '../lib/navigation.js';
 import { listVaultAliases } from '../lib/vault-registry.js';
 import { getProfileName, subscribeProfileName } from '../lib/profile-cache.js';
 import { Wordmark } from './Brand.js';
 
-const ICONS = {
+const ICONS: Record<ModuleId, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard, diary: NotebookPen, journal: BookOpen, trackers: BarChart3,
   capsules: Clock3, collections: FolderOpen, data: Database, settings: Settings,
-  diagnostics: Stethoscope,
+  diagnostics: Stethoscope, trash: Trash2,
 };
 
 /** Ask the destination screen to open its existing creation flow. */
@@ -46,6 +48,7 @@ export function AppShell(props: Props) {
   const [quickOpen, setQuickOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(() => Boolean(document.fullscreenElement));
   const epoch = useSecurityEpoch();
+  const actions = useActionHistory();
   const history = useRef<ModuleId[]>([current]);
   const cursor = useRef(0);
   const [, redraw] = useReducer((value: number) => value + 1, 0);
@@ -55,10 +58,14 @@ export function AppShell(props: Props) {
   const profileName = useSyncExternalStore(subscribeProfileName, getProfileName, () => '');
 
   // History, menus and quick-create state never survive a lock or vault switch.
+  // The action history is also cleared by its own epoch subscription, but we
+  // clear it here explicitly on unmount (logout/navigation away) as well.
   useEffect(() => {
     history.current = [current]; cursor.current = 0;
     setAccountOpen(false); setQuickOpen(false); setNavOpen(true);
+    clearActionHistory();
     redraw();
+    return () => clearActionHistory();
   }, [epoch]);
 
   useEffect(() => {
@@ -73,6 +80,30 @@ export function AppShell(props: Props) {
     document.addEventListener('fullscreenchange', update);
     return () => document.removeEventListener('fullscreenchange', update);
   }, []);
+
+  // Context-aware Undo/Redo shortcuts. Native text fields and contenteditable
+  // (Tiptap) keep their own history; we only handle real application actions.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (!mod) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (
+        target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+        target.isContentEditable || target.closest('[contenteditable="true"]')
+      )) return;
+      const key = event.key.toLowerCase();
+      const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.metaKey);
+      const isUndo = key === 'z' && !event.shiftKey;
+      if (!isUndo && !isRedo) return;
+      if (isUndo && !actions.canUndo) return;
+      if (isRedo && !actions.canRedo) return;
+      event.preventDefault();
+      void (isUndo ? undo() : redo());
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [actions.canUndo, actions.canRedo]);
 
   const go = (id: ModuleId) => { setAccountOpen(false); setQuickOpen(false); onNavigate(id); };
   const back = () => { if (cursor.current > 0) { cursor.current -= 1; onNavigate(history.current[cursor.current]!); } };
@@ -99,6 +130,12 @@ export function AppShell(props: Props) {
             className="m-press rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink disabled:opacity-40"><ArrowLeft size={18} /></button>
           <button type="button" aria-label="Forward" title="Forward" disabled={cursor.current >= history.current.length - 1} onClick={forward}
             className="m-press rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink disabled:opacity-40"><ArrowRight size={18} /></button>
+          <button type="button" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled={!actions.canUndo || actions.busy}
+            onClick={() => { void undo(); }}
+            className="m-press rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink disabled:opacity-40"><Undo2 size={18} /></button>
+          <button type="button" aria-label="Redo" title="Redo (Ctrl/Cmd+Shift+Z)" disabled={!actions.canRedo || actions.busy}
+            onClick={() => { void redo(); }}
+            className="m-press rounded-xl p-2 text-muted hover:bg-lavender hover:text-ink disabled:opacity-40"><Redo2 size={18} /></button>
           {mode === 'local' && props.onNewVault && <button type="button" aria-label="New vault" title="New vault"
             onClick={() => { setAccountOpen(false); props.onNewVault?.(); }}
             className="m-press hidden rounded-xl px-3 py-2 text-sm text-muted hover:bg-lavender hover:text-ink sm:block">New vault</button>}
@@ -149,6 +186,7 @@ export function AppShell(props: Props) {
         </div>
       </header>
 
+      <UndoToast />
       <div className="mx-auto flex max-w-[1400px] flex-col gap-4 md:flex-row">
         <aside style={focusMode ? { display: 'none' } : undefined}
           className={`${navOpen ? 'block' : 'hidden'} w-full md:w-auto`} aria-label="Application navigation">

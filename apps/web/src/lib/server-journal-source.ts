@@ -2,10 +2,10 @@ import type { SessionKeys } from '@memoirly/crypto';
 import type { NewEntryInput } from '@memoirly/vault';
 import { api, put } from './api.js';
 import { decryptString, encryptString } from './crypto-client.js';
-import { filterAndSortJournal, type JournalFilters, type JournalRecord, type JournalRevision, type JournalSource } from './journal-source.js';
+import { filterAndSortJournal, TRACKER_KINDS, type JournalFilters, type JournalRecord, type JournalRevision, type JournalSource, type UnifiedTrashItem } from './journal-source.js';
 import type { JournalTemplate } from './templates.js';
 import { CONTENT_FORMAT } from './markdown.js';
-import { filterPrivateProfiles } from './profile.js';
+import { filterPrivateProfiles, isPrivateProfileRecord } from './profile.js';
 
 interface WireEntry {
   id: string;
@@ -54,6 +54,24 @@ const CHUNK_INNER_KIND = 'attachment-chunk';
 const MAX_CHUNK_BYTES = 1_048_576;
 const MAX_ATTACHMENT_BYTES = 52_428_800;
 const MAX_CHUNKS_PER_ATTACHMENT = 50;
+
+function serverTrashKind(kind: string | undefined): UnifiedTrashItem['kind'] {
+  if (kind === 'collection') return 'collection';
+  if (kind === 'timecapsule') return 'capsule';
+  if (kind === 'draft') return 'draft';
+  if (kind === ATTACHMENT_INNER_KIND) return 'attachment';
+  if (kind && (TRACKER_KINDS as readonly string[]).includes(kind)) return 'tracker';
+  return 'entry';
+}
+
+function serverTrashTitle(kind: UnifiedTrashItem['kind'], date?: string, trackerKind?: string): string {
+  const label = kind === 'collection' ? 'Collection'
+    : kind === 'capsule' ? 'Time Capsule'
+    : kind === 'attachment' ? 'Attachment'
+    : kind === 'draft' ? 'Draft entry'
+    : kind === 'tracker' ? `${trackerKind || 'Tracker'} entry` : 'Journal entry';
+  return date ? `${label} · ${date}` : label;
+}
 
 interface ServerAttachmentValue {
   kind: 'attachment';
@@ -234,6 +252,30 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       }
       return result;
     },
+    listUnifiedTrash: async () => {
+      const { entries } = await api<{ entries: WireEntry[] }>('/journal/entries?includeTrash=true');
+      const items: UnifiedTrashItem[] = [];
+      for (const wire of entries) {
+        if (!wire.deletedAt) continue;
+        let record: JournalRecord;
+        try { record = await decrypt(wire.recordCt); }
+        catch { continue; /* ciphertext-only: skip unreadable envelope */ }
+        const plainKind = (record as { kind?: string }).kind;
+        if (plainKind === CHUNK_INNER_KIND || isPrivateProfileRecord(record)) continue;
+        const kind = serverTrashKind(plainKind);
+        const trackerKind = kind === 'tracker' ? plainKind : undefined;
+        items.push({
+          id: wire.id,
+          kind,
+          trackerKind,
+          title: record.title || serverTrashTitle(kind, record.date, trackerKind),
+          date: record.date,
+          deletedAt: wire.deletedAt,
+          sealed: kind === 'capsule' && !(record as { openedAt?: string }).openedAt,
+        });
+      }
+      return items;
+    },
     createEntry: async (date, input) => {
       const id = crypto.randomUUID();
       const record: JournalRecord = {
@@ -329,18 +371,25 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       return remember(await decrypt(saved.data.recordCt), saved.data.version);
     },
     moveToTrash: async (id) => {
+      // Read the current version from the server: a fresh source instance (e.g.
+      // the Recently Deleted page) has an empty in-memory version map.
+      const current = await api<WireEntry>(`/journal/entries/${id}`);
       await api(`/journal/entries/${id}/trash`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'If-Match': String(versions.get(id) ?? 1) },
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version) },
         body: '{}',
       });
       cache.delete(id);
       versions.delete(id);
+      return id;
     },
     restoreFromTrash: async (id) => {
+      // If-Match against the current server version prevents restoring over a
+      // newer record; a version change between read and write is rejected.
+      const current = await api<WireEntry>(`/journal/entries/${id}`);
       await api(`/journal/entries/${id}/restore`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'If-Match': String(versions.get(id) ?? 1) },
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version) },
         body: '{}',
       });
       const entry = await api<WireEntry>(`/journal/entries/${id}`);
@@ -350,6 +399,34 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       await api(`/journal/entries/${id}`, { method: 'DELETE' });
       cache.delete(id);
       versions.delete(id);
+    },
+    /** Phase 4D: tracker soft-delete reuses the same version-checked journal
+     * trash contract; tracker rows are ciphertext with a tracker kind. */
+    moveTrackerToTrash: async (id, kind) => {
+      const current = await api<WireEntry>(`/journal/entries/${id}`);
+      if ((current.kind as string) !== kind) throw new Error('Record identity mismatch');
+      await api(`/journal/entries/${id}/trash`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version) },
+        body: '{}',
+      });
+      cache.delete(id);
+      versions.delete(id);
+      return id;
+    },
+    restoreTrackerFromTrash: async (trashId) => {
+      const current = await api<WireEntry>(`/journal/entries/${trashId}`);
+      await api(`/journal/entries/${trashId}/restore`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version) },
+        body: '{}',
+      });
+      return { id: trashId, kind: current.kind as string, value: await decrypt(current.recordCt) };
+    },
+    permanentlyDeleteTrackerTrash: async (trashId) => {
+      await api(`/journal/entries/${trashId}`, { method: 'DELETE' });
+      cache.delete(trashId);
+      versions.delete(trashId);
     },
     wordCount: (entry) => (entry.content ?? '').trim().split(/\s+/).filter(Boolean).length,
     /** Phase 4: attachment accessors. Values are ciphertext at rest on the server. */

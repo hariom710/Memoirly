@@ -16,6 +16,7 @@ const IDLE_MS = 15 * 60 * 1000;
 const MODULE_BY_PATH: Record<string, ModuleId> = {
   '/': 'dashboard', '/diary': 'diary', '/journal': 'journal', '/trackers': 'trackers',
   '/capsules': 'capsules', '/collections': 'collections', '/data': 'data', '/settings': 'settings',
+  '/trash': 'trash',
 };
 
 function useAutoLock(onLock: () => void) {

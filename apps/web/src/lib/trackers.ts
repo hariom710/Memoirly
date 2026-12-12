@@ -7,6 +7,7 @@ import type { DataSource } from './data-source.js';
 /** Narrow source contract shared by local and server trackers. */
 export type TrackerSource = Pick<DataSource,
   'listTrackerValues' | 'updateTrackerRecord' | 'deleteTrackerRecord' |
+  'moveTrackerToTrash' | 'restoreTrackerFromTrash' |
   'createMood' | 'createHabit' | 'createMeal' | 'createSleep' | 'createGoal' |
   'createGratitude' | 'createDream' | 'createExpense' | 'createTask' |
   'createMilestone' | 'createTimeline'>;

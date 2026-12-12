@@ -15,6 +15,7 @@ import { AttachmentManager } from './AttachmentManager.js';
 import { AnnualWrapped } from './AnnualWrapped.js';
 import { MemoryBook } from './MemoryBook.js';
 import { attachmentCategory, downloadAttachment, formatBytes } from '../lib/attachments.js';
+import { recordAction } from '../lib/action-history.js';
 
 interface EditorState {
   id?: string;
@@ -29,6 +30,23 @@ interface EditorState {
   attachments: string[];
   /** Ids uploaded in this editor session but not yet associated with a saved entry. */
   pending: string[];
+}
+
+/** Reconstruct the editable input from a stored record for reversible edits. */
+function inputFromRecord(record?: JournalRecord): NewEntryInput | null {
+  if (!record) return null;
+  return {
+    title: record.title ?? '',
+    content: record.content ?? '',
+    contentFormat: record.contentFormat ?? CONTENT_FORMAT,
+    food: record.food ?? '',
+    tags: record.tags ?? [],
+    category: record.category ?? '',
+    mood: record.mood ?? '',
+    favourite: record.favourite ?? false,
+    pinned: record.pinned ?? false,
+    attachments: record.attachments ?? [],
+  };
 }
 
 const WRITING_PREFS = 'memoirly-writing-prefs';
@@ -59,6 +77,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   const [fontSize, setFontSize] = useState(() => loadWritingPrefs().fontSize);
   const [lineSpacing, setLineSpacing] = useState(() => loadWritingPrefs().lineSpacing);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [restoreRevision, setRestoreRevision] = useState<JournalRevision | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [showWords, setShowWords] = useState(() => loadWritingPrefs().showWords);
   const [saveStatus, setSaveStatus] = useState('Saved');
@@ -214,10 +233,29 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
       pinned: editor.pinned,
       attachments,
     };
+    const editId = editor.id;
+    const before = editId ? inputFromRecord(journal.find((entry) => entry.id === editId)) : null;
     try {
       setSaveStatus('Saving…');
-      if (editor.id) await source.updateEntry(editor.id, input);
-      else await source.createEntry(date, input);
+      let savedId = editId;
+      if (editId) await source.updateEntry(editId, input);
+      else savedId = (await source.createEntry(date, input)).id;
+      // Record only after the durable write succeeded.
+      if (editId && before) {
+        recordAction({
+          label: 'Journal entry updated',
+          undo: async () => { await source.updateEntry(editId, before); refresh(); },
+          redo: async () => { await source.updateEntry(editId, input); refresh(); },
+        });
+      } else if (savedId) {
+        // A creation is reversed by a reversible soft-delete, never a hard delete.
+        let trashKey = '';
+        recordAction({
+          label: 'Journal entry created',
+          undo: async () => { trashKey = await source.moveToTrash(savedId); refresh(); },
+          redo: async () => { await source.restoreFromTrash(trashKey); refresh(); },
+        });
+      }
       setEditor(null);
       setSaveStatus('Saved');
       setMessage('Entry saved.');
@@ -228,6 +266,59 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
     } finally {
       savingRef.current = false;
     }
+  };
+
+  const trashEntry = async (entry: JournalRecord) => {
+    try {
+      let trashKey = await source.moveToTrash(entry.id);
+      recordAction({
+        label: 'Entry deleted',
+        toast: true,
+        targets: [entry.id],
+        undo: async () => { await source.restoreFromTrash(trashKey); refresh(); },
+        // Redo re-applies the soft-delete and refreshes the key for the next undo.
+        redo: async () => { trashKey = await source.moveToTrash(entry.id); refresh(); },
+      });
+      setMessage('Entry moved to trash.');
+      refresh();
+    } catch (error) { setMessage(String(error)); }
+  };
+
+  const restoreEntry = async (item: JournalRecord) => {
+    try {
+      const restored = await source.restoreFromTrash(item.id);
+      let trashKey = item.id;
+      recordAction({
+        label: 'Entry restored',
+        targets: [restored.id],
+        undo: async () => { trashKey = await source.moveToTrash(restored.id); refresh(); },
+        redo: async () => { await source.restoreFromTrash(trashKey); refresh(); },
+      });
+      setMessage('Entry restored.');
+      setTrash([]);
+      refresh();
+    } catch (error) { setMessage(String(error)); }
+  };
+
+  // deprecated: use setRestoreRevision + ConfirmRestoreRevision instead
+
+  const bulkRestoreRevision = async (revision: JournalRevision) => {
+    try {
+      const before = inputFromRecord(journal.find((entry) => entry.id === revision.entry.id));
+      await source.restoreRevision(revision.entry.id, revision.id);
+      recordAction({
+        label: 'Revision restored',
+        undo: async () => {
+          if (before) await source.updateEntry(revision.entry.id, before);
+          refresh();
+        },
+        redo: async () => { await source.restoreRevision(revision.entry.id, revision.id); refresh(); },
+      });
+      setMessage('Revision restored.');
+      setRevisions([]);
+      setRestoreRevision(null);
+      refresh();
+    } catch (error) { setMessage(String(error)); setRestoreRevision(null); }
   };
 
   const removeAttachment = async (item: AttachmentItem, ownerId?: string) => {
@@ -535,7 +626,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
                     <Button onClick={() => { void source.listRevisions(entry.id).then(setRevisions).catch((e) => setMessage(String(e))); }}>History</Button>
                     {isNlpEnabled('related') && <Button onClick={() => runRelated(entry)}>Related memories</Button>}
                     {isNlpEnabled('summaries') && <Button onClick={() => runSummary(entry.content ?? '')}>Summarize</Button>}
-                    <Button className="bg-lavender text-ink" onClick={() => { void source.moveToTrash(entry.id).then(() => { setMessage('Entry moved to trash.'); refresh(); }).catch((e) => setMessage(String(e))); }}>Move to trash</Button>
+                    <Button className="bg-lavender text-ink" onClick={() => void trashEntry(entry)}>Move to trash</Button>
                   </div>
                   {related && relatedForId === entry.id && related.length > 0 && (
                     <div className="mt-3 rounded-xl border border-black/5 bg-lavender/40 p-3 text-sm" data-testid="related-memories">
@@ -560,14 +651,30 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
           <Card className="p-5">
             <h2 className="mb-3 text-xl font-semibold">Revision history</h2>
             <div className="space-y-2">
-              {revisions.map((revision) => (
-                <div key={revision.id} className="flex items-center gap-3 rounded-xl border p-2 text-sm">
-                  <span className="text-muted">{new Date(revision.savedAt).toLocaleString()}</span>
-                  <span className="truncate">{revision.entry.content != null ? revision.entry.content.slice(0, 60) : ''}</span>
-                  <Button onClick={() => { void source.restoreRevision(revision.entry.id, revision.id).then(() => { setMessage('Revision restored.'); setRevisions([]); refresh(); }).catch((e) => setMessage(String(e))); }}>Restore</Button>
-                </div>
-              ))}
+              {revisions.map((revision) => {
+                return (
+                  <div key={revision.id} className="flex items-center gap-3 rounded-xl border p-2 text-sm">
+                    <span className="text-muted">{new Date(revision.savedAt).toLocaleString()}</span>
+                    <span className="truncate ml-3" title={revision.entry.content ?? ''}>
+                      {revision.entry.content?.slice(0, 80) ?? ''}{revision.entry.content && revision.entry.content.length > 80 && '…'}
+                    </span>
+                    <Button
+                      className="bg-lavender text-ink text-xs px-2 py-1 rounded"
+                      onClick={() => setRestoreRevision(revision)}
+                    >
+                      Restore
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
+            {restoreRevision && (
+              <ConfirmRestoreRevision
+                _revision={restoreRevision}
+                onConfirm={() => void bulkRestoreRevision(restoreRevision)}
+                onCancel={() => setRestoreRevision(null)}
+              />
+            )}
           </Card>
         )}
 
@@ -579,7 +686,7 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
               <Fragment key={item.id}>
               <div className="flex items-center gap-3 rounded-xl border p-2 text-sm">
                 <span className="truncate">{item.title != null ? item.title : ''} {item.content != null ? item.content.slice(0, 40) : ''}</span>
-                <Button onClick={() => { void source.restoreFromTrash(item.id).then(() => { setMessage('Entry restored.'); setTrash([]); refresh(); }).catch((e) => setMessage(String(e))); }}>Restore</Button>
+                <Button onClick={() => void restoreEntry(item)}>Restore</Button>
                 <Button className="bg-lavender text-ink" onClick={() => setConfirmPurge(item.id)}>Delete forever</Button>
               </div>
               {confirmPurge === item.id && (
@@ -711,6 +818,19 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
           onDelete={(item) => void removeAttachment(item)}
         />
       )}
+    </div>
+  );
+}
+
+/** Confirmation dialog for restoring a single revision. */
+function ConfirmRestoreRevision({ _revision, onConfirm, onCancel }: { _revision: JournalRevision; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <div className="mt-3 rounded-xl border border-[color:var(--m-info)] bg-[color:var(--m-info-soft)] p-4 text-sm" role="alertdialog" aria-label="Confirm revision restoration">
+      <p>Restore this revision as a new entry? This will create a new revision in the history.</p>
+      <div className="mt-3 flex gap-2">
+        <Button className="bg-info px-3 py-1 text-xs text-on-accent" onClick={onConfirm}>Restore</Button>
+        <Button className="bg-lavender px-3 py-1 text-xs text-ink" onClick={onCancel}>Cancel</Button>
+      </div>
     </div>
   );
 }

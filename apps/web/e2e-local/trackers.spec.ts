@@ -37,7 +37,7 @@ test('local trackers: navigate, save real encrypted mood, persist after reload, 
   await expect(page.getByTestId('tracker-row')).toContainText('happy');
 
   // delete
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByTestId('tracker-row').getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByTestId('tracker-row')).toHaveCount(0);
 });

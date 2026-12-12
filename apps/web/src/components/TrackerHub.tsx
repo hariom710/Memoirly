@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Input, Label } from './ui.js';
 import { watchLockEvents } from '../lib/lock-events.js';
 import { TRACKERS, type TrackerConfig, type TrackerSource, type TrackerValue } from '../lib/trackers.js';
+import { recordAction } from '../lib/action-history.js';
 
 type Status = 'loading' | 'ready' | 'error';
 type RecordRow = { id: string; value: TrackerValue };
@@ -67,6 +68,12 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
           createdAt: original.value.createdAt,
         };
         await source.updateTrackerRecord(editing, config.kind, value);
+        const previous = original.value;
+        recordAction({
+          label: `${config.label} updated`,
+          undo: async () => { await source.updateTrackerRecord(editing!, config.kind, previous); refresh(); },
+          redo: async () => { await source.updateTrackerRecord(editing!, config.kind, value); refresh(); },
+        });
         setMessage(`${config.label} updated.`);
       } else {
         await config.create(source, form);
@@ -79,8 +86,22 @@ export function TrackerHub({ source }: { source: TrackerSource }) {
 
   const edit = (row: RecordRow) => { setEditing(row.id); setForm(config.toForm(row.value)); };
   const remove = async (id: string) => {
-    try { await source.deleteTrackerRecord(id); if (!alive.current) return; setRows((prev) => prev.filter((row) => row.id !== id)); setMessage(`${config.label} deleted.`); setConfirmDelete(null); refresh(); }
-    catch (error) { if (alive.current) setMessage(String(error)); }
+    try {
+      // Reversible encrypted soft-delete: undo restores, redo re-trashes.
+      const trashId = await source.moveTrackerToTrash(id, config.kind);
+      if (!alive.current) return;
+      recordAction({
+        label: `${config.label} deleted`,
+        toast: true,
+        targets: [id],
+        undo: async () => { await source.restoreTrackerFromTrash(trashId); refresh(); },
+        redo: async () => { await source.moveTrackerToTrash(id, config.kind); refresh(); },
+      });
+      setRows((prev) => prev.filter((row) => row.id !== id));
+      setMessage(`${config.label} moved to Recently Deleted.`);
+      setConfirmDelete(null);
+      refresh();
+    } catch (error) { if (alive.current) setMessage(String(error)); }
   };
 
   return (

@@ -67,6 +67,27 @@ export function serverTrackerSource(keys: SessionKeys): TrackerSource {
       }
       throw new Error('Tracker record not found');
     },
+    moveTrackerToTrash: async (id: string, kind: string) => {
+      // Tracker records are ciphertext journal rows; reuse the version-checked
+      // soft-delete contract so no plaintext is written server-side.
+      const current = await api<WireTracker>(`/journal/entries/${id}`);
+      if (current.kind !== kind) throw new Error('Record identity mismatch');
+      await api(`/journal/entries/${id}/trash`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version) },
+        body: '{}',
+      });
+      return id;
+    },
+    restoreTrackerFromTrash: async (trashId: string) => {
+      const current = await api<WireTracker>(`/journal/entries/${trashId}`);
+      await api(`/journal/entries/${trashId}/restore`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version) },
+        body: '{}',
+      });
+      return { id: trashId, kind: current.kind, value: await decrypt<unknown>(current.recordCt) };
+    },
     createMood: (date, mood, intensity, notes) => createValue('mood', date, { date, mood, intensity, notes, createdAt: new Date().toISOString() } as never),
     createHabit: (date, name, recurrence, completed) => createValue('habit', date, { date, name, recurrence, completed, createdAt: new Date().toISOString() } as never),
     createMeal: (date, name, category, timeOfDay, notes) => createValue('meal', date, { date, name, category, timeOfDay, notes, createdAt: new Date().toISOString() } as never),

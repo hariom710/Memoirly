@@ -17,6 +17,28 @@ export interface JournalRevision {
   entry: JournalRecord;
 }
 
+/** A record in Recently Deleted, normalized across server and local modes. */
+export interface UnifiedTrashItem {
+  /** Opaque key accepted by the matching restore/permanent-delete operation. */
+  id: string;
+  kind: 'entry' | 'draft' | 'attachment' | 'collection' | 'capsule' | 'tracker';
+  /** Specific tracker kind (mood, habit, …) when kind is 'tracker'. */
+  trackerKind?: string;
+  /** Safe generic description derived from encrypted record metadata. */
+  title: string;
+  /** Original record date when available. */
+  date?: string;
+  deletedAt: string;
+  /** True when a Time Capsule has not been opened; its content is never exposed. */
+  sealed?: boolean;
+}
+
+/** The eleven tracker kinds, shared by filters and labels. */
+export const TRACKER_KINDS = [
+  'mood', 'habit', 'meal', 'sleep', 'goal', 'gratitude',
+  'dream', 'expense', 'task', 'milestone', 'timeline',
+] as const;
+
 export interface JournalFilters {
   query?: string;
   tag?: string;
@@ -85,6 +107,8 @@ export interface JournalSource {
   listEntries(date?: string): Promise<JournalRecord[]>;
   listDrafts(date?: string): Promise<JournalRecord[]>;
   listTrash(): Promise<JournalRecord[]>;
+  /** All supported recoverable records in one normalized, encrypted-safe view. */
+  listUnifiedTrash(): Promise<UnifiedTrashItem[]>;
   createEntry(date: string, input: NewEntryInput): Promise<JournalRecord>;
   saveDraft(date: string, input: NewEntryInput): Promise<JournalRecord>;
   updateEntry(id: string, patch: Partial<NewEntryInput>): Promise<JournalRecord>;
@@ -92,7 +116,8 @@ export interface JournalSource {
   queryEntries(filters: JournalFilters): Promise<JournalRecord[]>;
   listRevisions(entryId: string): Promise<JournalRevision[]>;
   restoreRevision(entryId: string, revisionId: string): Promise<JournalRecord>;
-  moveToTrash(id: string): Promise<void>;
+  /** Returns the opaque key accepted by restoreFromTrash in this mode. */
+  moveToTrash(id: string): Promise<string>;
   restoreFromTrash(id: string): Promise<JournalRecord>;
   permanentlyDeleteTrash(id: string): Promise<void>;
   wordCount(entry: Entry): number;
@@ -108,12 +133,34 @@ export interface JournalSource {
   listAttachmentTrash(): Promise<Array<{ id: string; deletedAt: string; attachmentId: string; attachment: import('@memoirly/vault').AttachmentValue }>>;
   restoreAttachmentFromTrash(trashId: string): Promise<{ id: string; value: import('@memoirly/vault').AttachmentValue }>;
   permanentlyDeleteAttachmentTrash(trashId: string): Promise<void>;
+  /** Encrypted tracker soft-delete/restore (one shared mechanism for all kinds). */
+  moveTrackerToTrash(id: string, kind: string): Promise<string>;
+  restoreTrackerFromTrash(trashId: string): Promise<{ id: string; kind: string; value: unknown }>;
+  permanentlyDeleteTrackerTrash(trashId: string): Promise<void>;
 }
 
 function asRecord(entry: Entry, fallbackId?: string): JournalRecord {
   const id = entry.id ?? fallbackId;
   if (!id) throw new Error('Legacy entries are only available in the Diary');
   return { ...entry, id, kind: entry.kind === 'draft' ? 'draft' : 'entry' };
+}
+
+/** Map a stored entry's kind to a normalized trash kind. Never reads content. */
+function entryTrashKind(kind: string | undefined): UnifiedTrashItem['kind'] {
+  if (kind === 'collection') return 'collection';
+  if (kind === 'timecapsule') return 'capsule';
+  if (kind === 'draft') return 'draft';
+  return 'entry';
+}
+
+/** Build a safe, generic description from encrypted record metadata only. */
+function safeTrashTitle(kind: UnifiedTrashItem['kind'], date?: string, trackerKind?: string): string {
+  const label = kind === 'collection' ? 'Collection'
+    : kind === 'capsule' ? 'Time Capsule'
+    : kind === 'attachment' ? 'Attachment'
+    : kind === 'draft' ? 'Draft entry'
+    : kind === 'tracker' ? `${trackerKind || 'Tracker'} entry` : 'Journal entry';
+  return date ? `${label} · ${date}` : label;
 }
 
 export function localJournalSource(ds: LocalDataSource): JournalSource {
@@ -127,6 +174,45 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
     listEntries: async (date) => (await ds.listEntries(date)).filter((entry) => entry.id).map((entry) => asRecord(entry)),
     listDrafts: async (date) => (await ds.listDrafts(date)).map((entry) => asRecord(entry)),
     listTrash: async () => (await ds.listTrash()).map((item) => asRecord(item.entry, item.id)),
+    listUnifiedTrash: async () => {
+      const [entries, attachments, trackers] = await Promise.all([
+        ds.listTrash(), ds.listAttachmentTrash(), ds.listTrackerTrash(),
+      ]);
+      const items: UnifiedTrashItem[] = [];
+      for (const row of entries) {
+        const kind = entryTrashKind(row.entry?.kind);
+        const sealed = kind === 'capsule' && !row.entry?.openedAt;
+        items.push({
+          id: row.id,
+          kind,
+          title: row.entry?.title || safeTrashTitle(kind, row.entry?.date),
+          date: row.entry?.date,
+          deletedAt: row.deletedAt,
+          sealed,
+        });
+      }
+      for (const row of attachments) {
+        items.push({
+          id: row.id,
+          kind: 'attachment',
+          title: row.attachment.name || safeTrashTitle('attachment'),
+          date: row.attachment.date,
+          deletedAt: row.deletedAt,
+        });
+      }
+      for (const row of trackers) {
+        const value = row.value as { date?: string } | undefined;
+        items.push({
+          id: row.id,
+          kind: 'tracker',
+          trackerKind: row.trackerKind,
+          title: safeTrashTitle('tracker', value?.date, row.trackerKind),
+          date: value?.date,
+          deletedAt: row.deletedAt,
+        });
+      }
+      return items;
+    },
     createEntry: async (date, input) => asRecord(await ds.createEntry(date, input)),
     saveDraft: async (date, input) => asRecord(await ds.saveDraft(date, input)),
     updateEntry: async (id, patch) => asRecord(await ds.updateEntry(id, patch)),
@@ -144,7 +230,7 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
         entry: asRecord(revision.entry),
       })),
     restoreRevision: async (entryId, revisionId) => asRecord(await ds.restoreRevision(entryId, revisionId)),
-    moveToTrash: async (id) => { await ds.moveToTrash(id); },
+    moveToTrash: async (id) => ds.moveToTrash(id),
     restoreFromTrash: async (id) => asRecord(await ds.restoreFromTrash(id)),
     permanentlyDeleteTrash: async (id) => ds.permanentlyDeleteTrash(id),
     wordCount: (entry) => ds.wordCount(entry),
@@ -165,5 +251,9 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
     listAttachmentTrash: async () => ds.listAttachmentTrash(),
     restoreAttachmentFromTrash: async (trashId) => ds.restoreAttachmentFromTrash(trashId),
     permanentlyDeleteAttachmentTrash: async (trashId) => ds.permanentlyDeleteAttachmentTrash(trashId),
+    /** Phase 4D: shared encrypted tracker trash. */
+    moveTrackerToTrash: async (id, kind) => ds.moveTrackerToTrash(id, kind),
+    restoreTrackerFromTrash: async (trashId) => ds.restoreTrackerFromTrash(trashId),
+    permanentlyDeleteTrackerTrash: async (trashId) => ds.permanentlyDeleteTrackerTrash(trashId),
   };
 }

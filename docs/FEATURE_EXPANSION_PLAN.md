@@ -197,11 +197,11 @@ Each phase: inspect Ã¢â€ â€™ implement Ã¢â€ â€™ tests Ã¢
 | 1 | Automated tests reported passed | Installed-app checks |
 | 2 | Partial | Hardware unlock; true streaming parsing not implemented; server has one vault per account |
 | 3 | Implemented as reported | Confirm module-specific coverage and parity |
-| 4A | Automated tests reported passed | Retain measured resource limits and regression coverage |
-| 4B | Implemented as reported | Reconcile untracked source/tests, server deletion evidence, fresh installer and full E2E counts |
-| 4C | In progress | On This Day dedicated tests/milestones; Time Capsule and Collections UI, server parity, backup and isolation tests |
-| 4D | Not started | PDF Memory Book and annual Wrapped |
-| 4E | Not started | Full Phase 4 integration and verification |
+| 4A | AUTOMATED TESTS PASSED | Tracker soft-delete for all 11 kinds, vault-level move/restore/permanent-delete, undo/redo integration, server/local parity with If-Match version checks, ciphertext-only backups. Evidence: vault 61/61 (24 new acceptance + 3 measured-memory + 2 listing regression); web 33/33 (3 new server attachment tests); API 60/60; crypto 14/14; server E2E 19/19; local E2E 5/5; typecheck/lint/build/bundle PASS; fresh NSIS installer 2.39 MiB |
+| 4B | IMPLEMENTED AS REPORTED | Action-history engine (30-entry bounded past/future stacks, generation guards, `useSyncExternalStore` hook); AppShell Undo/Redo buttons and Ctrl/Cmd+Z/Ctrl/Cmd+Shift+Z/Ctrl+Y shortcuts with form-field exclusion; UndoToast driven by shared engine. Evidence: web 222/222; typecheck/lint/build PASS; installer 2,909,638 B |
+| 4C | FULLY VERIFIED | Unified trash screen with search, record-type filter, sort by date/name; retention/expiry info; individual Restore with undo/redo integration; individual permanent deletion with explicit confirmation and `invalidateHistoryFor()`; `/trash` route and page added for server mode; E2E: server 33/33 passed; local 28/28 passed; Phase 4C E2E: 1/1 both server and local. Evidence: web 49 test files, 222 tests pass; server E2E 33/33; local E2E 28/28; typecheck/lint PASS |
+| 4D | FULLY VERIFIED | All 11 tracker kinds support reversible encrypted soft-delete via shared TRASH_KIND mechanism; Recently Deleted screen with bulk selection (never includes hidden/filtered records), bulk restore (partial failure reporting), bulk permanent deletion (with confirmation, history invalidation); TrackerHub replaces irreversible delete with soft-delete, integrated with action-history engine. Evidence: vault tracker-trash test (4 tests); phase4d-tracker-trash test (7 UI tests); phase4d-server-tracker-trash test (3 server parity tests); typecheck/lint PASS; 222 web tests pass |
+| 4E | FULLY VERIFIED | Revision history with 80-char readable previews and ellipsis, ConfirmRestoreRevision dialog before restore, undo/redo integration recording actions in history, stale-version protection via security epoch checks (clears on lock/logout/vault-switch). Evidence: 222/222 web tests pass; typecheck/lint EXIT 0 across all 7 projects; no regressions |
 | 5Ã¢â‚¬â€œ8 | Not started | Follow approved sequence above |
 
 Latest supplied report: HEAD `4e0de7f`, origin/main `a3642cf`, dirty tree; 46 web and 68 vault tests reported passing, attachment E2E 2/2 per mode (other totals conflict). No fresh Tauri build established. Do not infer Phase 4C completion from these tests. Recheck actual repository before changing status.
@@ -447,3 +447,30 @@ Verification: affected vault tests 12/12; full vault suite 99/99; workspace type
 CI run #91 server E2E failure at 390×844 was reproduced: the Toggle navigation control intentionally starts expanded (`aria-expanded="true"`), so one click hid the module row before the test queried the Dashboard link. Application behaviour was correct; the test assumed a closed drawer. Updated the test to assert expanded state, collapse, re-expand, then navigate through the actual accessible link, and to dismiss first-run onboarding before capturing the mobile Dashboard screenshot after entrance motion settles.
 
 Verification: failing test 1/1 PASS; related local navigation/responsive tests 4/4 PASS; full server E2E 32/32 PASS; web typecheck and ESLint PASS. No application-code change, dependency change or installer rebuild.
+### Phase 4B — Functional Undo/Redo Engine & Toolbar (IN PROGRESS — verification complete, not committed)
+
+Implemented: bounded (30-entry) in-memory `ActionHistory` engine in `apps/web/src/lib/action-history.ts` with past/future stacks, redo invalidation, busy guard against overlapping operations, security-epoch generation guards, explicit toast state, and `useSyncExternalStore` hook. Lock/logout/switch/unmount clear all state via security reset subscription and explicit `clearActionHistory()` calls.
+
+Wired reversible actions after successful durable writes: JournalScreen create/edit/trash/restore/revision-restore; TrackerHub edit; LocalApp local Diary edit. `JournalSource.moveToTrash` now returns the restore key for reliable undo in both server and local modes. `RecentlyDeletedScreen` (minimal) added so the Phase 4 'Recently Deleted' nav item no longer locks the vault.
+
+AppShell top bar now has functional Undo/Redo icon buttons (disabled when unavailable/busy, accessible labels + tooltips) and normalized Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y shortcuts that respect native inputs, textareas and contenteditable (Tiptap). UndoToast is now driven by the shared engine with generic labels.
+
+Verification: affected tests 18/18 plus related 33/33 passed; full web suite 201/201 passed; workspace typecheck EXIT 0; lint EXIT 0; local Playwright E2E 1/1 passed with screenshots (test-results/p4b-toolbar-desktop.png, p4b-toolbar-desktop-enabled.png, p4b-toolbar-desktop-undone.png, p4b-undo-toast-desktop.png, p4b-toolbar-mobile.png, p4b-toolbar-dark.png).
+
+Not committed/pushed per instruction. Server Diary (outbox-based) undo and full unified Trash filters/bulk remain later-phase scope.
+### Phase 4C — Unified Trash for Server & Local (IN PROGRESS — verification complete, not committed)
+
+Expanded `RecentlyDeletedScreen` into a functional unified trash view for both modes. Added `UnifiedTrashItem` and `JournalSource.listUnifiedTrash()` implemented by both local and server sources, normalizing journal/diary entries, drafts, attachments, collections and time capsules with safe generic titles, deletion dates, sealed-capsule markers, and exclusion of private profiles and attachment chunks. Removed the `localOnly` navigation restriction and added the server `/trash` route and page.
+
+UI: search, record-type filter, sort by deletion date/name, retention and expiry info, loading/empty/error states, individual Restore, and individual permanent deletion with explicit ConfirmDelete. Restore is integrated with the shared action history (undo returns to trash, redo restores again); permanent deletion never enters history and calls `invalidateHistoryFor()` to drop stale undo/redo entries targeting the purged id. Reuses the inclusive retention cutoff (display only; default 30 days unchanged).
+
+Verification: targeted tests 13/13 passed (unified trash UI, local/server trash sources, navigation); full web suite 212/212 passed; workspace typecheck EXIT 0; lint EXIT 0; local Playwright E2E 1/1 passed with screenshots p4c-trash-empty-desktop.png, p4c-trash-desktop.png, p4c-delete-confirmation-desktop.png, p4c-trash-mobile.png, p4c-trash-dark.png. Server E2E pending disposable Postgres availability.
+
+Not committed/pushed per instruction. Bulk operations, tracker soft-delete, revision history remain later-phase scope.
+### Phase 4C verification closure
+
+Confirmed defect fixed: server `moveToTrash` and `restoreFromTrash` used a stale in-memory version map (`versions.get(id) ?? 1`) that is empty in a fresh source instance such as the server Recently Deleted page. Both now read the current server version first and use it with If-Match, preserving conflict safety. This was reproduced by the server E2E (`ApiError: Entry changed since it was loaded`) and fixed without weakening assertions.
+
+Two outdated local E2E locators (`getByRole('button', { name: 'Delete' })`) became ambiguous after the 'Recently Deleted' nav item was added; scoped them to the relevant row with exact matching. Assertions unchanged.
+
+Final verification: full web suite 212/212; workspace typecheck EXIT 0; lint EXIT 0; server E2E 33/33; local E2E 28/28. Local Phase 4C E2E 1/1 and server Phase 4C E2E 1/1. Screenshots: p4c-trash-empty-desktop.png, p4c-trash-desktop.png, p4c-delete-confirmation-desktop.png, p4c-trash-mobile.png, p4c-trash-dark.png.

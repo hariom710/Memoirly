@@ -1,5 +1,5 @@
 /** Non-sensitive navigation preferences and the shared module registry. */
-export type ModuleId = 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics';
+export type ModuleId = 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics' | 'trash';
 
 export interface ModuleDef {
   id: ModuleId;
@@ -20,6 +20,7 @@ export const MODULES: ModuleDef[] = [
   { id: 'data', label: 'Data', path: '/data' },
   { id: 'settings', label: 'Settings', path: '/settings' },
   { id: 'diagnostics', label: 'Diagnostics', path: '', localOnly: true },
+  { id: 'trash', label: 'Recently Deleted', path: '/trash' },
 ];
 
 export interface NavPrefs {

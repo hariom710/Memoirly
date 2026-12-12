@@ -456,6 +456,50 @@ export class Vault {
     await this.store.deleteRecord(id);
   }
 
+  /** Encrypted, reversible soft-delete for any tracker kind. The original
+   * id, value and timestamps are preserved inside an encrypted TRASH record. */
+  async moveTrackerToTrash(id: string, kind: string): Promise<string> {
+    this.unlocked();
+    const value = (await this.readAny<unknown>(id, [kind])).value;
+    const trashId = await this.v2Id(TRASH_KIND);
+    await this.putV2(trashId, TRASH_KIND, {
+      kind: TRASH_KIND,
+      trackerId: id,
+      trackerKind: kind,
+      deletedAt: new Date().toISOString(),
+      value,
+    });
+    await this.store.deleteRecord(id);
+    return trashId;
+  }
+
+  /** All soft-deleted tracker records, one shared mechanism for all 11 kinds. */
+  async listTrackerTrash(): Promise<Array<{ id: string; deletedAt: string; trackerId: string; trackerKind: string; value: unknown }>> {
+    const rows = await this.allOfKind<{ trackerId?: string; trackerKind?: string; deletedAt: string; value?: unknown }>(TRASH_KIND);
+    return rows
+      .filter((row) => !!row.value.trackerId)
+      .map((row) => ({
+        id: row.id,
+        deletedAt: row.value.deletedAt,
+        trackerId: row.value.trackerId!,
+        trackerKind: row.value.trackerKind!,
+        value: row.value.value,
+      }));
+  }
+
+  /** Restore a soft-deleted tracker without overwriting an existing record. */
+  async restoreTrackerFromTrash(trashId: string): Promise<{ id: string; kind: string; value: unknown }> {
+    const item = (await this.readAny<{ trackerId: string; trackerKind: string; value: unknown }>(trashId, [TRASH_KIND])).value;
+    if (await this.store.getRecord(item.trackerId)) throw new Error('Record already exists; cannot restore over a newer record');
+    await this.putV2(item.trackerId, item.trackerKind, item.value);
+    await this.store.deleteRecord(trashId);
+    return { id: item.trackerId, kind: item.trackerKind, value: item.value };
+  }
+
+  async permanentlyDeleteTrackerTrash(trashId: string): Promise<void> {
+    await this.store.deleteRecord(trashId);
+  }
+
   async createMood(date: string, mood: string, intensity?: number, notes?: string): Promise<{ id: string; kind: 'mood'; value: MoodValue }> {
     const entry: { id: string; kind: 'mood'; value: MoodValue } = {
       id: await this.v2Id(MOOD_KIND),

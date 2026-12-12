@@ -15,6 +15,7 @@ import { JournalScreen } from '../components/JournalScreen.js';
 import { TrackerHub } from '../components/TrackerHub.js';
 import { TimeCapsuleScreen } from '../components/TimeCapsuleScreen.js';
 import { CollectionsScreen } from '../components/CollectionsScreen.js';
+import { RecentlyDeletedScreen } from '../components/RecentlyDeletedScreen.js';
 import { DashboardScreen } from '../components/DashboardScreen.js';
 import { AppearanceSettings } from '../components/AppearanceSettings.js';
 import { NlpSettings } from '../components/NlpSettings.js';
@@ -31,16 +32,17 @@ import { localJournalSource } from '../lib/journal-source.js';
 import { addVaultId, listVaultAliases, listVaultIds, removeVaultId, setVaultAlias } from '../lib/vault-registry.js';
 import type { BackupPreview, Entry } from '@memoirly/vault';
 import { runStoreContract } from '@memoirly/vault';
+import { clearActionHistory, recordAction } from '../lib/action-history.js';
 
-type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'reset' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics';
+type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'reset' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics' | 'trash';
 type SaveStatus = 'Saved' | 'Saving…' | 'Error';
 
 /** Every screen that holds decrypted vault state is subject to auto-lock. */
-const UNLOCKED_SCREENS: Screen[] = ['proof', 'dashboard', 'diary', 'journal', 'trackers', 'capsules', 'collections', 'data', 'settings', 'diagnostics'];
+const UNLOCKED_SCREENS: Screen[] = ['proof', 'dashboard', 'diary', 'journal', 'trackers', 'capsules', 'collections', 'data', 'settings', 'diagnostics', 'trash'];
 const SCREEN_MODULE: Partial<Record<Screen, ModuleId>> = {
   dashboard: 'dashboard', diary: 'diary', journal: 'journal', trackers: 'trackers',
   capsules: 'capsules', collections: 'collections', data: 'data', settings: 'settings',
-  diagnostics: 'diagnostics',
+  diagnostics: 'diagnostics', trash: 'trash',
 };
 const IDLE_WAIT_MS = 2000;
 
@@ -118,6 +120,8 @@ export function LocalApp({
   const foodRef = useRef(food);
   contentRef.current = content;
   foodRef.current = food;
+  // Last durably written diary value, used to invert diary edits on undo.
+  const diarySaved = useRef<{ date: string; content: string; food: string }>({ date, content: '', food: '' });
   const skipNextSave = useRef(false);
   const unlockingRef = useRef(false);
   const lockBusyRef = useRef(false);
@@ -141,6 +145,7 @@ export function LocalApp({
     const gen = ++securityGen.current;
     clearTransient();
     announceSecurityReset();
+    clearActionHistory();
     return gen;
   };
 
@@ -218,6 +223,7 @@ export function LocalApp({
         setContent(loadedContent);
         setFood(loadedFood);
       }
+      diarySaved.current = { date, content: loadedContent, food: loadedFood };
       setStatus('Saved');
     }).catch((error) => { if (active && isCurrent(gen)) { setStatus('Error'); setMessage(String(error)); } });
     return () => { active = false; };
@@ -230,10 +236,39 @@ export function LocalApp({
       return;
     }
     const gen = securityGen.current;
+    const writeDate = date;
+    const writeContent = content;
+    const writeFood = food;
+    const before = { ...diarySaved.current };
     const timer = window.setTimeout(() => {
       setStatus('Saving…');
-      ds.writeEntry(date, content, food)
-        .then(() => { if (isCurrent(gen)) setStatus('Saved'); })
+      ds.writeEntry(writeDate, writeContent, writeFood)
+        .then(() => {
+          if (!isCurrent(gen)) return;
+          setStatus('Saved');
+          // Record only after the durable write succeeded.
+          if (before.content !== writeContent || before.food !== writeFood) {
+            const after = { date: writeDate, content: writeContent, food: writeFood };
+            const previous = before;
+            const activeDs = ds;
+            recordAction({
+              label: 'Diary entry updated',
+              undo: async () => {
+                await activeDs.writeEntry(previous.date, previous.content, previous.food);
+                skipNextSave.current = true;
+                setDate(previous.date); setContent(previous.content); setFood(previous.food);
+                diarySaved.current = previous;
+              },
+              redo: async () => {
+                await activeDs.writeEntry(after.date, after.content, after.food);
+                skipNextSave.current = true;
+                setDate(after.date); setContent(after.content); setFood(after.food);
+                diarySaved.current = after;
+              },
+            });
+            diarySaved.current = after;
+          }
+        })
         .catch((error) => { if (isCurrent(gen)) { setStatus('Error'); setMessage(String(error)); } });
     }, 800);
     return () => window.clearTimeout(timer);
@@ -561,6 +596,7 @@ export function LocalApp({
           {screen === 'trackers' && <TrackerHub source={ds} />}
           {screen === 'capsules' && <TimeCapsuleScreen source={ds} journalSource={journalSource} />}
           {screen === 'collections' && <CollectionsScreen source={ds} />}
+          {screen === 'trash' && <RecentlyDeletedScreen source={journalSource} />}
           {screen === 'data' && <DataPortabilityScreen source={journalSource} />}
           {screen === 'settings' && (
             <div className="space-y-6">
