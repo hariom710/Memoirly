@@ -42,7 +42,7 @@ test('register, write, logout, login, decrypt, change password, login again', as
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
   await page.getByRole('link', { name: 'Diary', exact: true }).click();
-  await expect(page.getByLabel('Diary entry')).toHaveValue('A private memoir line');
+  await expect(page.getByLabel('Diary entry')).toHaveText('A private memoir line');
 
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByLabel('Current password').fill(password);
@@ -56,7 +56,7 @@ test('register, write, logout, login, decrypt, change password, login again', as
   await page.getByLabel('Password', { exact: true }).fill('a-new-e2e-password-456');
   await page.getByRole('button', { name: 'Unlock your memories' }).click();
   await page.getByRole('link', { name: 'Diary', exact: true }).click();
-  await expect(page.getByLabel('Diary entry')).toHaveValue('A private memoir line');
+  await expect(page.getByLabel('Diary entry')).toHaveText('A private memoir line');
 });
 
 test('recovery-key login decrypts an existing entry', async ({ page }) => {
@@ -77,7 +77,7 @@ test('recovery-key login decrypts an existing entry', async ({ page }) => {
   await page.getByLabel('Confirm new password').fill(nextPassword);
   await page.getByRole('button', { name: 'Set new password' }).click();
   await page.getByRole('link', { name: 'Diary', exact: true }).click();
-  await expect(page.getByLabel('Diary entry')).toHaveValue('recovered by key');
+  await expect(page.getByLabel('Diary entry')).toHaveText('recovered by key');
 });
 
 test('surfaces a version conflict warning', async ({ page }) => {

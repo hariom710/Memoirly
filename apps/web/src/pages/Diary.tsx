@@ -2,7 +2,7 @@ import { FORMAT_VERSION } from '@memoirly/crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { parseISO } from 'date-fns';
 import { CalendarDays, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
 import { Button, ConfirmDelete } from '../components/ui.js';
@@ -13,6 +13,17 @@ import { dateKey, displayDate, monthLabel } from '../lib/date.js';
 import { canApplyServerContent } from '../lib/draft.js';
 import { clearWrite, markConflicted, mergeBoth, pendingWrites, queueWrite, rowsToFlush, type PendingWrite } from '../lib/outbox.js';
 import { useSession } from '../lib/session.js';
+import { serverJournalSource } from '../lib/server-journal-source.js';
+import { copyAttachmentsToDate } from '../lib/attachments.js';
+import { duplicateDiaryEntry } from '../lib/entry-duplication.js';
+import { recordAction } from '../lib/action-history.js';
+import { EntryAttachments } from '../components/EntryAttachments.js';
+import { RichTextEditor } from '../components/RichTextEditor.js';
+import { readableStats } from '../lib/analytics.js';
+import { getSecurityEpoch, useSecurityEpoch } from '../lib/lock-events.js';
+import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
+import { DiaryBrowse } from '../components/DiaryBrowse.js';
+import { EMPTY_DIARY_META, loadDiaryMeta, saveDiaryMeta, type DiaryMeta } from '../lib/diary-meta.js';
 
 interface Entry {
   date: string;
@@ -50,6 +61,7 @@ export default function Diary() {
   const username = useSession((state) => state.username);
   const selectedDate = useSession((state) => state.selectedDate);
   const selectDate = useSession((state) => state.selectDate);
+  const source = useMemo(() => (keys ? serverJournalSource(keys) : null), [keys]);
 
   const [draft, setDraft] = useState(emptyDraft);
   const [version, setVersion] = useState(0);
@@ -58,12 +70,103 @@ export default function Diary() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
   const [viewMonth, setViewMonth] = useState(() => parseISO(selectedDate));
+  const [duplicateDate, setDuplicateDate] = useState<string>('');
+  const [isDuplicating, setIsDuplicating] = useState(false);
+  const [showBrowse, setShowBrowse] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'Saving' | 'Saved' | 'Unsaved' | 'Offline' | 'Conflict' | 'Failed'>('Saved');
+  const [focusMode, setFocusMode] = useState(false);
+  const [navGuard, setNavGuard] = useState<string | null>(null);
+  const [draftResume, setDraftResume] = useState<{ content: string; food: string } | null>(null);
+  const [templates, setTemplates] = useState<JournalTemplate[]>([...BUILT_IN_TEMPLATES]);
+  const [duplicateCopy, setDuplicateCopy] = useState<{ date: string; content: string } | null>(null);
+  const [meta, setMeta] = useState<DiaryMeta>({ ...EMPTY_DIARY_META });
+  const metaTouched = useRef(false);
+  const securityEpoch = useSecurityEpoch();
+  const epochAtMount = useRef(securityEpoch);
+  const stats = useMemo(() => readableStats(draft.content), [draft.content]);
   const lastSaved = useRef<string>(JSON.stringify(emptyDraft));
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const draftDateRef = useRef(selectedDate);
   const conflictRef = useRef<ConflictState | null>(null);
   conflictRef.current = conflict;
+
+  // Lock, logout or vault switch clears every decrypted value held by this screen.
+  useEffect(() => {
+    if (epochAtMount.current === securityEpoch) return;
+    setDraft(emptyDraft);
+    setNotice('');
+    setConflict(null);
+    setVersion(0);
+    setDuplicateDate('');
+    setFocusMode(false);
+    setNavGuard(null);
+    setDraftResume(null);
+    setMeta({ ...EMPTY_DIARY_META });
+    metaTouched.current = false;
+    setSaveStatus('Saved');
+    lastSaved.current = JSON.stringify(emptyDraft);
+  }, [securityEpoch]);
+
+  // Metadata is encrypted in a draft record, never in plaintext or in journal browsing.
+  useEffect(() => {
+    if (!source) return;
+    let cancelled = false;
+    void loadDiaryMeta(source, selectedDate).then((loaded) => { if (!cancelled) setMeta(loaded); });
+    return () => { cancelled = true; };
+  }, [source, selectedDate, securityEpoch]);
+
+  useEffect(() => {
+    if (!source || !loaded || !metaTouched.current) return;
+    const timer = setTimeout(() => void saveDiaryMeta(source, selectedDate, meta).catch(() => {}), 500);
+    return () => clearTimeout(timer);
+  }, [source, selectedDate, meta, loaded]);
+
+  // Escape exits focus mode without touching the editor state.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && focusMode) { event.preventDefault(); setFocusMode(false); }
+      if (event.key.toLowerCase() === 'f' && (event.ctrlKey || event.metaKey) && event.shiftKey) {
+        const target = event.target as HTMLElement;
+        if (target.closest('input, textarea, [contenteditable="true"]')) return;
+        event.preventDefault();
+        setFocusMode((current) => !current);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusMode]);
+
+  // Templates come from the same encrypted source used by Journal; no second system.
+  useEffect(() => {
+    if (!source) return;
+    void source.templates.list().then((custom) => setTemplates([...BUILT_IN_TEMPLATES, ...custom])).catch(() => {});
+  }, [source, securityEpoch]);
+
+  // Offer explicit resume/discard for a durable encrypted outbox draft.
+  useEffect(() => {
+    if (!keys || !loaded) return;
+    let cancelled = false;
+    void pendingWrites().then(async (rows) => {
+      const row = rows.find((write) => write.date === selectedDate);
+      if (!row || cancelled) return;
+      try {
+        const content = await decryptString(keys.content, row.contentCt);
+        const food = row.foodCt ? await decryptString(keys.food, row.foodCt) : '';
+        if (!cancelled) setDraftResume({ content, food });
+      } catch { /* undecryptable draft is never surfaced */ }
+    });
+    return () => { cancelled = true; };
+  }, [keys, loaded, selectedDate]);
+
+  // Warn before leaving the page with unsaved text.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (JSON.stringify(draftRef.current) !== lastSaved.current) { event.preventDefault(); event.returnValue = ''; }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
 
   const datesQuery = useQuery({
     queryKey: ['dates'],
@@ -190,6 +293,9 @@ export default function Diary() {
 
   const saveNow = useCallback(async () => {
     if (!keys) return;
+    const epoch = getSecurityEpoch();
+    const current = () => getSecurityEpoch() === epoch;
+    setSaveStatus('Saving');
     const date = selectedDate;
     // While a conflict is open for this date the editor is locked, nothing is written.
     if (conflictRef.current && conflictRef.current.date === date) return;
@@ -224,6 +330,7 @@ export default function Diary() {
           queryClient.setQueryData(['dates'], { dates: [...existing.dates, date] });
         }
         setNotice('Saved offline. It will sync when you reconnect.');
+        if (current()) setSaveStatus('Offline');
         return;
       }
       // Version conflict: snapshot the server, freeze my version in the outbox, ask the user.
@@ -234,6 +341,7 @@ export default function Diary() {
         // Network died while snapshotting — keep it pending; the flush will classify it later.
         await queueWrite({ date, ...payload, version: version || undefined });
         setNotice('Saved offline. It will sync when you reconnect.');
+        if (current()) setSaveStatus('Offline');
         return;
       }
       const serverContent = server
@@ -259,6 +367,7 @@ export default function Diary() {
         serverVersion: server?.version ?? 0,
       });
       setNotice(KEPT_NOTICE);
+      if (current()) setSaveStatus('Conflict');
       void queryClient.invalidateQueries({ queryKey: ['dates'] });
     }
   }, [keys, draft, selectedDate, version, queryClient, username]);
@@ -268,6 +377,10 @@ export default function Diary() {
     const timer = setTimeout(() => void saveNow(), 800);
     return () => clearTimeout(timer);
   }, [draft, loaded, saveNow]);
+
+  useEffect(() => {
+    if (loaded && JSON.stringify(draft) !== lastSaved.current) setSaveStatus('Unsaved');
+  }, [draft, loaded]);
 
   // A conflict found while flushing must open the UI directly: the refetch that
   // follows returns the same entry, so react-query's structural sharing does not
@@ -502,12 +615,75 @@ export default function Diary() {
     },
   });
 
+  // --- Entry duplication (shared Undo/Redo, independent attachment ownership) ---
+
+  const handleDuplicateEntry = async (targetDate: string) => {
+    setIsDuplicating(true);
+    try {
+      const { payload, copiedAttachmentIds } = await duplicateDiaryEntry({
+        source, keys, fromDate: selectedDate, toDate: targetDate,
+        content: draft.content, food: draft.food, formatVersion: FORMAT_VERSION,
+        fetchEntry: fetchEntryOrNull,
+        writeEntry: (date, payload) => put<Entry>(`/entries/${date}`, payload, undefined),
+        deleteEntry: (date) => api(`/entries/${date}`, { method: 'DELETE' }),
+      });
+
+      recordAction({
+        label: 'Duplicated entry',
+        undo: async () => {
+          await api(`/entries/${targetDate}`, { method: 'DELETE' });
+          for (const id of copiedAttachmentIds) await source?.moveAttachmentToTrash(id).catch(() => {});
+          setNotice('Undo: duplicate removed.');
+        },
+        redo: async () => {
+          await put<Entry>(`/entries/${targetDate}`, payload, undefined);
+          if (source) await copyAttachmentsToDate(source, selectedDate, targetDate);
+          setNotice('Redo: duplicate restored.');
+        },
+        toast: true,
+      });
+
+      setDuplicateDate('');
+      setNotice(`Duplicated entry saved for ${displayDate(targetDate)}.`);
+      void queryClient.invalidateQueries({ queryKey: ['dates'] });
+    } catch (cause) {
+      setNotice(`Failed to duplicate entry: ${String(cause)}`);
+    } finally {
+      setIsDuplicating(false);
+    }
+  };
+
+  const handleDuplicateClick = () => {
+    if (duplicateDate === '') setDuplicateDate(selectedDate);
+    else setDuplicateCopy({ date: duplicateDate, content: draft.content });
+  };
+
+  const confirmDuplicateCopy = async () => {
+    if (!duplicateCopy) return;
+    const original = draft.content;
+    setDraft((current) => ({ ...current, content: duplicateCopy.content }));
+    await handleDuplicateEntry(duplicateCopy.date);
+    setDraft((current) => ({ ...current, content: original }));
+    setDuplicateCopy(null);
+  };
+
   const writtenDays = (datesQuery.data?.dates ?? []).map((date) => parseISO(date));
   const status = queryClient.getQueryData<{ dates: string[] }>(['dates'])?.dates ?? [];
   const conflictHere = !!conflict && conflict.date === selectedDate;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[380px_1fr]">
+      <div className="col-span-full flex flex-wrap gap-2" role="group" aria-label="Diary mode" data-testid="diary-mode-switcher">
+        <Button className={`m-press min-h-11 ${showBrowse ? 'bg-surface2 text-ink hover:bg-lavender/70' : 'bg-brand text-on-accent'}`} aria-pressed={!showBrowse} onClick={() => setShowBrowse(false)}>Day</Button>
+        <Button className={showBrowse ? 'bg-brand text-on-accent' : 'bg-lavender text-ink'} aria-pressed={showBrowse} onClick={() => setShowBrowse(true)}>Browse all entries</Button>
+      </div>
+      {showBrowse && source && (
+        <div className="col-span-full">
+          <DiaryBrowse source={source} onOpenDate={(date) => { selectDate(date); setShowBrowse(false); }} />
+        </div>
+      )}
+      {!showBrowse && (
+      <>
       <section className="m-card p-6">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="m-title flex items-center gap-2">
@@ -523,7 +699,10 @@ export default function Diary() {
           onMonthChange={setViewMonth}
           onSelect={(date) => {
             if (!date) return;
-            void saveNow().then(() => selectDate(dateKey(date)));
+            const target = dateKey(date);
+            if (target === selectedDate) return;
+            if (JSON.stringify(draftRef.current) !== lastSaved.current) { setNavGuard(target); return; }
+            void saveNow().then(() => selectDate(target));
           }}
           modifiers={{ written: writtenDays }}
           modifiersClassNames={{ written: 'bg-lavender text-ink font-semibold ring-1 ring-brand/60' }}
@@ -603,24 +782,128 @@ export default function Diary() {
         )}
         <input
           aria-label="Food log"
-          className="mb-4 w-full rounded-xl border border-black/5 bg-paper px-4 py-3 outline-none focus:border-brand disabled:bg-black/5"
+          className="m-writing-surface mb-4 w-full px-4 py-3 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-60"
           placeholder="What did you eat today?"
           value={draft.food}
           disabled={conflictHere}
           onChange={(event) => setDraft((current) => ({ ...current, food: event.target.value }))}
         />
-        <textarea
-          aria-label="Diary entry"
-          className="h-[46vh] w-full resize-none rounded-xl border border-black/5 bg-paper p-4 outline-none focus:border-brand disabled:bg-black/5"
-          placeholder="Capture a thought, preserve a memory…"
+        <div className="mb-3 grid gap-2 sm:grid-cols-2" data-testid="diary-metadata">
+          <label className="text-xs text-muted">Title
+            <input aria-label="Entry title" className="m-writing-surface mt-1 w-full px-3 py-2 text-sm" value={meta.title} onChange={(event) => { metaTouched.current = true; setMeta({ ...meta, title: event.target.value }); }} />
+          </label>
+          <label className="text-xs text-muted">Tags (comma separated)
+            <input aria-label="Entry tags" className="m-writing-surface mt-1 w-full px-3 py-2 text-sm" value={meta.tags.join(', ')} onChange={(event) => { metaTouched.current = true; setMeta({ ...meta, tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean) }); }} />
+          </label>
+          <label className="text-xs text-muted">Category
+            <input aria-label="Entry category" className="m-writing-surface mt-1 w-full px-3 py-2 text-sm" value={meta.category} onChange={(event) => { metaTouched.current = true; setMeta({ ...meta, category: event.target.value }); }} />
+          </label>
+          <label className="text-xs text-muted">Mood
+            <input aria-label="Entry mood" className="m-writing-surface mt-1 w-full px-3 py-2 text-sm" value={meta.mood} onChange={(event) => { metaTouched.current = true; setMeta({ ...meta, mood: event.target.value }); }} />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={meta.favourite} onChange={(event) => { metaTouched.current = true; setMeta({ ...meta, favourite: event.target.checked }); }} /> Favourite</label>
+          <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={meta.pinned} onChange={(event) => { metaTouched.current = true; setMeta({ ...meta, pinned: event.target.checked }); }} /> Pinned</label>
+        </div>
+        <label className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted" htmlFor="diary-template">
+          Template
+          <select
+            id="diary-template"
+            aria-label="Apply template"
+            className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm text-ink"
+            value=""
+            onChange={(event) => {
+              const template = templates.find((item) => item.id === event.target.value);
+              if (!template) return;
+              setDraft((current) => ({ ...current, content: template.body }));
+              setNotice(`Template “${template.name}” loaded. Edit it before saving.`);
+            }}
+          >
+            <option value="">Choose a template…</option>
+            {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+          </select>
+        </label>
+        <RichTextEditor
           value={draft.content}
-          disabled={conflictHere}
-          onChange={(event) => setDraft((current) => ({ ...current, content: event.target.value }))}
+          onChange={(content) => setDraft((current) => ({ ...current, content }))}
+          label="Diary entry"
         />
-        <p className="mt-2 text-sm text-muted">
-          {notice || (loaded ? 'Autosaves 0.8s after you stop typing.' : 'Decrypting…')}
+        <p className="mt-2 text-sm text-muted" role="status" aria-live="polite">
+          {notice || (loaded ? `Autosaves 0.8s after you stop typing · ${saveStatus}` : 'Decrypting…')}
         </p>
+        <p className="mt-1 text-xs text-muted tabular-nums" data-testid="diary-stats">
+          {stats.words} words · {stats.characters} characters · {stats.minutes} min read
+        </p>
+        <Button className="bg-lavender text-ink" aria-pressed={focusMode} onClick={() => setFocusMode((current) => !current)}>
+          {focusMode ? 'Exit focus mode (Esc)' : 'Focus mode (Ctrl+Shift+F)'}
+        </Button>
+        {draftResume && (
+          <div className="m-notice mt-3 flex flex-wrap items-center gap-2 p-3" role="status">
+            <span className="text-sm">A saved draft exists for this date.</span>
+            <Button onClick={() => { setDraft(draftResume); setDraftResume(null); }}>Resume draft</Button>
+            <Button className="bg-lavender text-ink" onClick={async () => { await clearWrite(selectedDate); setDraftResume(null); }}>Discard draft</Button>
+          </div>
+        )}
+        {navGuard && (
+          <div className="m-notice mt-3 flex flex-wrap items-center gap-2 p-3" role="alertdialog" aria-label="Unsaved changes">
+            <span className="text-sm">You have unsaved changes. Save before opening {displayDate(navGuard)}?</span>
+            <Button onClick={async () => { await saveNow(); setNavGuard(null); selectDate(navGuard); }}>Save and continue</Button>
+            <Button className="bg-lavender text-ink" onClick={() => { setDraft(emptyDraft); lastSaved.current = JSON.stringify(emptyDraft); setNavGuard(null); selectDate(navGuard!); }}>Discard and continue</Button>
+            <Button className="bg-lavender text-ink" onClick={() => setNavGuard(null)}>Stay</Button>
+          </div>
+        )}
+        {duplicateCopy && (
+          <div className="m-glass fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="Edit duplicate before saving">
+            <div className="m-card w-full max-w-2xl p-6">
+              <h3 className="m-title mb-3">Edit copy before saving</h3>
+              <p className="mb-3 text-xs text-muted">Target date: {displayDate(duplicateCopy.date)}</p>
+              <textarea
+                aria-label="Duplicate entry content"
+                className="m-writing-surface h-48 w-full p-4"
+                value={duplicateCopy.content}
+                onChange={(event) => setDuplicateCopy({ ...duplicateCopy, content: event.target.value })}
+              />
+              <div className="mt-4 flex gap-2">
+                <Button onClick={() => void confirmDuplicateCopy()}>Save duplicate</Button>
+                <Button className="bg-lavender text-ink" onClick={() => setDuplicateCopy(null)}>Cancel</Button>
+              </div>
+            </div>
+          </div>
+        )}
+        {focusMode && (
+          <div className="m-glass fixed inset-0 z-50 flex flex-col items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="Focus writing mode">
+            <div className="m-card w-full max-w-4xl p-6">
+              <RichTextEditor
+                value={draft.content}
+                onChange={(content) => setDraft((current) => ({ ...current, content }))}
+                label="Diary entry (focus mode)"
+              />
+              <Button className="mt-4" onClick={() => setFocusMode(false)}>Done (Esc)</Button>
+            </div>
+          </div>
+        )}
+        {source && <EntryAttachments source={source} date={selectedDate} disabled={conflictHere} />}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button onClick={handleDuplicateClick} className="bg-lavender text-ink" disabled={isDuplicating}>
+            {duplicateDate === '' ? 'Duplicate Entry' : 'Save Duplicate'}
+          </Button>
+          {duplicateDate !== '' && (
+            <>
+              <label className="text-xs text-muted" htmlFor="duplicate-date">Target date</label>
+              <input
+                id="duplicate-date"
+                aria-label="Duplicate entry target date"
+                className="rounded-xl border px-3 py-2 text-sm"
+                value={duplicateDate}
+                onChange={(event) => setDuplicateDate(event.target.value)}
+                disabled={isDuplicating}
+              />
+              <Button className="bg-brand text-ink" onClick={() => setDuplicateDate('')} disabled={isDuplicating}>Cancel</Button>
+            </>
+          )}
+        </div>
       </section>
+      </>
+      )}
     </div>
   );
 }

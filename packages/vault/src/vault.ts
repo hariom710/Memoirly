@@ -381,6 +381,15 @@ export class Vault {
   async restoreRevision(entryId: string, revisionId: string): Promise<Entry> {
     const revision = (await this.readAny<{ entry: Entry }>(revisionId, [REVISION_KIND])).value;
     if (revision.entry?.id !== entryId) throw new Error('Revision does not belong to this entry');
+    // Preserve the newer current record as a revision before restoring.
+    const current = (await this.readAny<Entry>(entryId, [ENTRY_KIND])).value;
+    const snapshotId = await this.v2Id(REVISION_KIND);
+    await this.putV2(snapshotId, REVISION_KIND, {
+      kind: REVISION_KIND,
+      entryId,
+      savedAt: new Date().toISOString(),
+      entry: current,
+    });
     const restored: Entry = { ...revision.entry, updatedAt: new Date().toISOString() };
     await this.putV2(entryId, ENTRY_KIND, restored);
     return restored;
@@ -908,6 +917,15 @@ export class Vault {
     const bound: AttachmentValue = { ...value, chunkCount, contentHash };
     await this.putV2(attachmentId, ATTACHMENT_KIND, bound);
     return bound;
+  }
+
+  /** Renames only the encrypted manifest name; chunk bytes, AAD and hashes are untouched. */
+  async renameAttachment(attachmentId: string, name: string): Promise<{ id: string; value: AttachmentValue }> {
+    if (typeof name !== 'string' || !name.trim()) throw new Error('Invalid attachment name');
+    const { value } = await this.getAttachment(attachmentId);
+    const renamed: AttachmentValue = { ...value, name: name.trim() };
+    await this.putV2(attachmentId, ATTACHMENT_KIND, renamed);
+    return { id: attachmentId, value: renamed };
   }
 
   async createChunk(

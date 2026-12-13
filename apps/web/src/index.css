@@ -335,6 +335,38 @@ h2 { font-weight: 600; line-height: 1.15; }
   border-radius: 1rem;
 }
 
+/* Phase 5F: calm writing surfaces, quiet cards and comfortable touch targets. */
+.m-writing-surface {
+  background: var(--m-paper);
+  border: 1px solid var(--m-field-border, var(--m-border));
+  border-radius: 1.25rem;
+  line-height: 1.7;
+  font-size: 1rem;
+  transition: border-color 180ms var(--m-ease), box-shadow 180ms var(--m-ease);
+}
+.m-writing-surface:focus-within {
+  border-color: var(--m-accent);
+  box-shadow: 0 0 0 4px var(--m-accent-soft);
+}
+.m-entry-card { background: var(--m-surface); }
+.m-entry-card:hover { border-color: var(--m-accent-soft); }
+.m-notice {
+  border: 1px solid var(--m-border);
+  border-radius: 0.75rem;
+  background: var(--m-surface2);
+  color: var(--m-ink);
+  font-size: 0.8125rem;
+}
+button, a, input, select, textarea, [role="menuitem"] { touch-action: manipulation; }
+.m-title, h1, h2, h3, .m-entry-card strong { text-wrap: balance; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .m-press, .m-writing-surface, .m-entry-card { transition: none; }
+}
+[data-motion="reduced"] .m-press,
+[data-motion="reduced"] .m-writing-surface,
+[data-motion="reduced"] .m-entry-card { transition: none; }
+
 /* Emotional module identity — set data-module, read --m-mod-bg / --m-mod-fg. */
 .m-module-chip {
   background: var(--m-mod-bg);

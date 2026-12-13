@@ -37,18 +37,40 @@ export interface AnnualWrappedSummary {
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** Count words; empty content = 0; Markdown markers stripped. */
-export function wordCount(content: string | undefined | null): number {
-  if (!content) return 0;
-  const stripped = content
+/** Strip Markdown syntax so statistics describe readable text, not source markers. */
+function stripMarkdownForReading(content: string | undefined | null): string {
+  if (!content) return '';
+  return content
     .replace(/```[\s\S]*?```/g, ' ') // code blocks
     .replace(/`[^`]*`/g, ' ') // inline code
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ') // images
     .replace(/\[[^\]]*\]\([^)]*\)/g, ' ') // links
     .replace(/[#>*_~\-`]/g, ' ') // markdown punctuation
     .trim();
+}
+
+/** Count words; empty content = 0; Markdown markers stripped. */
+export function wordCount(content: string | undefined | null): number {
+  const stripped = stripMarkdownForReading(content);
   if (!stripped) return 0;
   return stripped.split(/\s+/).filter(Boolean).length;
+}
+
+export interface ReadableStats {
+  words: number;
+  characters: number;
+  minutes: number;
+}
+
+/** Word, readable-character and whole-minute reading estimates from visible text. */
+export function readableStats(content: string | undefined | null): ReadableStats {
+  const stripped = stripMarkdownForReading(content);
+  const words = stripped ? stripped.split(/\s+/).filter(Boolean).length : 0;
+  return {
+    words,
+    characters: Array.from(stripped).length,
+    minutes: words === 0 ? 0 : Math.max(1, Math.ceil(words / 200)),
+  };
 }
 
 /** Unique local calendar date key yyyy-mm-dd. */

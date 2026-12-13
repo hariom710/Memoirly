@@ -77,7 +77,8 @@ describe('JournalScreen NLP integration', () => {
     saveNlpSettings({ ...DEFAULT_NLP_SETTINGS, summaries: true });
     render(<JournalScreen source={makeSource()} />);
     await waitFor(() => expect(screen.getByText('Entries')).toBeInTheDocument());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Summarize' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Actions for/ })[0]!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Summarize' }));
     const result = await screen.findByTestId('summary-result');
     expect(result).toHaveTextContent(/Summary/);
     expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
@@ -124,7 +125,8 @@ describe('JournalScreen NLP integration', () => {
     saveNlpSettings({ ...DEFAULT_NLP_SETTINGS, summaries: true, tags: true, sentiment: true, search: true, related: true });
     render(<JournalScreen source={makeSource()} />);
     await waitFor(() => expect(screen.getByText('Entries')).toBeInTheDocument());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Summarize' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Actions for/ })[0]!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Summarize' }));
     await screen.findByTestId('summary-result');
     expect(fetchSpy).not.toHaveBeenCalled();
   });

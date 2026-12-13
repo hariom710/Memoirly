@@ -81,7 +81,8 @@ test('local NLP: spelling, tags, tone, summary, ranked search and related memori
   // Related memories stays in memory and is dismissible.
   await page.getByRole('button', { name: 'Clear all filters' }).click();
   await expect(page.getByText('Another gratitude note')).toBeVisible();
-  await page.getByRole('button', { name: 'Related memories' }).first().click();
+  await page.getByRole('button', { name: /^Actions for/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Related memories' }).click();
   await expect(page.getByTestId('related-memories')).toBeVisible();
   await page.getByTestId('related-memories').getByRole('button', { name: 'Dismiss' }).click();
 

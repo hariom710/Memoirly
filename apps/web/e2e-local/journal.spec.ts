@@ -39,12 +39,14 @@ test('advanced journal: multiple entries, search, revisions and trash', async ({
   await page.getByLabel('Journal content').fill('edited first thought');
   await page.getByRole('button', { name: 'Save entry' }).click();
   await expect(page.getByText('Entry saved.')).toBeVisible();
-  await page.getByRole('button', { name: 'History' }).first().click();
+  await page.getByRole('button', { name: /^Actions for/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Revision history' }).click();
   await expect(page.getByText('Revision history')).toBeVisible();
   await page.getByRole('button', { name: 'Restore' }).first().click();
   await expect(page.getByText(/first private thought/)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Move to trash' }).first().click();
+  await page.getByRole('button', { name: /^Actions for/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click();
   await page.getByRole('button', { name: 'Refresh trash' }).click();
   await expect(page.getByText('Morning pages')).toBeVisible();
   await page.getByRole('button', { name: 'Restore' }).first().click();
@@ -99,11 +101,11 @@ test('independent vaults keep separate encrypted entries', async ({ page }) => {
   await page.getByRole('button', { name: /I saved it/ }).click();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await page.getByLabel('Date').fill('2026-08-01');
-  await expect(page.getByLabel('Diary entry')).toHaveValue('');
+  await expect(page.getByLabel('Diary entry')).toHaveText('');
   await page.getByLabel('Diary entry').fill('entry in second vault');
   await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
   await page.waitForTimeout(1200);
-  await expect(page.getByLabel('Diary entry')).toHaveValue('entry in second vault');
+  await expect(page.getByLabel('Diary entry')).toHaveText('entry in second vault');
   await page.getByRole('button', { name: 'Lock vault' }).click();
   const options = await page.locator('#vault-select option').count();
   expect(options).toBe(2);

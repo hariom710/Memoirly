@@ -20,6 +20,10 @@ import { DashboardScreen } from '../components/DashboardScreen.js';
 import { AppearanceSettings } from '../components/AppearanceSettings.js';
 import { NlpSettings } from '../components/NlpSettings.js';
 import { DataPortabilityScreen } from '../components/DataPortabilityScreen.js';
+import { EntryAttachments } from '../components/EntryAttachments.js';
+import { DiaryBrowse } from '../components/DiaryBrowse.js';
+import { RichTextEditor } from '../components/RichTextEditor.js';
+import { readableStats } from '../lib/analytics.js';
 import { getBackupLimitBytes } from '../lib/backup-limit.js';
 import { readBackupText } from '../lib/backup-file.js';
 import { beginNlpSession, clearNlpSession } from '../lib/nlp-settings.js';
@@ -35,7 +39,7 @@ import { runStoreContract } from '@memoirly/vault';
 import { clearActionHistory, recordAction } from '../lib/action-history.js';
 
 type Screen = 'loading' | 'create' | 'proof' | 'unlock' | 'reset' | 'dashboard' | 'diary' | 'journal' | 'trackers' | 'capsules' | 'collections' | 'data' | 'settings' | 'diagnostics' | 'trash';
-type SaveStatus = 'Saved' | 'Saving…' | 'Error';
+type SaveStatus = 'Saved' | 'Saving…' | 'Unsaved' | 'Offline' | 'Conflict' | 'Failed';
 
 /** Every screen that holds decrypted vault state is subject to auto-lock. */
 const UNLOCKED_SCREENS: Screen[] = ['proof', 'dashboard', 'diary', 'journal', 'trackers', 'capsules', 'collections', 'data', 'settings', 'diagnostics', 'trash'];
@@ -81,9 +85,12 @@ export function LocalApp({
   const [recoveryKey, setRecoveryKey] = useState('');
   const [proof, setProof] = useState('');
   const [date, setDate] = useState(todayKey());
+  const [showDiaryBrowse, setShowDiaryBrowse] = useState(false);
   const [content, setContent] = useState('');
   const [food, setFood] = useState('');
   const [status, setStatus] = useState<SaveStatus>('Saved');
+  const [diaryFocus, setDiaryFocus] = useState(false);
+  const diaryStats = useMemo(() => readableStats(content), [content]);
   const [failureCount, setFailureCount] = useState(0);
   const [autoLockMinutes, setAutoLockMinutes] = useState(
     Number(localStorage.getItem('memoirly-auto-lock-minutes') ?? '15'),
@@ -225,7 +232,7 @@ export function LocalApp({
       }
       diarySaved.current = { date, content: loadedContent, food: loadedFood };
       setStatus('Saved');
-    }).catch((error) => { if (active && isCurrent(gen)) { setStatus('Error'); setMessage(String(error)); } });
+    }).catch((error) => { if (active && isCurrent(gen)) { setStatus('Failed'); setMessage(String(error)); } });
     return () => { active = false; };
   }, [ds, date, screen]);
 
@@ -269,7 +276,7 @@ export function LocalApp({
             diarySaved.current = after;
           }
         })
-        .catch((error) => { if (isCurrent(gen)) { setStatus('Error'); setMessage(String(error)); } });
+        .catch((error) => { if (isCurrent(gen)) { setStatus('Failed'); setMessage(String(error)); } });
     }, 800);
     return () => window.clearTimeout(timer);
   }, [ds, date, content, food, screen]);
@@ -575,6 +582,14 @@ export function LocalApp({
           onNewVault={() => void createVault()}
         >
           {screen === 'diary' && (
+            <>
+            <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Diary mode">
+              <Button className={showDiaryBrowse ? 'bg-lavender text-ink' : 'bg-brand text-on-accent'} aria-pressed={!showDiaryBrowse} onClick={() => setShowDiaryBrowse(false)}>Day</Button>
+              <Button className={showDiaryBrowse ? 'bg-brand text-on-accent' : 'bg-lavender text-ink'} aria-pressed={showDiaryBrowse} onClick={() => setShowDiaryBrowse(true)}>Browse all entries</Button>
+            </div>
+            {showDiaryBrowse ? (
+              <DiaryBrowse source={journalSource} onOpenDate={(value) => { setDate(value); setShowDiaryBrowse(false); }} />
+            ) : (
             <Card>
               <div className="mb-4 flex items-center gap-3">
                 <Label htmlFor="entry-date">Date</Label>
@@ -582,8 +597,25 @@ export function LocalApp({
                 <span className="ml-auto text-sm text-muted" data-testid="save-status">{status}</span>
               </div>
               <Input aria-label="Food log" placeholder="What did you eat?" value={food} onChange={(e) => setFood(e.target.value)} className="mb-3" />
-              <textarea aria-label="Diary entry" className="h-64 w-full rounded-xl border p-4" placeholder="Capture a thought…" value={content} onChange={(e) => setContent(e.target.value)} />
+              <RichTextEditor value={content} onChange={setContent} label="Diary entry" />
+              <p className="mt-1 text-xs text-muted tabular-nums" data-testid="local-diary-stats">
+                {diaryStats.words} words · {diaryStats.characters} characters · {diaryStats.minutes} min read
+              </p>
+              <Button className="bg-lavender text-ink" aria-pressed={diaryFocus} onClick={() => setDiaryFocus((current) => !current)}>
+                {diaryFocus ? 'Exit focus mode' : 'Focus mode'}
+              </Button>
+              {diaryFocus && (
+                <div className="m-glass fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="Focus writing mode">
+                  <div className="m-card w-full max-w-4xl p-6">
+                    <RichTextEditor value={content} onChange={setContent} label="Diary entry (focus mode)" />
+                    <Button className="mt-4" onClick={() => setDiaryFocus(false)}>Done</Button>
+                  </div>
+                </div>
+              )}
+              <EntryAttachments source={journalSource} date={date} />
             </Card>
+            )}
+            </>
           )}
           {showOnboarding && screen === 'dashboard' && (
             <Onboarding key={privateProfile ? `step-${privateProfile.onboardingStep ?? 0}` : 'new'} source={profileSource} initial={privateProfile}

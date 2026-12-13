@@ -129,6 +129,7 @@ export interface JournalSource {
   reconstructAttachment(attachmentId: string): Promise<Uint8Array>;
   bindAttachmentManifest(attachmentId: string, chunkCount: number, contentHash?: string): Promise<import('@memoirly/vault').AttachmentValue>;
   deleteAttachment(attachmentId: string): Promise<number>;
+  renameAttachment(attachmentId: string, name: string): Promise<{ id: string; value: import('@memoirly/vault').AttachmentValue }>;
   moveAttachmentToTrash(attachmentId: string): Promise<string>;
   listAttachmentTrash(): Promise<Array<{ id: string; deletedAt: string; attachmentId: string; attachment: import('@memoirly/vault').AttachmentValue }>>;
   restoreAttachmentFromTrash(trashId: string): Promise<{ id: string; value: import('@memoirly/vault').AttachmentValue }>;
@@ -247,6 +248,7 @@ export function localJournalSource(ds: LocalDataSource): JournalSource {
     reconstructAttachment: async (attachmentId) => ds.reconstructAttachment(attachmentId),
     bindAttachmentManifest: async (attachmentId, chunkCount, contentHash?) => ds.bindAttachmentManifest(attachmentId, chunkCount, contentHash),
     deleteAttachment: async (attachmentId) => ds.deleteAttachment(attachmentId),
+    renameAttachment: async (attachmentId, name) => ds.renameAttachment(attachmentId, name),
     moveAttachmentToTrash: async (attachmentId) => ds.moveAttachmentToTrash(attachmentId),
     listAttachmentTrash: async () => ds.listAttachmentTrash(),
     restoreAttachmentFromTrash: async (trashId) => ds.restoreAttachmentFromTrash(trashId),

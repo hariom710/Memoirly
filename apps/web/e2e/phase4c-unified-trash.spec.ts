@@ -36,7 +36,8 @@ test('Phase 4C server Recently Deleted navigation, ciphertext-only, restore and 
   await page.getByLabel('Title').fill('Server recovery entry');
   await page.getByRole('button', { name: 'Save entry' }).click();
   await expect(page.getByText('Server recovery entry')).toBeVisible();
-  await page.getByRole('button', { name: 'Move to trash' }).first().click();
+  await page.getByRole('button', { name: /^Actions for/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click();
 
   await nav(page).getByRole('link', { name: 'Recently Deleted', exact: true }).click();
   await expect(page.getByTestId('trash-row').first()).toContainText('Server recovery entry');
@@ -50,13 +51,14 @@ test('Phase 4C server Recently Deleted navigation, ciphertext-only, restore and 
   await page.getByLabel('Search deleted records').fill('');
 
   // Restore reuses history.
-  await page.getByRole('button', { name: 'Restore' }).first().click();
+  await page.getByTestId('trash-row').getByRole('button', { name: 'Restore' }).first().click();
   await expect(page.getByTestId('trash-row')).toHaveCount(0);
   await expect(page.getByRole('banner').getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
 
   // Permanent delete needs confirmation and never enters history.
   await nav(page).getByRole('link', { name: 'Journal', exact: true }).click();
-  await page.getByRole('button', { name: 'Move to trash' }).first().click();
+  await page.getByRole('button', { name: /^Actions for/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click();
   await nav(page).getByRole('link', { name: 'Recently Deleted', exact: true }).click();
   await expect(page.getByTestId('trash-row')).toHaveCount(1);
   await page.getByRole('button', { name: 'Delete permanently' }).click();

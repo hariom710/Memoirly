@@ -59,13 +59,13 @@ test('local mode full lifecycle with zero API requests', async ({ page, context 
   await lock(page);
   await unlock(page, firstPassword);
   await showDate(page);
-  await expect(page.getByLabel('Diary entry')).toHaveValue(diaryText);
+  await expect(page.getByLabel('Diary entry')).toHaveText(diaryText);
 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Unlock', exact: true })).toBeVisible();
   await unlock(page, firstPassword);
   await showDate(page);
-  await expect(page.getByLabel('Diary entry')).toHaveValue(diaryText);
+  await expect(page.getByLabel('Diary entry')).toHaveText(diaryText);
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Current password').fill(firstPassword);
@@ -85,7 +85,7 @@ test('local mode full lifecycle with zero API requests', async ({ page, context 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await expect(page.getByLabel('Diary entry')).toBeVisible();
   await showDate(page);
-  await expect(page.getByLabel('Diary entry')).toHaveValue(diaryText);
+  await expect(page.getByLabel('Diary entry')).toHaveText(diaryText);
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).click();
   const downloadPromise = page.waitForEvent('download');
@@ -112,7 +112,7 @@ test('local mode full lifecycle with zero API requests', async ({ page, context 
   await expect(page.getByRole('status')).toContainText('Imported: 1 added');
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Diary', exact: true }).click();
   await showDate(page);
-  await expect(page.getByLabel('Diary entry')).toHaveValue(diaryText);
+  await expect(page.getByLabel('Diary entry')).toHaveText(diaryText);
 
   expect(apiRequests).toEqual([]);
   expect(external).toEqual([]);

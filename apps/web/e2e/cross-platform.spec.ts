@@ -75,5 +75,5 @@ test('an entry encrypted by the shared provider decrypts in the web app', async 
 
   await page.goto('/login');
   await login(page, username);
-  await expect(page.getByLabel('Diary entry')).toHaveValue(text);
+  await expect(page.getByLabel('Diary entry')).toHaveText(text);
 });

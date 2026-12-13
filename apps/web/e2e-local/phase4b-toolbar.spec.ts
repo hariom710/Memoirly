@@ -47,7 +47,8 @@ test('Phase 4B Undo/Redo toolbar and Recently Deleted navigation', async ({ page
   await page.getByLabel('Title').fill('Toast test');
   await page.getByRole('button', { name: 'Save entry' }).click();
   await expect(page.getByText('Toast test')).toBeVisible();
-  await page.getByRole('button', { name: 'Move to trash' }).first().click();
+  await page.getByRole('button', { name: /^Actions for/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click();
   await expect(page.getByTestId('undo-toast')).toContainText('Removed');
   await page.screenshot({ path: 'test-results/p4b-undo-toast-desktop.png', fullPage: false });
 

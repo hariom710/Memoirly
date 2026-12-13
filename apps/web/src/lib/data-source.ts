@@ -145,6 +145,7 @@ export interface DataSource {
   reconstructAttachment(attachmentId: string): Promise<Uint8Array>;
   bindAttachmentManifest(attachmentId: string, chunkCount: number, contentHash?: string): Promise<AttachmentValue>;
   deleteAttachment(attachmentId: string): Promise<number>;
+  renameAttachment(attachmentId: string, name: string): Promise<{ id: string; value: AttachmentValue }>;
   moveAttachmentToTrash(attachmentId: string): Promise<string>;
   listAttachmentTrash(): Promise<Array<{ id: string; deletedAt: string; attachmentId: string; attachment: AttachmentValue }>>;
   restoreAttachmentFromTrash(trashId: string): Promise<{ id: string; value: AttachmentValue }>;
@@ -371,6 +372,7 @@ export class LocalDataSource implements DataSource {
   reconstructAttachment(attachmentId: string): Promise<Uint8Array> { return this.require().reconstructAttachment(attachmentId); }
   bindAttachmentManifest(attachmentId: string, chunkCount: number, contentHash?: string): Promise<AttachmentValue> { return this.require().bindAttachmentManifest(attachmentId, chunkCount, contentHash); }
   deleteAttachment(attachmentId: string): Promise<number> { return this.require().deleteAttachment(attachmentId); }
+  renameAttachment(attachmentId: string, name: string): Promise<{ id: string; value: AttachmentValue }> { return this.require().renameAttachment(attachmentId, name); }
   moveAttachmentToTrash(attachmentId: string): Promise<string> { return this.require().moveAttachmentToTrash(attachmentId); }
   listAttachmentTrash(): Promise<Array<{ id: string; deletedAt: string; attachmentId: string; attachment: AttachmentValue }>> { return this.require().listAttachmentTrash(); }
   restoreAttachmentFromTrash(trashId: string): Promise<{ id: string; value: AttachmentValue }> { return this.require().restoreAttachmentFromTrash(trashId); }

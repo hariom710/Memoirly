@@ -18,11 +18,14 @@ export function AttachmentUpload({
   onAttach,
   onError,
   existingNames = [],
+  date = '',
 }: {
   source: JournalSource;
   onAttach: (result: UploadResult) => void;
   onError: (message: string) => void;
   existingNames?: string[];
+  /** Owning entry date; bound into the encrypted attachment manifest. */
+  date?: string;
 }) {
   const [uploads, setUploads] = useState<UploadState[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -31,6 +34,23 @@ export function AttachmentUpload({
   const update = useCallback((id: string, patch: Partial<UploadState>) => {
     setUploads((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   }, []);
+
+  /** Shared upload runner so cancelled/failed files can be retried from the retained File. */
+  const run = useCallback(async (state: UploadState) => {
+    try {
+      const result = await uploadFile(source, state.file, {
+        date,
+        signal: state.controller.signal,
+        onProgress: (fraction) => update(state.id, { progress: fraction }),
+      });
+      update(state.id, { progress: 1, done: true });
+      onAttach(result);
+    } catch (error) {
+      const cancelled = error instanceof DOMException && error.name === 'AbortError';
+      update(state.id, { error: cancelled ? 'Cancelled' : String(error), done: true });
+      if (!cancelled) onError(`${state.file.name}: ${String(error)}`);
+    }
+  }, [date, onAttach, onError, source, update]);
 
   const enqueue = useCallback((files: FileList | File[]) => {
     const incoming = Array.from(files);
@@ -55,27 +75,22 @@ export function AttachmentUpload({
     setUploads((current) => [...current, ...next]);
     // Sequential processing keeps memory bounded to one file at a time.
     void (async () => {
-      for (const state of next) {
-        try {
-          const result = await uploadFile(source, state.file, {
-            date: '',
-            signal: state.controller.signal,
-            onProgress: (fraction) => update(state.id, { progress: fraction }),
-          });
-          update(state.id, { progress: 1, done: true });
-          onAttach(result);
-        } catch (error) {
-          const cancelled = error instanceof DOMException && error.name === 'AbortError';
-          update(state.id, { error: cancelled ? 'Cancelled' : String(error), done: true });
-          if (!cancelled) onError(`${state.file.name}: ${String(error)}`);
-        }
-      }
+      for (const state of next) await run(state);
     })();
-  }, [existingNames, onAttach, onError, source, update, uploads]);
+  }, [existingNames, run, uploads]);
 
   const cancel = (id: string) => {
     const item = uploads.find((u) => u.id === id);
     if (item && !item.done) item.controller.abort();
+  };
+
+  /** Reuses the retained File with a fresh controller; no orphan chunks are left by a failed attempt. */
+  const retry = (id: string) => {
+    const item = uploads.find((u) => u.id === id);
+    if (!item) return;
+    const controller = new AbortController();
+    update(id, { controller, progress: 0, error: undefined, done: false });
+    void run({ ...item, controller, progress: 0, error: undefined, done: false });
   };
 
   return (
@@ -124,7 +139,10 @@ export function AttachmentUpload({
                 )}
               </div>
               {item.error ? (
-                <p role="alert" className="mt-1 text-xs text-danger">{item.error}</p>
+                <p role="alert" className="mt-1 text-xs text-danger">
+                  {item.error}
+                  <button type="button" className="ml-2 text-brand underline" onClick={() => retry(item.id)}>Retry</button>
+                </p>
               ) : (
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-lavender" role="progressbar" aria-valuenow={Math.round(item.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${Math.round(item.progress * 100)}%` }} />

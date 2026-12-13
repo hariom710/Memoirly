@@ -89,7 +89,7 @@ test('encrypted export imports into a fresh account; readable export stays expli
   await fresh.getByRole('button', { name: 'Import entries' }).click();
   await expect(fresh.getByRole('status')).toContainText('Imported 1 added');
   await fresh.goBack();
-  await expect(fresh.getByLabel('Diary entry')).toHaveValue(text);
+  await expect(fresh.getByLabel('Diary entry')).toHaveText(text);
 });
 
 test('rejects a tampered encrypted backup', async ({ page }) => {

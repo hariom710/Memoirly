@@ -33,7 +33,8 @@ test('Phase 4C unified Recently Deleted: empty state, search, filters, confirmat
   await page.getByLabel('Title').fill('Recovery test entry');
   await page.getByRole('button', { name: 'Save entry' }).click();
   await expect(page.getByText('Recovery test entry')).toBeVisible();
-  await page.getByRole('button', { name: 'Move to trash' }).first().click();
+  await page.getByRole('button', { name: /^Actions for/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click();
 
   await nav(page).getByRole('button', { name: 'Recently Deleted', exact: true }).click();
   await expect(page.getByTestId('trash-row').first()).toContainText('Recovery test entry');

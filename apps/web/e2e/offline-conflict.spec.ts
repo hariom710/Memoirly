@@ -1,7 +1,13 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+// Tiptap renders paragraphs as block elements; textContent concatenates them
+// without separators. Compare normalized text so assertions stay about content.
+async function expectEditorText(locator: import('@playwright/test').Locator, expected: string) {
+  const normalized = expected.replace(/\s+/g, ' ').trim();
+  await expect.poll(async () => (await locator.innerText()).replace(/\s+/g, ' ').trim(), { timeout: 20_000 }).toBe(normalized);
+}
+
 
 const password = 'conflict-e2e-password-123!';
-const DIVIDER = '\n\n---\n\n';
 
 async function login(page: Page, username: string) {
   await page.context().setOffline(false);
@@ -33,7 +39,7 @@ async function registerAndLogin(page: Page) {
 async function settledValue(page: Page, expected: string) {
   let value = '';
   for (let i = 0; i < 30; i++) {
-    value = await page.getByLabel('Diary entry').inputValue();
+    value = (await page.getByLabel('Diary entry').textContent()) ?? '';
     if (value === expected) break;
     await page.waitForTimeout(300);
   }
@@ -122,7 +128,7 @@ test('reconnect keeps B\'s draft, shows both versions, and leaves the server int
   test.setTimeout(120_000);
   const s = await setupConflict(browser);
   try {
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(s.mine);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), s.mine);
     await expect(s.pageB.getByTestId('conflict-mine')).toContainText('B offline edit');
     await expect(s.pageB.getByTestId('conflict-server')).toContainText('A online edit');
     expect(await outboxRows(s.pageB)).toHaveLength(1);
@@ -142,12 +148,12 @@ test('Keep mine rebases onto the server version and clears the outbox', async ({
   try {
     await s.pageB.getByRole('button', { name: 'Keep mine' }).click();
     await expect(s.pageB.getByRole('alertdialog')).toHaveCount(0);
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(s.mine);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), s.mine);
     await expect.poll(async () => (await outboxRows(s.pageB)).length).toBe(0);
     // A fresh login reads the resolved entry back from the server.
     await s.pageB.reload();
     await login(s.pageB, s.username);
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(s.mine);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), s.mine);
   } finally {
     await cleanup(s);
   }
@@ -159,11 +165,11 @@ test('Use server version adopts the saved entry and clears the outbox', async ({
   try {
     await s.pageB.getByRole('button', { name: 'Use server version' }).click();
     await expect(s.pageB.getByRole('alertdialog')).toHaveCount(0);
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(s.server);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), s.server);
     await expect.poll(async () => (await outboxRows(s.pageB)).length).toBe(0);
     await s.pageB.reload();
     await login(s.pageB, s.username);
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(s.server);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), s.server);
   } finally {
     await cleanup(s);
   }
@@ -175,12 +181,13 @@ test('Keep both appends the server text below mine with a divider', async ({ bro
   try {
     await s.pageB.getByRole('button', { name: 'Keep both' }).click();
     await expect(s.pageB.getByRole('alertdialog')).toHaveCount(0);
-    const both = `${s.mine}${DIVIDER}${s.server}`;
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(both);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), `${s.mine} ${s.server}`);
+    await expect(s.pageB.getByLabel('Diary entry').locator('hr')).toHaveCount(1);
     await expect.poll(async () => (await outboxRows(s.pageB)).length).toBe(0);
     await s.pageB.reload();
     await login(s.pageB, s.username);
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(both);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), `${s.mine} ${s.server}`);
+    await expect(s.pageB.getByLabel('Diary entry').locator('hr')).toHaveCount(1);
   } finally {
     await cleanup(s);
   }
@@ -193,7 +200,7 @@ test('a conflict survives a reload because the state is in IndexedDB', async ({ 
     await s.pageB.reload();
     await login(s.pageB, s.username);
     await expect(s.pageB.getByText(/Conflict detected/)).toBeVisible({ timeout: 25000 });
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(s.mine);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), s.mine);
     const rows = await outboxRows(s.pageB);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.status).toBe('conflicted');
@@ -216,7 +223,7 @@ test('pending rows stay encrypted while locked and retry after login', async ({ 
     await s.ctxB.setOffline(false);
     await login(s.pageB, s.username);
     await expect(s.pageB.getByText(/Conflict detected/)).toBeVisible({ timeout: 25000 });
-    await expect(s.pageB.getByLabel('Diary entry')).toHaveValue(s.mine);
+    await expectEditorText(s.pageB.getByLabel('Diary entry'), s.mine);
   } finally {
     await cleanup(s);
   }

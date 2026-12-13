@@ -1,5 +1,5 @@
 import type { AttachmentValue } from '@memoirly/vault';
-import type { JournalSource } from './journal-source.js';
+import type { JournalRecord, JournalSource } from './journal-source.js';
 
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 export const MAX_CHUNK_BYTES = 1_048_576;
@@ -128,6 +128,29 @@ export async function uploadFile(
   }
 }
 
+/**
+ * Duplicates an entry's attachments onto a new owning date. Each copy is a fresh
+ * encrypted manifest with its own chunks and hashes, so the original and the copy
+ * have independent ownership and neither can delete the other's bytes.
+ * Partial failures are cleaned up by uploadFile's finally block (no orphan chunks).
+ */
+export async function copyAttachmentsToDate(
+  source: JournalSource,
+  fromDate: string,
+  toDate: string,
+): Promise<string[]> {
+  if (fromDate === toDate) return [];
+  const owned = (await source.listAttachments(fromDate)).filter((item) => item.value.date === fromDate);
+  const copied: string[] = [];
+  for (const item of owned) {
+    const bytes = await source.reconstructAttachment(item.id);
+    const file = new File([bytes as BlobPart], item.value.name, { type: item.value.mimeType || 'application/octet-stream' });
+    const result = await uploadFile(source, file, { date: toDate, thumbnail: item.value.thumbnailBase64 });
+    copied.push(result.id);
+  }
+  return copied;
+}
+
 /** Reconstructs a bounded attachment and returns an object URL the caller must revoke. */
 export async function attachmentObjectUrl(source: JournalSource, id: string, mime: string): Promise<string> {
   const bytes = await source.reconstructAttachment(id);
@@ -143,5 +166,46 @@ export async function downloadAttachment(source: JournalSource, id: string, name
     link.click();
   } finally {
     URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * Duplicates a rich journal entry with independent encrypted attachment records.
+ * Bytes are reconstructed and re-uploaded with fresh ids so neither entry can
+ * delete the other's attachments; no shared references are created.
+ */
+export async function duplicateJournalEntry(
+  source: JournalSource,
+  entry: JournalRecord,
+  targetDate: string,
+): Promise<JournalRecord> {
+  if (entry.date && targetDate === entry.date) throw new Error('Cannot duplicate to the same date');
+  if ((await source.listEntries(targetDate)).length > 0) throw new Error('There is already an entry for that date');
+
+  const all = await source.listAttachments();
+  const copied: string[] = [];
+  for (const id of entry.attachments ?? []) {
+    const meta = all.find((item) => item.id === id)?.value;
+    if (!meta) continue;
+    const bytes = await source.reconstructAttachment(id);
+    const file = new File([bytes as BlobPart], meta.name, { type: meta.mimeType || 'application/octet-stream' });
+    const result = await uploadFile(source, file, { date: targetDate, thumbnail: meta.thumbnailBase64 });
+    copied.push(result.id);
+  }
+  try {
+  return await source.createEntry(targetDate, {
+    title: `${entry.title || 'Untitled'} (copy)`,
+    content: entry.content ?? '',
+    tags: [...(entry.tags ?? [])],
+    category: entry.category ?? '',
+    mood: entry.mood ?? '',
+    favourite: false,
+    pinned: false,
+    attachments: copied,
+  });
+  } catch (cause) {
+    // Roll back freshly uploaded attachments so no orphaned chunks remain.
+    for (const id of copied) await source.deleteAttachment(id).catch(() => {});
+    throw cause;
   }
 }

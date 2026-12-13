@@ -363,7 +363,19 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
       const revisions = await api<{ revisions: WireRevision[] }>(`/journal/entries/${entryId}/revisions`);
       const target = revisions.revisions.find((revision) => revision.id === revisionId);
       if (!target) throw new Error('Revision not found');
-      const version = versions.get(entryId) ?? 1;
+      // Snapshot the newer current record before overwriting it so restore is reversible.
+      const currentRow = await api<WireEntry>(`/journal/entries/${entryId}`);
+      await api(`/journal/entries/${entryId}/revisions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: crypto.randomUUID(),
+          entryId,
+          recordCt: currentRow.recordCt,
+          formatVersion: currentRow.formatVersion,
+        }),
+      });
+      const version = currentRow.version;
       const saved = await put<WireEntry>(`/journal/entries/${entryId}`, {
         recordCt: target.recordCt,
         formatVersion: target.formatVersion,
@@ -534,6 +546,18 @@ export function serverJournalSource(keys: SessionKeys): JournalSource {
         recordCt: await encrypt(bound), formatVersion: FORMAT_VERSION,
       }, String(current.version));
       return bound;
+    },
+    /** Phase 5D.3: rename the encrypted manifest in place with If-Match concurrency. */
+    renameAttachment: async (attachmentId, name) => {
+      if (typeof name !== 'string' || !name.trim()) throw new Error('Invalid attachment name');
+      const row = (await listEnvelopes<ServerAttachmentValue>(ATTACHMENT_INNER_KIND)).find((item) => item.id === attachmentId);
+      if (!row) throw new Error('Attachment not found');
+      const renamed: ServerAttachmentValue = { ...row.value, name: name.trim() };
+      const current = await api<WireEntry>(`/journal/entries/${attachmentId}`);
+      await put(`/journal/entries/${attachmentId}`, {
+        recordCt: await encrypt(renamed), formatVersion: FORMAT_VERSION,
+      }, String(current.version));
+      return { id: attachmentId, value: renamed };
     },
     moveAttachmentToTrash: async (attachmentId) => {
       // Server-mode trash is entry-level; mark the encrypted envelope as deleted

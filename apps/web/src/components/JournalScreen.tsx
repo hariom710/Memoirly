@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Copy, Eye, Pencil, Trash2 } from 'lucide-react';
 import type { NewEntryInput } from '@memoirly/vault';
 import type { JournalFilters, JournalRecord, JournalRevision, JournalSource } from '../lib/journal-source.js';
 import { todayKey } from '../lib/date.js';
@@ -10,12 +11,15 @@ import { BUILT_IN_TEMPLATES, type JournalTemplate } from '../lib/templates.js';
 import { Button, Card, ConfirmDelete, Input, Label } from './ui.js';
 import { RichTextEditor } from './RichTextEditor.js';
 import { AttachmentUpload } from './AttachmentUpload.js';
-import { AttachmentGallery, AttachmentPreviewDialog, AudioRecorder, type AttachmentItem } from './AttachmentPreview.js';
+import { AttachmentPreviewDialog, AudioRecorder, type AttachmentItem } from './AttachmentPreview.js';
 import { AttachmentManager } from './AttachmentManager.js';
 import { AnnualWrapped } from './AnnualWrapped.js';
 import { MemoryBook } from './MemoryBook.js';
-import { attachmentCategory, downloadAttachment, formatBytes } from '../lib/attachments.js';
+
 import { recordAction } from '../lib/action-history.js';
+import { JournalBrowser } from './JournalBrowser.js';
+import { duplicateJournalEntry } from '../lib/attachments.js';
+import { useSecurityEpoch } from '../lib/lock-events.js';
 
 interface EditorState {
   id?: string;
@@ -95,7 +99,11 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
   const [languageResult, setLanguageResult] = useState<LanguageResult | null>(null);
   const [confirmPurge, setConfirmPurge] = useState<string | null>(null);
   const [confirmTemplateDelete, setConfirmTemplateDelete] = useState<string | null>(null);
+  const [confirmTemplateReplace, setConfirmTemplateReplace] = useState(false);
+  const [savedDraft, setSavedDraft] = useState<JournalRecord | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasAttachments, setHasAttachments] = useState(false);
+  const securityEpoch = useSecurityEpoch();
 
   const refreshSeq = useRef(0);
   const savingRef = useRef(false);
@@ -196,6 +204,20 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
     window.addEventListener('memoirly-quick-create', quickCreate);
     return () => window.removeEventListener('memoirly-quick-create', quickCreate);
   });
+
+  // Durable encrypted drafts are explicit: resume or discard, never auto-applied.
+  useEffect(() => {
+    let cancelled = false;
+    void source.listDrafts(date).then((rows) => { if (!cancelled) setSavedDraft(rows[0] ?? null); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [source, date, securityEpoch]);
+
+  const discardDraft = async () => {
+    if (!savedDraft) return;
+    await source.moveToTrash(savedDraft.id);
+    setSavedDraft(null);
+    setMessage('Saved draft discarded.');
+  };
 
   const startEdit = (entry: JournalRecord) => setEditor({
     id: entry.id,
@@ -363,6 +385,65 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
       .then((entries) => { if (seq === refreshSeq.current) setJournal(entries); })
       .catch((error) => { if (seq === refreshSeq.current) setMessage(String(error)); });
   };
+  // A lock, logout or vault switch must not leave decrypted previews or selections behind.
+  useEffect(() => {
+    setHasAttachments(false);
+    setPreview(null);
+    setRevisions([]);
+    setRelated(null);
+    setRelatedForId(null);
+    setTone(null);
+    setSummary(null);
+    setLanguageResult(null);
+    // Decrypted records, drafts and editor state must not outlive the vault.
+    setEditor(null);
+    setJournal([]);
+    setEntryAttachments({});
+    setTrash([]);
+    setFilters({});
+    setSaveStatus('Saved');
+    setMessage('');
+    setConfirmPurge(null);
+    setConfirmTemplateDelete(null);
+  }, [securityEpoch]);
+
+  const toggleFavourite = async (entry: JournalRecord, next: boolean) => {
+    await source.updateEntry(entry.id, { favourite: next });
+    recordAction({
+      label: next ? 'Favourited entry' : 'Unfavourited entry',
+      undo: async () => { await source.updateEntry(entry.id, { favourite: !next }); void refresh(); },
+      redo: async () => { await source.updateEntry(entry.id, { favourite: next }); void refresh(); },
+      toast: true,
+    });
+    void refresh();
+  };
+
+  const togglePin = async (entry: JournalRecord, next: boolean) => {
+    await source.updateEntry(entry.id, { pinned: next });
+    recordAction({
+      label: next ? 'Pinned entry' : 'Unpinned entry',
+      undo: async () => { await source.updateEntry(entry.id, { pinned: !next }); void refresh(); },
+      redo: async () => { await source.updateEntry(entry.id, { pinned: next }); void refresh(); },
+      toast: true,
+    });
+    void refresh();
+  };
+
+  const duplicateEntry = async (entry: JournalRecord) => {
+    try {
+      const copy = await duplicateJournalEntry(source, entry, entry.date || todayKey());
+      recordAction({
+        label: 'Duplicated journal entry',
+        undo: async () => { await source.moveToTrash(copy.id); void refresh(); },
+        redo: async () => { await source.restoreFromTrash(copy.id); void refresh(); },
+        toast: true,
+      });
+      void refresh();
+    } catch (cause) {
+      setMessage(String(cause));
+    }
+  };
+
   const clearFilters = () => { setFilters({}); setRelated(null); setRelatedForId(null); refresh(); };
 
   const runLanguageCheck = () => {
@@ -432,19 +513,29 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
     setMessage(`Template “${template.name}” loaded. Edit it before saving.`);
   };
 
-  const saveTemplate = async () => {
+  const saveTemplate = async (replace = false) => {
     if (!templateEditor) return;
     try {
-      await source.templates.save(templateEditor);
+      let payload = templateEditor;
+      if (replace) {
+        const current = (await source.templates.list()).find((item) => item.id === templateEditor.id);
+        payload = { ...templateEditor, version: current?.version };
+      }
+      await source.templates.save(payload);
       setTemplateEditor(null);
+      setSavedDraft(null);
+    setConfirmTemplateReplace(false);
       setMessage('Template saved encrypted.');
       source.templates.list().then((custom) => setTemplates([...BUILT_IN_TEMPLATES, ...custom])).catch(() => {});
-    } catch (error) { setMessage(String(error)); }
+    } catch (error) {
+      if (!replace && /version|conflict|if-match/i.test(String(error))) setConfirmTemplateReplace(true);
+      else setMessage(String(error));
+    }
   };
 
   return (
     <div className="space-y-6">
-      {message && <p role="status" className="rounded-xl bg-lavender p-3 text-sm">{message}</p>}
+      {message && <p role="status" aria-live="polite" className="m-notice px-3 py-2">{message}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted" data-testid="journal-save-status">{saveStatus}</span>
         <div className="flex gap-2">
@@ -492,34 +583,13 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
             <Label htmlFor="journal-date">Date</Label>
             <input id="journal-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-xl border p-2" />
             <Button onClick={startNew}>New entry</Button>
+            {savedDraft && (
+              <>
+                <Button className="bg-lavender text-ink" onClick={() => startEdit(savedDraft)}>Resume draft</Button>
+                <Button className="bg-lavender text-ink" onClick={() => void discardDraft()}>Discard draft</Button>
+              </>
+            )}
             <Button className="bg-lavender text-ink" onClick={() => setShowManager((current) => !current)}>Manage attachments</Button>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            <Input ref={searchRef} aria-label="Search entries" placeholder="Search decrypted entries…" value={filters.query ?? ''} onChange={(e) => setFilters({ ...filters, query: e.target.value })} />
-            <Input aria-label="Tag filter" placeholder="Tag" value={filters.tag ?? ''} onChange={(e) => setFilters({ ...filters, tag: e.target.value })} />
-            <Input aria-label="Category filter" placeholder="Category" value={filters.category ?? ''} onChange={(e) => setFilters({ ...filters, category: e.target.value })} />
-            <Input aria-label="Mood filter" placeholder="Mood" value={filters.mood ?? ''} onChange={(e) => setFilters({ ...filters, mood: e.target.value })} />
-            <div><Label htmlFor="filter-from">From</Label><input id="filter-from" type="date" value={filters.from ?? ''} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="w-full rounded-xl border p-2" /></div>
-            <div><Label htmlFor="filter-to">To</Label><input id="filter-to" type="date" value={filters.to ?? ''} onChange={(e) => setFilters({ ...filters, to: e.target.value })} className="w-full rounded-xl border p-2" /></div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!filters.favouritesOnly} onChange={(e) => setFilters({ ...filters, favouritesOnly: e.target.checked })} /> Favourites only</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!filters.pinnedOnly} onChange={(e) => setFilters({ ...filters, pinnedOnly: e.target.checked })} /> Pinned only</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!filters.includeTrash} onChange={(e) => setFilters({ ...filters, includeTrash: e.target.checked })} /> Include trash</label>
-            <div>
-              <Label htmlFor="sort-by">Sort by</Label>
-              <select id="sort-by" value={filters.sortBy ?? 'updated'} onChange={(e) => setFilters({ ...filters, sortBy: e.target.value as JournalFilters['sortBy'] })} className="w-full rounded-xl border p-2">
-                <option value="updated">Modification date</option><option value="created">Creation date</option><option value="title">Title</option><option value="words">Word count</option>
-              </select>
-            </div>
-            <div>
-              <Label htmlFor="sort-dir">Direction</Label>
-              <select id="sort-dir" value={filters.sortDir ?? 'desc'} onChange={(e) => setFilters({ ...filters, sortDir: e.target.value as JournalFilters['sortDir'] })} className="w-full rounded-xl border p-2">
-                <option value="desc">Newest / highest first</option><option value="asc">Oldest / lowest first</option>
-              </select>
-            </div>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <Button onClick={runSearch}>Search</Button>
-            <Button className="bg-lavender text-ink" onClick={clearFilters}>Clear all filters</Button>
           </div>
         </Card>
 
@@ -528,7 +598,13 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">Highlights &amp; export</h2>
-            <Button onClick={() => setShowHighlights(!showHighlights)}>{showHighlights ? 'Hide' : 'Show'} Annual Wrapped &amp; Memory Book</Button>
+            <Button
+              aria-label={showHighlights ? 'Hide Annual Wrapped & Memory Book' : 'Show Annual Wrapped & Memory Book'}
+              className="min-h-11 px-3 text-sm"
+              onClick={() => setShowHighlights(!showHighlights)}
+            >
+              {showHighlights ? 'Hide' : 'Show'} Annual Wrapped
+            </Button>
           </div>
           {showHighlights && (
             <div className="space-y-4">
@@ -543,21 +619,37 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
             <h2 className="text-xl font-semibold">Templates</h2>
             <Button onClick={() => setTemplateEditor({ name: '', body: '' })}>New template</Button>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {templates.map((template) => (
-              <div key={template.id} className="flex flex-wrap items-center gap-2 rounded-xl border p-2 text-sm">
-                <span className="font-medium">{template.name}</span>
-                <Button className="px-2 py-1 text-xs" onClick={() => setPreviewTemplate(previewTemplate === template.id ? null : template.id)}>Preview template</Button>
-                <Button className="px-2 py-1 text-xs" onClick={() => useTemplate(template)}>Use template</Button>
+              <li key={template.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-line/70 bg-surface/60 px-2 py-1.5 text-sm">
+                <button type="button" aria-label="Preview template" title="Preview template" className="m-press min-h-11 rounded-lg px-1.5 text-brand hover:bg-lavender/60 focus-visible:outline-2 focus-visible:outline-brand" onClick={() => setPreviewTemplate(previewTemplate === template.id ? null : template.id)}>
+                  <Eye size={15} aria-hidden="true" />
+                </button>
+                <span className="min-w-24 flex-1 truncate font-medium text-ink" title={template.name}>{template.name}</span>
+                <Button className="min-h-11 px-2 py-1 text-xs" onClick={() => useTemplate(template)}>Use template</Button>
                 {!template.builtIn && (
                   <>
-                    <Button className="px-2 py-1 text-xs" onClick={() => setTemplateEditor({ id: template.id, name: template.name, body: template.body, version: template.version })}>Edit template</Button>
-                    <Button className="px-2 py-1 text-xs bg-lavender text-ink" onClick={() => setConfirmTemplateDelete(template.id)}>Delete template</Button>
+                    <button type="button" aria-label="Duplicate template" title="Duplicate template" className="m-press min-h-11 rounded-lg px-1.5 text-brand hover:bg-lavender/60 focus-visible:outline-2 focus-visible:outline-brand" onClick={() => setTemplateEditor({ name: `${template.name} (copy)`, body: template.body })}>
+                      <Copy size={14} aria-hidden="true" />
+                    </button>
+                    <button type="button" aria-label="Edit template" title="Edit template" className="m-press min-h-11 rounded-lg px-1.5 text-brand hover:bg-lavender/60 focus-visible:outline-2 focus-visible:outline-brand" onClick={() => setTemplateEditor({ id: template.id, name: template.name, body: template.body, version: template.version })}>
+                      <Pencil size={14} aria-hidden="true" />
+                    </button>
+                    <button type="button" aria-label="Delete template" title="Delete template" className="m-press min-h-11 rounded-lg px-1.5 text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-brand" onClick={() => setConfirmTemplateDelete(template.id)}>
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
                   </>
                 )}
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
+          {confirmTemplateReplace && (
+            <div className="m-notice mt-3 flex flex-wrap items-center gap-2 p-3" role="alertdialog" aria-label="Replace template">
+              <span className="text-sm">The saved template changed. Replace it with your version?</span>
+              <Button onClick={() => void saveTemplate(true)}>Replace saved version</Button>
+              <Button className="bg-lavender text-ink" onClick={() => setConfirmTemplateReplace(false)}>Cancel</Button>
+            </div>
+          )}
           {confirmTemplateDelete && (
             <ConfirmDelete
               message={`Delete template “${templates.find((t) => t.id === confirmTemplateDelete)?.name ?? ''}”?`}
@@ -585,67 +677,6 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
           )}
         </Card>
 
-        <Card className="p-5">
-          <h2 className="mb-3 text-xl font-semibold">Entries</h2>
-          {loading && <p role="status" className="text-sm text-muted">Loading entries…</p>}
-          {!loading && journal.length === 0 && <p className="text-sm text-muted">No entries yet.</p>}
-          <div className="space-y-3">
-            {journal.map((entry) => {
-              const items = entryAttachments[entry.id] ?? [];
-              return (
-                <div key={entry.id} className="rounded-xl border border-black/5 p-4 transition hover:shadow-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-sm">{entry.title || 'Untitled'}</strong>
-                    <span className="text-xs text-muted">{entry.date}</span>
-                    {entry.favourite && <span aria-label="Favourite">★</span>}
-                    {entry.pinned && <span aria-label="Pinned">↑</span>}
-                  </div>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm">{entry.content != null ? entry.content.slice(0, 200) : ''}</p>
-                  {(entry.tags?.length ?? 0) > 0 && <p className="mt-1 text-xs text-muted">{entry.tags!.join(', ')}</p>}
-                  {items.length > 0 && (
-                    <div className="mt-3 space-y-2">
-                      <AttachmentGallery items={items} onOpen={(index) => setPreview({ items, index })} onRemove={(item) => void removeAttachment(item, entry.id)} />
-                      <ul className="flex flex-wrap gap-2">
-                        {items.filter((i) => attachmentCategory(i.value.mimeType) !== 'image').map((item) => (
-                          <li key={item.id} className="flex items-center gap-2 rounded-xl border border-black/5 bg-surface/60 px-3 py-2 text-xs">
-                            <span className="font-medium">{attachmentCategory(item.value.mimeType).toUpperCase()}</span>
-                            <span className="max-w-32 truncate" title={item.value.name}>{item.value.name}</span>
-                            <span className="text-muted">{formatBytes(item.value.sizeBytes)}</span>
-                            <button type="button" className="text-brand hover:underline" onClick={() => {
-                              const category = attachmentCategory(item.value.mimeType);
-                              if (category === 'pdf' || category === 'audio') setPreview({ items, index: items.indexOf(item) });
-                              else void downloadAttachment(source, item.id, item.value.name, item.value.mimeType);
-                            }}>{attachmentCategory(item.value.mimeType) === 'document' ? 'Download' : 'Preview'}</button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button onClick={() => startEdit(entry)}>Edit</Button>
-                    <Button onClick={() => { void source.listRevisions(entry.id).then(setRevisions).catch((e) => setMessage(String(e))); }}>History</Button>
-                    {isNlpEnabled('related') && <Button onClick={() => runRelated(entry)}>Related memories</Button>}
-                    {isNlpEnabled('summaries') && <Button onClick={() => runSummary(entry.content ?? '')}>Summarize</Button>}
-                    <Button className="bg-lavender text-ink" onClick={() => void trashEntry(entry)}>Move to trash</Button>
-                  </div>
-                  {related && relatedForId === entry.id && related.length > 0 && (
-                    <div className="mt-3 rounded-xl border border-black/5 bg-lavender/40 p-3 text-sm" data-testid="related-memories">
-                      <div className="flex items-center gap-2"><strong>Related memories</strong><Button className="px-2 py-1 text-xs" onClick={() => { setRelated(null); setRelatedForId(null); }}>Dismiss</Button></div>
-                      <ul className="mt-1 space-y-1">
-                        {related.map((item) => (
-                          <li key={item.id} className="flex items-center justify-between gap-2">
-                            <span className="truncate">{item.label}</span>
-                            <Button className="px-2 py-1 text-xs" onClick={() => { const found = journal.find((candidate) => candidate.id === item.id); if (found) startEdit(found); }}>Open</Button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
 
         {revisions.length > 0 && (
           <Card className="p-5">
@@ -677,6 +708,35 @@ export function JournalScreen({ source, trackerSource, collectionSource }: { sou
             )}
           </Card>
         )}
+
+        <JournalBrowser
+          source={source}
+          entries={journal}
+          attachments={entryAttachments}
+          loading={loading}
+          filters={filters}
+          onFiltersChange={(next) => setFilters(next)}
+          onSearch={runSearch}
+          onClearFilters={clearFilters}
+          hasAttachments={hasAttachments}
+          onHasAttachmentsChange={setHasAttachments}
+          searchRef={searchRef}
+          related={related ?? undefined}
+          relatedForId={relatedForId}
+          onDismissRelated={() => { setRelated(null); setRelatedForId(null); }}
+          handlers={{
+            onOpen: startEdit,
+            onTrash: (entry) => void trashEntry(entry),
+            onFavourite: (entry, next) => void toggleFavourite(entry, next),
+            onPin: (entry, next) => void togglePin(entry, next),
+            onDuplicate: (entry) => void duplicateEntry(entry),
+            onHistory: (entry) => { void source.listRevisions(entry.id).then(setRevisions).catch((cause) => setMessage(String(cause))); },
+            onSummarize: isNlpEnabled('summaries') ? (entry) => void runSummary(entry.content ?? '') : undefined,
+            onRelated: isNlpEnabled('related') ? (entry) => void runRelated(entry) : undefined,
+            onRemoveAttachment: (item, ownerId) => void removeAttachment(item, ownerId),
+            onOpenAttachment: (items, index) => setPreview({ items, index }),
+          }}
+        />
 
         <Card className="p-5">
           <h2 className="mb-3 text-xl font-semibold">Encrypted trash</h2>

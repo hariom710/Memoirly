@@ -39,7 +39,7 @@ async function saveDiary(page: Page, text: string) {
   await page.waitForTimeout(300);
   await page.getByLabel('Diary entry').fill(text);
   await page.waitForTimeout(1200);
-  await expect(page.getByLabel('Diary entry')).toHaveValue(text);
+  await expect(page.getByLabel('Diary entry')).toHaveText(text);
 }
 
 test('auto-lock covers Data and Diagnostics and clears transient plaintext', async ({ page }) => {
@@ -84,7 +84,7 @@ test('vault switching clears pending state and keeps vaults isolated', async ({ 
   await page.getByRole('button', { name: 'New vault' }).click();
   await createVault(page, PASSWORD_B);
   await nav(page).getByRole('button', { name: 'Diary', exact: true }).click();
-  await expect(page.getByLabel('Diary entry')).toHaveValue('');
+  await expect(page.getByLabel('Diary entry')).toHaveText('');
   expect(await page.locator('body').innerText()).not.toContain(SECRET_A);
 
   // Switching back restores only encrypted, persisted content.
@@ -97,5 +97,5 @@ test('vault switching clears pending state and keeps vaults isolated', async ({ 
   await page.locator('#vault-select').selectOption(oldId);
   await unlock(page, PASSWORD_A);
   await nav(page).getByRole('button', { name: 'Diary', exact: true }).click();
-  await expect(page.getByLabel('Diary entry')).toHaveValue(SECRET_A);
+  await expect(page.getByLabel('Diary entry')).toHaveText(SECRET_A);
 });

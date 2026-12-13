@@ -56,7 +56,8 @@ test('server NLP: opt-in features, ciphertext-only writes and no external servic
   await page.getByLabel('Search entries').fill('gratitude coffee');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByText('Server NLP entry')).toBeVisible();
-  await page.getByRole('button', { name: 'Related memories' }).first().click();
+  await page.getByRole('button', { name: /^Actions for/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Related memories' }).click();
   await expect(page.getByTestId('related-memories')).toBeVisible();
   expect(external).toEqual([]);
 });
